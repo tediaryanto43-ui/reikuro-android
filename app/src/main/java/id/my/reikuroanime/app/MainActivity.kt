@@ -1,10 +1,10 @@
 package id.my.reikuroanime.app
 
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -22,11 +22,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private const val SPLASH_MIN_MS = 1500L
 
 sealed interface ListState {
     data object Loading : ListState
@@ -56,6 +58,7 @@ fun AppRoot() {
     var checking by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
+        val started = SystemClock.elapsedRealtime()
         val saved = store.load()
         if (saved != null) {
             try {
@@ -69,14 +72,14 @@ fun AppRoot() {
                 // Jaringan putus dan sejenisnya: token dibiarkan untuk percobaan berikutnya.
             }
         }
+        val remaining = SPLASH_MIN_MS - (SystemClock.elapsedRealtime() - started)
+        if (remaining > 0) delay(remaining)
         checking = false
     }
 
     val current = session
     if (checking) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(text = "Memuat sesi...")
-        }
+        SplashScreen()
     } else if (current == null) {
         LoginScreen(onSession = {
             scope.launch { store.save(it.refreshToken) }
