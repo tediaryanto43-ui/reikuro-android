@@ -15,6 +15,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '9.7.1'
+      - name: Siapkan keystore tetap
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KS_KEYPASS: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ]; then
+            echo "KEYSTORE_BASE64 kosong: memakai kunci debug bawaan"
+            exit 0
+          fi
+          echo "Panjang teks base64: $(printf '%s' "$KS_B64" | wc -c)"
+          printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/reikuro.jks"
+          echo "Ukuran file keystore: $(wc -c < "$RUNNER_TEMP/reikuro.jks") byte"
+          keytool -list -v -keystore "$RUNNER_TEMP/reikuro.jks" -storepass "$KS_PASS" -alias "$KS_ALIAS" | grep -E "SHA1"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/reikuro.jks" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=$KS_ALIAS" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$KS_KEYPASS" >> "$GITHUB_ENV"
       - name: Build debug APK
         run: gradle :app:assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
