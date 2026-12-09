@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -18,9 +19,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 sealed interface ListState {
     data object Loading : ListState
@@ -34,7 +37,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    HomeScreen()
+                    AppRoot()
                 }
             }
         }
@@ -42,10 +45,30 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun HomeScreen() {
-    var state by remember { mutableStateOf<ListState>(ListState.Loading) }
+fun AppRoot() {
+    var session by remember { mutableStateOf<SessionResponse?>(null) }
+    val current = session
+    if (current == null) {
+        LoginScreen(onSession = { session = it })
+    } else {
+        HomeScreen(session = current, onLogout = { session = null })
+    }
+}
 
-    LaunchedEffect(Unit) {
+@Composable
+fun HomeScreen(session: SessionResponse, onLogout: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var account by remember { mutableStateOf<Account?>(null) }
+    var accountError by remember { mutableStateOf<String?>(null) }
+    var state by remember { mutableStateOf<ListState>(ListState.Loading) }
+    var loggingOut by remember { mutableStateOf(false) }
+
+    LaunchedEffect(session.accessToken) {
+        try {
+            account = AuthApi.me(session.accessToken)
+        } catch (e: Exception) {
+            accountError = e.message ?: e.javaClass.simpleName
+        }
         state = try {
             ListState.Success(AnimeApi.getAnimeList())
         } catch (e: Exception) {
@@ -61,11 +84,32 @@ fun HomeScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(text = "Reikuro Anime", style = MaterialTheme.typography.headlineSmall)
+        val acc = account
+        if (acc != null) {
+            Text(text = "Halo, " + (acc.displayName ?: acc.email))
+            Text(text = "Email: " + acc.email)
+            Text(text = "Email terverifikasi: " + (if (acc.emailVerified) "ya" else "belum"))
+        } else {
+            val err = accountError
+            Text(text = if (err != null) "Gagal memuat akun: " + err else "Memuat akun...")
+        }
+        Button(
+            onClick = {
+                loggingOut = true
+                scope.launch {
+                    AuthApi.logout(session.refreshToken)
+                    onLogout()
+                }
+            },
+            enabled = !loggingOut
+        ) {
+            Text(if (loggingOut) "Keluar..." else "Keluar")
+        }
         when (val s = state) {
-            is ListState.Loading -> Text(text = "Memuat...")
+            is ListState.Loading -> Text(text = "Memuat daftar anime...")
             is ListState.Failure -> Text(text = "Gagal: " + s.message)
             is ListState.Success -> {
-                Text(text = "Terhubung. Total: " + s.data.total + " anime")
+                Text(text = "Total: " + s.data.total + " anime")
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(s.data.items) { anime ->
                         Text(text = anime.title + " (" + anime.status + ")")
