@@ -60,7 +60,7 @@ data class ErrorResponse(
     val message: String = "",
 )
 
-class ApiException(message: String) : Exception(message)
+class ApiException(message: String, val code: Int = 0) : Exception(message)
 
 object AuthApi {
     private val client = HttpClient(OkHttp) {
@@ -83,7 +83,9 @@ object AuthApi {
             contentType(ContentType.Application.Json)
             setBody(Credentials(email, password))
         }
-        if (!response.status.isSuccess()) throw ApiException(errorMessage(response))
+        if (!response.status.isSuccess()) {
+            throw ApiException(errorMessage(response), response.status.value)
+        }
         return response.body()
     }
 
@@ -93,11 +95,24 @@ object AuthApi {
     suspend fun login(email: String, password: String): SessionResponse =
         authCall("/auth/login", email, password)
 
+    suspend fun refresh(refreshToken: String): SessionResponse {
+        val response = client.post(AUTH_BASE_URL + "/auth/refresh") {
+            contentType(ContentType.Application.Json)
+            setBody(RefreshBody(refreshToken))
+        }
+        if (!response.status.isSuccess()) {
+            throw ApiException(errorMessage(response), response.status.value)
+        }
+        return response.body()
+    }
+
     suspend fun me(accessToken: String): Account {
         val response = client.get(AUTH_BASE_URL + "/me") {
             header(HttpHeaders.Authorization, "Bearer " + accessToken)
         }
-        if (!response.status.isSuccess()) throw ApiException(errorMessage(response))
+        if (!response.status.isSuccess()) {
+            throw ApiException(errorMessage(response), response.status.value)
+        }
         return response.body<MeResponse>().account
     }
 

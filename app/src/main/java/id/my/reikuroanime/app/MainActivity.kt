@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -21,7 +22,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
@@ -46,12 +49,44 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AppRoot() {
+    val context = LocalContext.current
+    val store = remember { TokenStore(context) }
+    val scope = rememberCoroutineScope()
     var session by remember { mutableStateOf<SessionResponse?>(null) }
+    var checking by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        val saved = store.load()
+        if (saved != null) {
+            try {
+                val fresh = AuthApi.refresh(saved)
+                store.save(fresh.refreshToken)
+                session = fresh
+            } catch (e: ApiException) {
+                // 401 = token ditolak server: hapus. Galat lain: biarkan token.
+                if (e.code == 401) store.clear()
+            } catch (e: Exception) {
+                // Jaringan putus dan sejenisnya: token dibiarkan untuk percobaan berikutnya.
+            }
+        }
+        checking = false
+    }
+
     val current = session
-    if (current == null) {
-        LoginScreen(onSession = { session = it })
+    if (checking) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(text = "Memuat sesi...")
+        }
+    } else if (current == null) {
+        LoginScreen(onSession = {
+            scope.launch { store.save(it.refreshToken) }
+            session = it
+        })
     } else {
-        HomeScreen(session = current, onLogout = { session = null })
+        HomeScreen(session = current, onLogout = {
+            scope.launch { store.clear() }
+            session = null
+        })
     }
 }
 
