@@ -55,9 +55,11 @@ class MainActivity : ComponentActivity() {
 fun AppRoot() {
     val context = LocalContext.current
     val store = remember { TokenStore(context) }
+    val onboardingStore = remember { OnboardingStore(context) }
     val scope = rememberCoroutineScope()
     var session by remember { mutableStateOf<SessionResponse?>(null) }
     var checking by remember { mutableStateOf(true) }
+    var showOnboarding by remember { mutableStateOf(!onboardingStore.isDone()) }
 
     LaunchedEffect(Unit) {
         val started = SystemClock.elapsedRealtime()
@@ -83,13 +85,24 @@ fun AppRoot() {
     if (checking) {
         SplashScreen()
     } else if (current == null) {
-        LoginScreen(onSession = {
+        val onSession: (SessionResponse) -> Unit = {
             scope.launch { store.save(it.refreshToken) }
+            showOnboarding = false
             session = it
-        })
+        }
+        if (showOnboarding) {
+            OnboardingScreen(
+                onReachedLogin = { onboardingStore.markDone() },
+                onSession = onSession
+            )
+        } else {
+            LoginScreen(onSession = onSession)
+        }
     } else {
         HomeScreen(session = current, onLogout = {
             scope.launch { store.clear() }
+            onboardingStore.markDone()
+            showOnboarding = false
             session = null
         })
     }

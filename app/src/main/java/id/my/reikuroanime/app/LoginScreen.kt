@@ -1,23 +1,39 @@
 package id.my.reikuroanime.app
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
@@ -33,25 +49,71 @@ import kotlinx.coroutines.launch
 private const val WEB_CLIENT_ID =
     "503987138383-k3fjucr081mbdk6tp0f4srr67hh7p8qb.apps.googleusercontent.com"
 
+private const val PRIVACY_TEXT =
+    "Data yang kami simpan:\n" +
+        "\u2022 Dari akun Google kamu: email, nama, dan foto profil. Dipakai untuk membuat akun dan menampilkan profilmu.\n" +
+        "\u2022 Aktivitasmu di aplikasi: token, progres tonton, bookmark, komentar, EXP, dan lencana.\n\n" +
+        "Kata sandi Google kamu tidak pernah sampai ke kami. Data disimpan di server Reikuro Anime.\n\n" +
+        "Untuk meminta penghapusan akun dan data, hubungi admin@reikuroanime.my.id."
+
+private const val TERMS_TEXT =
+    "\u2022 Reikuro Anime hanya menautkan ke konten yang tersedia di internet. Kami tidak menyimpan video.\n" +
+        "\u2022 Gunakan aplikasi dengan wajar. Komentar yang spam atau tidak pantas dapat disembunyikan, dan akun dapat dinonaktifkan.\n" +
+        "\u2022 Fitur, token, dan aturan dapat berubah sewaktu-waktu.\n" +
+        "\u2022 Aplikasi disediakan apa adanya, tanpa jaminan.\n\n" +
+        "Pertanyaan: admin@reikuroanime.my.id"
+
+// Untuk pengguna yang sudah selesai onboarding (atau setelah Keluar).
 @Composable
 fun LoginScreen(onSession: (SessionResponse) -> Unit) {
+    OnboardingBackground {
+        LoginPage(onSession = onSession)
+    }
+}
+
+@Composable
+fun LoginPage(onSession: (SessionResponse) -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var dialog by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .navigationBarsPadding()
+            .padding(horizontal = 32.dp)
+            .padding(bottom = 40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Text(text = "Reikuro Anime", style = MaterialTheme.typography.headlineSmall)
-        Text(text = "Masuk untuk melanjutkan")
+        Text(
+            text = "Join the Adventure",
+            color = Color.White,
+            fontSize = 34.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = "Masuk untuk mengakses konten eksklusif dan fitur yang dipersonalisasi.",
+            color = Color(0xFFB0B0B0),
+            fontSize = 17.sp,
+            lineHeight = 25.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(32.dp))
         val message = error
         if (message != null) {
-            Text(text = message, color = MaterialTheme.colorScheme.error)
+            Text(
+                text = message,
+                color = Color(0xFFFF8A80),
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(12.dp))
         }
         Button(
             onClick = {
@@ -89,9 +151,78 @@ fun LoginScreen(onSession: (SessionResponse) -> Unit) {
                 }
             },
             enabled = !loading,
-            modifier = Modifier.fillMaxWidth()
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color.White,
+                contentColor = Color(0xFF1F1F1F),
+                disabledContainerColor = Color(0xFFBDBDBD),
+                disabledContentColor = Color(0xFF424242)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
         ) {
-            Text(if (loading) "Mohon tunggu..." else "Lanjutkan dengan Google")
+            Text(
+                text = if (loading) "Mohon tunggu..." else "Continue with Google",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+        Text(
+            text = "Dengan melanjutkan, kamu menyetujui",
+            color = Color(0xFF9E9E9E),
+            fontSize = 14.sp
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "Privacy Policy",
+                color = OnbGold,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { dialog = "privacy" }
+            )
+            Text(text = "  \u2022  ", color = Color(0xFF9E9E9E), fontSize = 15.sp)
+            Text(
+                text = "Terms of Service",
+                color = OnbGold,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { dialog = "terms" }
+            )
         }
     }
+
+    val shown = dialog
+    if (shown == "privacy") {
+        InfoDialog(title = "Privacy Policy", text = PRIVACY_TEXT, onClose = { dialog = null })
+    } else if (shown == "terms") {
+        InfoDialog(title = "Terms of Service", text = TERMS_TEXT, onClose = { dialog = null })
+    }
+}
+
+@Composable
+private fun InfoDialog(title: String, text: String, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = {
+            TextButton(onClick = onClose) {
+                Text(text = "Tutup", color = OnbGold, fontWeight = FontWeight.Bold)
+            }
+        },
+        title = { Text(text = title) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(text = text, fontSize = 15.sp, lineHeight = 22.sp)
+            }
+        },
+        containerColor = Color(0xFF1C1C1C),
+        titleContentColor = Color.White,
+        textContentColor = Color(0xFFD0D0D0)
+    )
 }
