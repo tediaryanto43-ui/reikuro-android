@@ -31,6 +31,11 @@ data class RefreshBody(
 )
 
 @Serializable
+data class GoogleBody(
+    val idToken: String,
+)
+
+@Serializable
 data class SessionResponse(
     val status: String = "",
     val accessToken: String,
@@ -94,6 +99,17 @@ object AuthApi {
 
     suspend fun login(email: String, password: String): SessionResponse =
         authCall("/auth/login", email, password)
+
+    suspend fun google(idToken: String): SessionResponse {
+        val response = client.post(AUTH_BASE_URL + "/auth/google") {
+            contentType(ContentType.Application.Json)
+            setBody(GoogleBody(idToken))
+        }
+        if (!response.status.isSuccess()) {
+            throw ApiException(errorMessage(response), response.status.value)
+        }
+        return response.body()
+    }
 
     suspend fun refresh(refreshToken: String): SessionResponse {
         val response = client.post(AUTH_BASE_URL + "/auth/refresh") {
