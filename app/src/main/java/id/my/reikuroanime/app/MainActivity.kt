@@ -25,6 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.credentials.ClearCredentialStateRequest
+import androidx.credentials.CredentialManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -95,6 +97,7 @@ fun AppRoot() {
 
 @Composable
 fun HomeScreen(session: SessionResponse, onLogout: () -> Unit) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var account by remember { mutableStateOf<Account?>(null) }
     var accountError by remember { mutableStateOf<String?>(null) }
@@ -136,6 +139,12 @@ fun HomeScreen(session: SessionResponse, onLogout: () -> Unit) {
                 loggingOut = true
                 scope.launch {
                     AuthApi.logout(session.refreshToken)
+                    try {
+                        CredentialManager.create(context)
+                            .clearCredentialState(ClearCredentialStateRequest())
+                    } catch (e: Exception) {
+                        // Abaikan: Keluar tidak boleh macet karena Credential Manager.
+                    }
                     onLogout()
                 }
             },
