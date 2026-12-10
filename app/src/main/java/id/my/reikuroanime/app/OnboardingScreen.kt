@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -43,6 +44,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -209,10 +211,7 @@ fun OnboardingScreen(onReachedLogin: () -> Unit, onSession: (SessionResponse) ->
             }
         }
 
-        Text(
-            text = "\u2191  Swipe ke atas untuk lanjut",
-            color = Color(0xFF9E9E9E),
-            fontSize = 16.sp,
+        Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
@@ -220,8 +219,32 @@ fun OnboardingScreen(onReachedLogin: () -> Unit, onSession: (SessionResponse) ->
                 .graphicsLayer {
                     alpha = hintAlpha
                     translationY = -sin(hintBob.value * 2f * PI.toFloat()) * 5.dp.toPx()
+                },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Canvas(modifier = Modifier.size(width = 16.dp, height = 9.dp)) {
+                val chevron = Path().apply {
+                    moveTo(0f, size.height)
+                    lineTo(size.width / 2f, 0f)
+                    lineTo(size.width, size.height)
                 }
-        )
+                drawPath(
+                    chevron,
+                    OnbGold,
+                    style = Stroke(
+                        width = 2.5.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = "Swipe ke atas untuk lanjut",
+                color = Color(0xFF9E9E9E),
+                fontSize = 16.sp
+            )
+        }
     }
 }
 

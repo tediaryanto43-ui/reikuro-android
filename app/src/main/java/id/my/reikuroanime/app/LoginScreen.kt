@@ -1,10 +1,12 @@
 package id.my.reikuroanime.app
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -12,12 +14,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,7 +29,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -79,6 +82,41 @@ fun LoginPage(onSession: (SessionResponse) -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf<String?>(null) }
 
+    val signIn: () -> Unit = {
+        error = null
+        loading = true
+        scope.launch {
+            try {
+                val option = GetSignInWithGoogleOption.Builder(WEB_CLIENT_ID).build()
+                val request = GetCredentialRequest.Builder()
+                    .addCredentialOption(option)
+                    .build()
+                val result = CredentialManager.create(context).getCredential(context, request)
+                val credential = result.credential
+                if (credential is CustomCredential &&
+                    credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+                ) {
+                    val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
+                    onSession(AuthApi.google(idToken))
+                } else {
+                    error = "Gagal masuk dengan Google."
+                }
+            } catch (e: GetCredentialCancellationException) {
+                // Dibatalkan pengguna: tidak ada pesan.
+            } catch (e: NoCredentialException) {
+                error = "Tidak ada akun Google di HP ini."
+            } catch (e: GetCredentialException) {
+                error = "Gagal masuk dengan Google."
+            } catch (e: GoogleIdTokenParsingException) {
+                error = "Gagal masuk dengan Google."
+            } catch (e: Exception) {
+                error = e.message ?: "Terjadi galat."
+            } finally {
+                loading = false
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -115,58 +153,21 @@ fun LoginPage(onSession: (SessionResponse) -> Unit) {
             )
             Spacer(modifier = Modifier.height(12.dp))
         }
-        Button(
-            onClick = {
-                error = null
-                loading = true
-                scope.launch {
-                    try {
-                        val option = GetSignInWithGoogleOption.Builder(WEB_CLIENT_ID).build()
-                        val request = GetCredentialRequest.Builder()
-                            .addCredentialOption(option)
-                            .build()
-                        val result = CredentialManager.create(context).getCredential(context, request)
-                        val credential = result.credential
-                        if (credential is CustomCredential &&
-                            credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
-                        ) {
-                            val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
-                            onSession(AuthApi.google(idToken))
-                        } else {
-                            error = "Gagal masuk dengan Google."
-                        }
-                    } catch (e: GetCredentialCancellationException) {
-                        // Dibatalkan pengguna: tidak ada pesan.
-                    } catch (e: NoCredentialException) {
-                        error = "Tidak ada akun Google di HP ini."
-                    } catch (e: GetCredentialException) {
-                        error = "Gagal masuk dengan Google."
-                    } catch (e: GoogleIdTokenParsingException) {
-                        error = "Gagal masuk dengan Google."
-                    } catch (e: Exception) {
-                        error = e.message ?: "Terjadi galat."
-                    } finally {
-                        loading = false
-                    }
-                }
-            },
-            enabled = !loading,
-            shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color.White,
-                contentColor = Color(0xFF1F1F1F),
-                disabledContainerColor = Color(0xFFBDBDBD),
-                disabledContentColor = Color(0xFF424242)
-            ),
+        // Tombol resmi dari Google (aset branding, tidak diubah).
+        Image(
+            painter = painterResource(R.drawable.google_signin_button),
+            contentDescription = "Sign in with Google",
+            contentScale = ContentScale.Fit,
             modifier = Modifier
+                .widthIn(max = 280.dp)
                 .fillMaxWidth()
-                .height(56.dp)
-        ) {
-            Text(
-                text = if (loading) "Mohon tunggu..." else "Continue with Google",
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
-            )
+                .aspectRatio(720f / 160f)
+                .graphicsLayer { alpha = if (loading) 0.5f else 1f }
+                .clickable(enabled = !loading, onClick = signIn)
+        )
+        if (loading) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(text = "Mohon tunggu...", color = Color(0xFF9E9E9E), fontSize = 14.sp)
         }
         Spacer(modifier = Modifier.height(24.dp))
         Text(
