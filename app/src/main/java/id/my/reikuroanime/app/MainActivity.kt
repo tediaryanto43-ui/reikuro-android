@@ -6,9 +6,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -65,6 +68,7 @@ fun AppRoot() {
     val scope = rememberCoroutineScope()
     var session by remember { mutableStateOf<SessionResponse?>(null) }
     var checking by remember { mutableStateOf(true) }
+    var openSlug by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         val started = SystemClock.elapsedRealtime()
@@ -87,12 +91,13 @@ fun AppRoot() {
     }
 
     val current = session
+    val slug = openSlug
 
-    // Layar gelap (splash, onboarding, login) = ikon status bar putih.
+    // Layar gelap (splash, onboarding, login, detail anime) = ikon status bar putih.
     // Layar utama (latar putih) = ikon hitam.
     val activity = LocalActivity.current
     val view = LocalView.current
-    val darkScreen = checking || current == null
+    val darkScreen = checking || current == null || slug != null
     SideEffect {
         val window = activity?.window
         if (window != null) {
@@ -115,17 +120,27 @@ fun AppRoot() {
                 session = it
             }
         )
+    } else if (slug != null) {
+        AnimeDetailScreen(slug = slug, onBack = { openSlug = null })
     } else {
-        HomeScreen(session = current, onLogout = {
-            scope.launch { store.clear() }
-            onboardingStore.markDone()
-            session = null
-        })
+        HomeScreen(
+            session = current,
+            onOpenAnime = { openSlug = it },
+            onLogout = {
+                scope.launch { store.clear() }
+                onboardingStore.markDone()
+                session = null
+            }
+        )
     }
 }
 
 @Composable
-fun HomeScreen(session: SessionResponse, onLogout: () -> Unit) {
+fun HomeScreen(
+    session: SessionResponse,
+    onOpenAnime: (String) -> Unit,
+    onLogout: () -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var account by remember { mutableStateOf<Account?>(null) }
@@ -186,9 +201,15 @@ fun HomeScreen(session: SessionResponse, onLogout: () -> Unit) {
             is ListState.Failure -> Text(text = "Gagal: " + s.message)
             is ListState.Success -> {
                 Text(text = "Total: " + s.data.total + " anime")
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyColumn {
                     items(s.data.items) { anime ->
-                        Text(text = anime.title + " (" + anime.status + ")")
+                        Text(
+                            text = anime.title + " (" + anime.status + ")",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenAnime(anime.slug) }
+                                .padding(vertical = 10.dp)
+                        )
                     }
                 }
             }
