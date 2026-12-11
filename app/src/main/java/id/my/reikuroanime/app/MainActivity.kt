@@ -70,6 +70,20 @@ fun AppRoot() {
     var checking by remember { mutableStateOf(true) }
     var openSlug by rememberSaveable { mutableStateOf<String?>(null) }
 
+    // Memperbarui token otomatis kalau access token (15 menit) habis.
+    // Sesi yang habis total mengembalikan pengguna ke halaman login.
+    val authGate = remember {
+        AuthGate(
+            store = store,
+            getSession = { session },
+            onRenewed = { session = it },
+            onExpired = {
+                session = null
+                openSlug = null
+            }
+        )
+    }
+
     LaunchedEffect(Unit) {
         val started = SystemClock.elapsedRealtime()
         val saved = store.load()
@@ -121,7 +135,7 @@ fun AppRoot() {
             }
         )
     } else if (slug != null) {
-        AnimeDetailScreen(slug = slug, onBack = { openSlug = null })
+        AnimeDetailScreen(slug = slug, authGate = authGate, onBack = { openSlug = null })
     } else {
         HomeScreen(
             session = current,

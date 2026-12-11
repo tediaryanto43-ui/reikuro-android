@@ -4,9 +4,13 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import io.ktor.client.request.put
 import io.ktor.client.statement.HttpResponse
+import io.ktor.http.HttpHeaders
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -57,6 +61,7 @@ data class AnimeDetail(
     val status: String,
     val releaseYear: Int? = null,
     val episodeCount: Int = 0,
+    val bookmarkCount: Int = 0,
     val genres: List<Genre> = emptyList(),
     val schedule: List<ScheduleItem> = emptyList(),
 )
@@ -85,6 +90,12 @@ data class EpisodeListResponse(
     val items: List<Episode> = emptyList(),
 )
 
+@Serializable
+data class BookmarkResponse(
+    val status: String = "",
+    val bookmarked: Boolean = false,
+)
+
 object AnimeApi {
     private val client = HttpClient(OkHttp) {
         install(ContentNegotiation) {
@@ -96,6 +107,18 @@ object AnimeApi {
         val code = response.status.value
         if (code in 200..299) return
         throw Exception(if (code == 404) notFoundMessage else "Gagal memuat data (kode $code).")
+    }
+
+    // Untuk rute yang butuh login: galat memakai ApiException agar kode 401 bisa dikenali.
+    private fun authCheck(response: HttpResponse) {
+        val code = response.status.value
+        if (code in 200..299) return
+        val message = when (code) {
+            401 -> "Sesi habis, silakan masuk lagi."
+            404 -> "Anime tidak ditemukan."
+            else -> "Gagal memproses (kode $code)."
+        }
+        throw ApiException(message, code)
     }
 
     suspend fun getAnimeList(page: Int = 1, limit: Int = 20): AnimeListResponse {
@@ -115,5 +138,28 @@ object AnimeApi {
         val response = client.get("$BASE_URL/anime/$slug/episodes")
         checkOk(response, "Anime tidak ditemukan.")
         return response.body<EpisodeListResponse>().items
+    }
+
+    suspend fun getBookmark(animeId: String, accessToken: String): Boolean {
+        val response = client.get("$BASE_URL/anime/$animeId/bookmark") {
+            header(HttpHeaders.Authorization, "Bearer $accessToken")
+        }
+        authCheck(response)
+        return response.body<BookmarkResponse>().bookmarked
+    }
+
+    suspend fun setBookmark(animeId: String, accessToken: String, saved: Boolean): Boolean {
+        val url = "$BASE_URL/anime/$animeId/bookmark"
+        val response = if (saved) {
+            client.put(url) {
+                header(HttpHeaders.Authorization, "Bearer $accessToken")
+            }
+        } else {
+            client.delete(url) {
+                header(HttpHeaders.Authorization, "Bearer $accessToken")
+            }
+        }
+        authCheck(response)
+        return response.body<BookmarkResponse>().bookmarked
     }
 }

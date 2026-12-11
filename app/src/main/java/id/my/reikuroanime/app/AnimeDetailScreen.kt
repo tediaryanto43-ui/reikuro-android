@@ -2,6 +2,8 @@ package id.my.reikuroanime.app
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,16 +27,19 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,8 +53,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,6 +68,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 private val DetailBg = Color(0xFF0F1115)
 private val CardBg = Color(0xFF1A1E26)
@@ -149,7 +157,7 @@ private fun fmtCount(n: Long): String {
 }
 
 @Composable
-fun AnimeDetailScreen(slug: String, onBack: () -> Unit) {
+fun AnimeDetailScreen(slug: String, authGate: AuthGate, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     var reloadKey by remember { mutableIntStateOf(0) }
     var state by remember(slug) { mutableStateOf<DetailState>(DetailState.Loading) }
@@ -173,40 +181,83 @@ fun AnimeDetailScreen(slug: String, onBack: () -> Unit) {
             .background(DetailBg)
     ) {
         when (val s = state) {
-            is DetailState.Loading -> Text(
-                text = "Memuat...",
-                color = SoftText,
-                modifier = Modifier.align(Alignment.Center)
-            )
-            is DetailState.Failure -> Column(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(text = s.message, color = Color.White, textAlign = TextAlign.Center)
-                Spacer(modifier = Modifier.height(16.dp))
-                RetryButton(onClick = { reloadKey++ })
+            is DetailState.Loading -> {
+                Text(
+                    text = "Memuat...",
+                    color = SoftText,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+                TopBar(
+                    title = null,
+                    solid = false,
+                    onBack = onBack,
+                    modifier = Modifier.align(Alignment.TopStart)
+                )
             }
-            is DetailState.Success -> DetailContent(s.detail, s.episodes)
+            is DetailState.Failure -> {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(text = s.message, color = Color.White, textAlign = TextAlign.Center)
+                    Spacer(modifier = Modifier.height(16.dp))
+                    RetryButton(onClick = { reloadKey++ })
+                }
+                TopBar(
+                    title = null,
+                    solid = false,
+                    onBack = onBack,
+                    modifier = Modifier.align(Alignment.TopStart)
+                )
+            }
+            is DetailState.Success -> DetailContent(s.detail, s.episodes, authGate, onBack)
         }
-        BackButton(
-            onBack = onBack,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .statusBarsPadding()
-                .padding(12.dp)
-        )
     }
 }
 
 @Composable
-private fun DetailContent(detail: AnimeDetail, episodes: List<Episode>) {
+private fun DetailContent(
+    detail: AnimeDetail,
+    episodes: List<Episode>,
+    authGate: AuthGate,
+    onBack: () -> Unit
+) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val now = remember { System.currentTimeMillis() }
     var ascending by remember { mutableStateOf(true) }
     var expanded by remember { mutableStateOf(false) }
     var overflow by remember { mutableStateOf(false) }
+
+    // null = status belum diketahui (memuat atau gagal dimuat).
+    var subscribed by remember(detail.id) { mutableStateOf<Boolean?>(null) }
+    var count by remember(detail.id) { mutableIntStateOf(detail.bookmarkCount) }
+    var busy by remember(detail.id) { mutableStateOf(false) }
+    var statusKey by remember(detail.id) { mutableIntStateOf(0) }
+
+    LaunchedEffect(detail.id, statusKey) {
+        subscribed = try {
+            authGate.call { token -> AnimeApi.getBookmark(detail.id, token) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (statusKey > 0) {
+                Toast.makeText(context, "Status subscribe belum bisa dimuat.", Toast.LENGTH_SHORT).show()
+            }
+            null
+        }
+    }
+
+    val listState = rememberLazyListState()
+    val thresholdPx = with(LocalDensity.current) { 200.dp.toPx() }
+    val solid by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > thresholdPx
+        }
+    }
+
     val sorted = remember(episodes, ascending) {
         if (ascending) episodes.sortedBy { it.number } else episodes.sortedByDescending { it.number }
     }
@@ -220,189 +271,289 @@ private fun DetailContent(detail: AnimeDetail, episodes: List<Episode>) {
         if (ago != null) "Baru tayang $ago" else "Terakhir tayang " + formatDate(t)
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = navBottom + 24.dp)
-    ) {
-        item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(280.dp)
-            ) {
-                if (imageUrl != null) {
-                    AsyncImage(
-                        model = imageUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = navBottom + 24.dp)
+        ) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(280.dp)
+                ) {
+                    if (imageUrl != null) {
+                        AsyncImage(
+                            model = imageUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color(0xFF2A2110), Color(0xFF15110C))
+                                    )
+                                )
+                        )
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(Color(0xFF2A2110), Color(0xFF15110C))
+                                    listOf(Color(0x99000000), Color.Transparent, Color.Transparent, DetailBg)
                                 )
                             )
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color(0x99000000), Color.Transparent, Color.Transparent, DetailBg)
-                            )
-                        )
-                )
             }
-        }
 
-        if (scheduleLine != null || recentLine != null) {
-            item {
-                Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
-                    ScheduleCard(
-                        line1 = scheduleLine ?: recentLine ?: "",
-                        line2 = if (scheduleLine != null) recentLine else null
-                    )
+            if (scheduleLine != null || recentLine != null) {
+                item {
+                    Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+                        ScheduleCard(
+                            line1 = scheduleLine ?: recentLine ?: "",
+                            line2 = if (scheduleLine != null) recentLine else null
+                        )
+                    }
                 }
             }
-        }
 
-        item {
-            Text(
-                text = detail.title,
-                color = Color.White,
-                fontSize = 28.sp,
-                lineHeight = 34.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 14.dp)
-            )
-        }
-
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val year = detail.releaseYear
-                if (year != null) InfoChip(year.toString())
-                InfoChip(statusLabel(detail.status))
-                if (totalViews > 0) InfoChip(fmtCount(totalViews) + " tonton")
+            item {
+                Text(
+                    text = detail.title,
+                    color = Color.White,
+                    fontSize = 28.sp,
+                    lineHeight = 34.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 14.dp)
+                )
             }
-        }
 
-        if (detail.genres.isNotEmpty()) {
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(start = 20.dp, end = 20.dp, top = 10.dp),
+                        .padding(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    for (genre in detail.genres) {
-                        InfoChip(genre.name, outlined = true)
+                    val year = detail.releaseYear
+                    if (year != null) InfoChip(year.toString())
+                    InfoChip(statusLabel(detail.status))
+                    if (totalViews > 0) InfoChip(fmtCount(totalViews) + " tonton")
+                }
+            }
+
+            if (detail.genres.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(start = 20.dp, end = 20.dp, top = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        for (genre in detail.genres) {
+                            InfoChip(genre.name, outlined = true)
+                        }
                     }
                 }
             }
-        }
 
-        item {
-            Box(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp)) {
-                WatchButton(
-                    onClick = {
-                        Toast.makeText(context, "Segera hadir", Toast.LENGTH_SHORT).show()
-                    }
-                )
-            }
-        }
-
-        item {
-            Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 26.dp)) {
-                Text(
-                    text = "Sinopsis",
-                    color = Color.White,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                val synopsis = detail.synopsis
-                if (synopsis.isNullOrBlank()) {
-                    Text(text = "Sinopsis belum tersedia.", color = SoftText, fontSize = 16.sp)
-                } else {
-                    Text(
-                        text = synopsis,
-                        color = SoftText,
-                        fontSize = 16.sp,
-                        lineHeight = 24.sp,
-                        maxLines = if (expanded) Int.MAX_VALUE else 5,
-                        overflow = TextOverflow.Ellipsis,
-                        onTextLayout = { result ->
-                            if (!expanded) overflow = result.hasVisualOverflow
-                        }
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 20.dp, top = 22.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    WatchButton(
+                        onClick = {
+                            Toast.makeText(context, "Segera hadir", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.weight(1.1f)
                     )
-                    if (overflow || expanded) {
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        SubscribeButton(
+                            subscribed = subscribed,
+                            busy = busy,
+                            onClick = {
+                                val current = subscribed
+                                if (busy) {
+                                    // Sedang memproses: abaikan ketukan.
+                                } else if (current == null) {
+                                    statusKey++
+                                } else {
+                                    busy = true
+                                    scope.launch {
+                                        try {
+                                            val result = authGate.call { token ->
+                                                AnimeApi.setBookmark(detail.id, token, !current)
+                                            }
+                                            if (result != current) {
+                                                count = (count + (if (result) 1 else -1)).coerceAtLeast(0)
+                                            }
+                                            subscribed = result
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            Toast.makeText(
+                                                context,
+                                                e.message ?: "Gagal memproses.",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        } finally {
+                                            busy = false
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = if (expanded) "Tutup" else "Selengkapnya",
-                            color = OnbGold,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .padding(top = 8.dp)
-                                .clickable { expanded = !expanded }
+                            text = fmtCount(count.toLong()) + " subscribers",
+                            color = SoftText,
+                            fontSize = 13.sp
                         )
                     }
                 }
             }
-        }
 
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 30.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Episodes (" + episodes.size + ")",
-                    color = Color.White,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-                SortPill(ascending = ascending, onClick = { ascending = !ascending })
-            }
-        }
-
-        if (sorted.isEmpty()) {
             item {
-                Text(
-                    text = "Belum ada episode.",
-                    color = SoftText,
-                    fontSize = 16.sp,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
-                )
-            }
-        } else {
-            items(sorted, key = { it.id }) { episode ->
-                Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 5.dp)) {
-                    EpisodeCard(episode, now)
+                Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 26.dp)) {
+                    Text(
+                        text = "Sinopsis",
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    val synopsis = detail.synopsis
+                    if (synopsis.isNullOrBlank()) {
+                        Text(text = "Sinopsis belum tersedia.", color = SoftText, fontSize = 16.sp)
+                    } else {
+                        Text(
+                            text = synopsis,
+                            color = SoftText,
+                            fontSize = 16.sp,
+                            lineHeight = 24.sp,
+                            maxLines = if (expanded) Int.MAX_VALUE else 5,
+                            overflow = TextOverflow.Ellipsis,
+                            onTextLayout = { result ->
+                                if (!expanded) overflow = result.hasVisualOverflow
+                            }
+                        )
+                        if (overflow || expanded) {
+                            Text(
+                                text = if (expanded) "Tutup" else "Selengkapnya",
+                                color = OnbGold,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .padding(top = 8.dp)
+                                    .clickable { expanded = !expanded }
+                            )
+                        }
+                    }
                 }
             }
+
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 20.dp, top = 30.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Episodes (" + episodes.size + ")",
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    SortPill(ascending = ascending, onClick = { ascending = !ascending })
+                }
+            }
+
+            if (sorted.isEmpty()) {
+                item {
+                    Text(
+                        text = "Belum ada episode.",
+                        color = SoftText,
+                        fontSize = 16.sp,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    )
+                }
+            } else {
+                items(sorted, key = { it.id }) { episode ->
+                    Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 5.dp)) {
+                        EpisodeCard(episode, now)
+                    }
+                }
+            }
+        }
+
+        TopBar(
+            title = detail.title,
+            solid = solid,
+            onBack = onBack,
+            modifier = Modifier.align(Alignment.TopStart)
+        )
+    }
+}
+
+// Bar atas: transparan di atas banner, solid dengan judul setelah digulir.
+@Composable
+private fun TopBar(title: String?, solid: Boolean, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val bg by animateColorAsState(
+        targetValue = if (solid) DetailBg else Color.Transparent,
+        label = "topBg"
+    )
+    val titleAlpha by animateFloatAsState(
+        targetValue = if (solid && title != null) 1f else 0f,
+        label = "topTitle"
+    )
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(bg)
+            .statusBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        BackButton(onBack = onBack)
+        Spacer(modifier = Modifier.width(12.dp))
+        if (title != null) {
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .graphicsLayer { alpha = titleAlpha }
+            )
         }
     }
 }
 
 @Composable
-private fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
+private fun BackButton(onBack: () -> Unit) {
     Box(
-        modifier = modifier
+        modifier = Modifier
             .size(44.dp)
             .clip(CircleShape)
             .background(Color(0x66000000))
@@ -504,9 +655,9 @@ private fun InfoChip(text: String, outlined: Boolean = false) {
 }
 
 @Composable
-private fun WatchButton(onClick: () -> Unit) {
+private fun WatchButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(54.dp)
             .clip(RoundedCornerShape(27.dp))
@@ -525,13 +676,82 @@ private fun WatchButton(onClick: () -> Unit) {
             }
             drawPath(triangle, OnbGold)
         }
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = "Mulai Tonton",
             color = DarkInk,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
         )
+    }
+}
+
+@Composable
+private fun SubscribeButton(
+    subscribed: Boolean?,
+    busy: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isOn = subscribed == true
+    val shape = RoundedCornerShape(27.dp)
+    val tint = if (isOn) OnbGold else Color.White
+    val surface = if (isOn) {
+        Modifier
+            .background(Color(0xFF2B2210))
+            .border(1.dp, GoldBorder, shape)
+    } else {
+        Modifier.background(ChipBg)
+    }
+    Row(
+        modifier = modifier
+            .graphicsLayer { alpha = if (busy || subscribed == null) 0.6f else 1f }
+            .fillMaxWidth()
+            .height(54.dp)
+            .clip(shape)
+            .then(surface)
+            .clickable(enabled = !busy, onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        BellIcon(filled = isOn, color = tint)
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = if (isOn) "Unsubscribe" else "Subscribe",
+            color = tint,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun BellIcon(filled: Boolean, color: Color) {
+    Canvas(modifier = Modifier.size(22.dp)) {
+        val w = size.width
+        val h = size.height
+        val sw = 2.dp.toPx()
+        val body = Path().apply {
+            moveTo(w * 0.14f, h * 0.78f)
+            cubicTo(w * 0.26f, h * 0.70f, w * 0.28f, h * 0.55f, w * 0.28f, h * 0.45f)
+            cubicTo(w * 0.28f, h * 0.28f, w * 0.38f, h * 0.18f, w * 0.5f, h * 0.18f)
+            cubicTo(w * 0.62f, h * 0.18f, w * 0.72f, h * 0.28f, w * 0.72f, h * 0.45f)
+            cubicTo(w * 0.72f, h * 0.55f, w * 0.74f, h * 0.70f, w * 0.86f, h * 0.78f)
+            close()
+        }
+        if (filled) {
+            drawPath(body, color)
+        } else {
+            drawPath(
+                body,
+                color,
+                style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+        }
+        drawLine(color, Offset(w * 0.5f, h * 0.06f), Offset(w * 0.5f, h * 0.18f), strokeWidth = sw, cap = StrokeCap.Round)
+        drawCircle(color, radius = w * 0.08f, center = Offset(w * 0.5f, h * 0.9f))
     }
 }
 
