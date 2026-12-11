@@ -147,9 +147,14 @@ fun OnboardingBackground(content: @Composable BoxScope.() -> Unit) {
     }
 }
 
+// startPage: 0 = mulai dari Welcome (pertama kali), 2 = mulai dari Login (sudah pernah onboarding).
 @Composable
-fun OnboardingScreen(onReachedLogin: () -> Unit, onSession: (SessionResponse) -> Unit) {
-    val pagerState = rememberPagerState(pageCount = { 3 })
+fun OnboardingScreen(
+    startPage: Int,
+    onReachedLogin: () -> Unit,
+    onSession: (SessionResponse) -> Unit
+) {
+    val pagerState = rememberPagerState(initialPage = startPage, pageCount = { 3 })
 
     LaunchedEffect(pagerState.currentPage) {
         if (pagerState.currentPage == LAST_PAGE) onReachedLogin()

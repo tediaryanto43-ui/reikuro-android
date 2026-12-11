@@ -65,7 +65,6 @@ fun AppRoot() {
     val scope = rememberCoroutineScope()
     var session by remember { mutableStateOf<SessionResponse?>(null) }
     var checking by remember { mutableStateOf(true) }
-    var showOnboarding by remember { mutableStateOf(!onboardingStore.isDone()) }
 
     LaunchedEffect(Unit) {
         val started = SystemClock.elapsedRealtime()
@@ -106,24 +105,20 @@ fun AppRoot() {
     if (checking) {
         SplashScreen()
     } else if (current == null) {
-        val onSession: (SessionResponse) -> Unit = {
-            scope.launch { store.save(it.refreshToken) }
-            showOnboarding = false
-            session = it
-        }
-        if (showOnboarding) {
-            OnboardingScreen(
-                onReachedLogin = { onboardingStore.markDone() },
-                onSession = onSession
-            )
-        } else {
-            LoginScreen(onSession = onSession)
-        }
+        // Pertama kali: mulai dari Welcome (0). Sudah pernah onboarding
+        // (atau setelah Keluar): mulai dari Login (2), masih bisa swipe turun.
+        OnboardingScreen(
+            startPage = if (onboardingStore.isDone()) 2 else 0,
+            onReachedLogin = { onboardingStore.markDone() },
+            onSession = {
+                scope.launch { store.save(it.refreshToken) }
+                session = it
+            }
+        )
     } else {
         HomeScreen(session = current, onLogout = {
             scope.launch { store.clear() }
             onboardingStore.markDone()
-            showOnboarding = false
             session = null
         })
     }
