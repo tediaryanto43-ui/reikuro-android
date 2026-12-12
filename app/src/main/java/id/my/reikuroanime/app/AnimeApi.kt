@@ -109,6 +109,68 @@ data class UnlocksResponse(
     val episodeIds: List<String> = emptyList(),
 )
 
+// Anime induk pada daftar episode terbaru.
+@Serializable
+data class LatestAnime(
+    val id: String,
+    val title: String,
+    val slug: String,
+    val posterUrl: String? = null,
+)
+
+// Satu episode terbaru (satu per anime) untuk bagian Baru Tayang.
+@Serializable
+data class LatestEpisode(
+    val id: String,
+    val number: Int,
+    val title: String? = null,
+    val thumbnailUrl: String? = null,
+    val durationSeconds: Int? = null,
+    val publishedAt: String,
+    val viewCount: Long = 0,
+    val anime: LatestAnime,
+)
+
+@Serializable
+data class LatestEpisodesResponse(
+    val status: String = "",
+    val total: Int = 0,
+    val items: List<LatestEpisode> = emptyList(),
+)
+
+@Serializable
+data class ContinueEpisode(
+    val id: String,
+    val number: Int,
+    val title: String? = null,
+    val thumbnailUrl: String? = null,
+)
+
+@Serializable
+data class ContinueAnime(
+    val id: String,
+    val title: String,
+    val slug: String,
+    val posterUrl: String? = null,
+)
+
+// Satu baris Lanjutkan Nonton: episode yang belum selesai beserta progresnya.
+@Serializable
+data class WatchItem(
+    val episode: ContinueEpisode,
+    val anime: ContinueAnime,
+    val progressSeconds: Int = 0,
+    val durationSeconds: Int? = null,
+    val completed: Boolean = false,
+    val watchedAt: String = "",
+)
+
+@Serializable
+data class ContinueResponse(
+    val status: String = "",
+    val items: List<WatchItem> = emptyList(),
+)
+
 object AnimeApi {
     private val client = HttpClient(OkHttp) {
         install(ContentNegotiation) {
@@ -134,11 +196,19 @@ object AnimeApi {
         throw ApiException(message, code)
     }
 
-    suspend fun getAnimeList(page: Int = 1, limit: Int = 20): AnimeListResponse {
-        return client.get("$BASE_URL/anime") {
+    // sort: popularity, newest, atau title (kosong = bawaan server, popularity).
+    suspend fun getAnimeList(
+        page: Int = 1,
+        limit: Int = 20,
+        sort: String? = null,
+    ): AnimeListResponse {
+        val response = client.get("$BASE_URL/anime") {
             parameter("page", page)
             parameter("limit", limit)
-        }.body()
+            if (sort != null) parameter("sort", sort)
+        }
+        checkOk(response, "Daftar anime tidak ditemukan.")
+        return response.body()
     }
 
     suspend fun getAnime(slug: String): AnimeDetail {
@@ -151,6 +221,25 @@ object AnimeApi {
         val response = client.get("$BASE_URL/anime/$slug/episodes")
         checkOk(response, "Anime tidak ditemukan.")
         return response.body<EpisodeListResponse>().items
+    }
+
+    // Episode terbaru dari semua anime, satu episode per anime (publik, tanpa login).
+    suspend fun getLatestEpisodes(limit: Int = 12): List<LatestEpisode> {
+        val response = client.get("$BASE_URL/episodes/latest") {
+            parameter("limit", limit)
+        }
+        checkOk(response, "Episode terbaru tidak ditemukan.")
+        return response.body<LatestEpisodesResponse>().items
+    }
+
+    // Episode yang belum selesai ditonton akun ini, satu per anime, terbaru dulu.
+    suspend fun getContinueWatching(accessToken: String, limit: Int = 10): List<WatchItem> {
+        val response = client.get("$BASE_URL/me/continue-watching") {
+            parameter("limit", limit)
+            header(HttpHeaders.Authorization, "Bearer $accessToken")
+        }
+        authCheck(response)
+        return response.body<ContinueResponse>().items
     }
 
     suspend fun getBookmark(animeId: String, accessToken: String): Boolean {
