@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -36,7 +35,8 @@ import kotlinx.coroutines.coroutineScope
 
 private class HomeData(
     val featured: List<AnimeSummary>,
-    val ranked: List<AnimeSummary>,
+    val popular: List<AnimeSummary>,
+    val trending: List<AnimeSummary>,
     val newest: List<AnimeSummary>,
     val latest: List<LatestEpisode>,
     val resume: List<WatchItem>,
@@ -48,7 +48,7 @@ private sealed interface HomeState {
     data class Failure(val message: String) : HomeState
 }
 
-// Memuat semua bagian sekaligus. Lanjutkan Nonton tidak wajib: kalau gagal, dianggap kosong.
+// Memuat semua bagian sekaligus. Continue Watching tidak wajib: kalau gagal, dianggap kosong.
 private suspend fun loadHome(authGate: AuthGate): HomeData = coroutineScope {
     val popular = async { AnimeApi.getAnimeList(limit = 20) }
     val newest = async { AnimeApi.getAnimeList(limit = 12, sort = "newest") }
@@ -66,7 +66,8 @@ private suspend fun loadHome(authGate: AuthGate): HomeData = coroutineScope {
     val featured = items.filter { it.isFeatured }.ifEmpty { items }.take(5)
     HomeData(
         featured = featured,
-        ranked = items.take(5),
+        popular = items.take(10),
+        trending = items.take(5),
         newest = newest.await().items,
         latest = latest.await(),
         resume = resume.await(),
@@ -84,6 +85,7 @@ fun HomeScreen(
     var tab by rememberSaveable { mutableStateOf(0) }
     var reloadKey by remember { mutableStateOf(0) }
     var state by remember { mutableStateOf<HomeState>(HomeState.Loading) }
+    var account by remember { mutableStateOf<Account?>(null) }
 
     LaunchedEffect(reloadKey) {
         state = HomeState.Loading
@@ -96,47 +98,75 @@ fun HomeScreen(
         }
     }
 
-    val soon = { Toast.makeText(context, "Segera hadir", Toast.LENGTH_SHORT).show() }
+    // Nama untuk sapaan di header. Kalau gagal dimuat, header memakai nama bawaan.
+    LaunchedEffect(session.accessToken) {
+        try {
+            account = AuthApi.me(session.accessToken)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Diabaikan: sapaan tetap tampil tanpa nama asli.
+        }
+    }
 
-    Column(
+    val soon = { Toast.makeText(context, "Coming soon", Toast.LENGTH_SHORT).show() }
+    val acc = account
+    val name = acc?.displayName?.takeIf { it.isNotBlank() }
+        ?: acc?.email?.substringBefore("@")
+        ?: "Pengguna"
+    val verified = acc?.emailVerified == true
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(HomeBg)
     ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-        ) {
-            if (tab == 4) {
+        if (tab == 4) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = 104.dp)
+            ) {
                 ProfileScreen(session = session, onLogout = onLogout)
-            } else {
-                HomeContent(
-                    state = state,
-                    onRetry = { reloadKey += 1 },
-                    onOpenAnime = onOpenAnime,
-                    onSoon = soon
-                )
             }
+        } else {
+            HomeContent(
+                state = state,
+                name = name,
+                verified = verified,
+                onRetry = { reloadKey += 1 },
+                onOpenAnime = onOpenAnime,
+                onSoon = soon
+            )
         }
-        HomeBottomBar(
-            selected = tab,
-            onSelect = { index ->
-                if (index == 0 || index == 4) tab = index else soon()
-            }
-        )
+        Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+            HomeBottomBar(
+                selected = tab,
+                onSelect = { index ->
+                    if (index == 0 || index == 4) tab = index else soon()
+                }
+            )
+        }
     }
 }
 
 @Composable
 private fun HomeContent(
     state: HomeState,
+    name: String,
+    verified: Boolean,
     onRetry: () -> Unit,
     onOpenAnime: (String) -> Unit,
     onSoon: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        HomeHeader(onSearch = onSoon, onBell = onSoon)
+        HomeHeader(
+            name = name,
+            verified = verified,
+            avatarUrl = null,
+            onSearch = onSoon,
+            onBell = onSoon
+        )
         when (state) {
             is HomeState.Loading -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -189,26 +219,30 @@ private fun HomeList(
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 24.dp)
+        contentPadding = PaddingValues(top = 4.dp, bottom = 112.dp)
     ) {
         if (data.featured.isNotEmpty()) {
             item { FeaturedBanner(data.featured, onOpenAnime) }
         }
         if (data.resume.isNotEmpty()) {
-            item { SectionTitle("Lanjutkan Nonton") }
+            item { SectionTitle("Continue Watching") }
             item { ContinueRow(data.resume, onOpenAnime) }
         }
         if (data.latest.isNotEmpty()) {
-            item { SectionTitle("Baru Tayang", onSoon) }
-            item { LatestRow(data.latest, onOpenAnime) }
+            item { SectionTitle("New Episode", onSoon) }
+            item { NewEpisodeGrid(data.latest, onOpenAnime) }
         }
-        if (data.ranked.isNotEmpty()) {
-            item { SectionTitle("Lagi Ramai", onSoon) }
-            item { RankedList(data.ranked, onOpenAnime) }
+        if (data.popular.isNotEmpty()) {
+            item { SectionTitle("Popular Now", onSoon) }
+            item { PopularRow(data.popular, onOpenAnime) }
+        }
+        if (data.trending.isNotEmpty()) {
+            item { SectionTitle("Trending This Week", onSoon) }
+            item { TrendingRow(data.trending, onOpenAnime) }
         }
         if (data.newest.isNotEmpty()) {
-            item { SectionTitle("Anime Baru", onSoon) }
-            item { PosterRow(data.newest, onOpenAnime) }
+            item { SectionTitle("New Arrivals", onSoon) }
+            item { NewArrivalsGrid(data.newest, onOpenAnime) }
         }
     }
 }
