@@ -78,7 +78,9 @@ private suspend fun loadHome(authGate: AuthGate): HomeData = coroutineScope {
 fun HomeScreen(
     session: SessionResponse,
     authGate: AuthGate,
+    unreadCount: Int,
     onOpenAnime: (String) -> Unit,
+    onOpenNotifications: () -> Unit,
     onLogout: () -> Unit
 ) {
     val context = LocalContext.current
@@ -134,8 +136,10 @@ fun HomeScreen(
                 state = state,
                 name = name,
                 verified = verified,
+                unreadCount = unreadCount,
                 onRetry = { reloadKey += 1 },
                 onOpenAnime = onOpenAnime,
+                onOpenNotifications = onOpenNotifications,
                 onSoon = soon
             )
         }
@@ -155,8 +159,10 @@ private fun HomeContent(
     state: HomeState,
     name: String,
     verified: Boolean,
+    unreadCount: Int,
     onRetry: () -> Unit,
     onOpenAnime: (String) -> Unit,
+    onOpenNotifications: () -> Unit,
     onSoon: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
@@ -165,7 +171,8 @@ private fun HomeContent(
             verified = verified,
             avatarUrl = null,
             onSearch = onSoon,
-            onBell = onSoon
+            onBell = onOpenNotifications,
+            bellDot = unreadCount > 0
         )
         when (state) {
             is HomeState.Loading -> {

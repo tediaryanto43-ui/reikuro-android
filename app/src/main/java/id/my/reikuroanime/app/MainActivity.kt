@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -50,6 +51,8 @@ fun AppRoot() {
     var session by remember { mutableStateOf<SessionResponse?>(null) }
     var checking by remember { mutableStateOf(true) }
     var openSlug by rememberSaveable { mutableStateOf<String?>(null) }
+    var showNotif by rememberSaveable { mutableStateOf(false) }
+    var unread by remember { mutableStateOf(0) }
 
     // Memperbarui token otomatis kalau access token (15 menit) habis.
     // Sesi yang habis total mengembalikan pengguna ke halaman login.
@@ -61,6 +64,8 @@ fun AppRoot() {
             onExpired = {
                 session = null
                 openSlug = null
+                showNotif = false
+                unread = 0
             }
         )
     }
@@ -87,6 +92,22 @@ fun AppRoot() {
 
     val current = session
     val slug = openSlug
+
+    // Jumlah notifikasi yang belum dibaca (titik emas di lonceng beranda).
+    // Dimuat saat sudah masuk dan setiap kali kembali ke beranda. Kalau gagal: titik mati.
+    // Saat layar Notifikasi terbuka, jumlahnya diatur oleh layar itu sendiri.
+    LaunchedEffect(current != null, showNotif, slug) {
+        if (current == null || showNotif || slug != null) {
+            return@LaunchedEffect
+        }
+        try {
+            unread = authGate.call { token -> NotificationApi.getNotifications(token, 1) }.unreadCount
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Diabaikan: titik tidak tampil.
+        }
+    }
 
     // Semua layar sekarang gelap (splash, onboarding, login, beranda, detail anime),
     // jadi ikon status bar dan navigation bar selalu putih.
@@ -116,14 +137,25 @@ fun AppRoot() {
         )
     } else if (slug != null) {
         AnimeDetailScreen(slug = slug, authGate = authGate, onBack = { openSlug = null })
+    } else if (showNotif) {
+        NotificationScreen(
+            authGate = authGate,
+            onBack = { showNotif = false },
+            onOpenAnime = { openSlug = it },
+            onUnreadChanged = { unread = it }
+        )
     } else {
         HomeScreen(
             session = current,
             authGate = authGate,
+            unreadCount = unread,
             onOpenAnime = { openSlug = it },
+            onOpenNotifications = { showNotif = true },
             onLogout = {
                 scope.launch { store.clear() }
                 onboardingStore.markDone()
+                showNotif = false
+                unread = 0
                 session = null
             }
         )

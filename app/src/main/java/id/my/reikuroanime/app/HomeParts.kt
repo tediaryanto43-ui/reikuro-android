@@ -201,7 +201,8 @@ internal fun HomeHeader(
     verified: Boolean,
     avatarUrl: String?,
     onSearch: () -> Unit,
-    onBell: () -> Unit
+    onBell: () -> Unit,
+    bellDot: Boolean = false
 ) {
     Row(
         modifier = Modifier
@@ -261,7 +262,19 @@ internal fun HomeHeader(
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            HeaderIconButton(1, onBell)
+            Box {
+                HeaderIconButton(1, onBell)
+                if (bellDot) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 8.dp, end = 9.dp)
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(HomeGold)
+                    )
+                }
+            }
             HeaderIconButton(0, onSearch)
         }
     }
