@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,6 +58,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,6 +69,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -76,6 +81,7 @@ private val ChipBg = Color(0xFF262A33)
 private val SoftText = Color(0xFFB0B0B0)
 private val GoldBorder = Color(0xFF6B4E1E)
 private val DarkInk = Color(0xFF1A1208)
+private val LockGray = Color(0xFF8A8F99)
 
 private val DAY_NAMES = listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
 private val ISO_PATTERNS = listOf("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", "yyyy-MM-dd'T'HH:mm:ss'Z'")
@@ -84,6 +90,20 @@ private sealed interface DetailState {
     data object Loading : DetailState
     data class Success(val detail: AnimeDetail, val episodes: List<Episode>) : DetailState
     data class Failure(val message: String) : DetailState
+}
+
+// Unknown = status belum diketahui (memuat atau gagal dimuat): tanpa tanda.
+private enum class EpisodeState { Unknown, Locked, Open }
+
+private fun episodeStateOf(
+    id: String,
+    access: AccessResponse?,
+    unlocked: Set<String>?
+): EpisodeState {
+    if (access == null) return EpisodeState.Unknown
+    if (access.premiumActive) return EpisodeState.Open
+    if (unlocked == null) return EpisodeState.Unknown
+    return if (id in unlocked) EpisodeState.Open else EpisodeState.Locked
 }
 
 private fun parseIso(text: String): Long? {
@@ -237,6 +257,10 @@ private fun DetailContent(
     var busy by remember(detail.id) { mutableStateOf(false) }
     var statusKey by remember(detail.id) { mutableIntStateOf(0) }
 
+    // Saldo token dan status premium; episode yang sudah dibuka. null = belum diketahui.
+    var access by remember(detail.id) { mutableStateOf<AccessResponse?>(null) }
+    var unlocked by remember(detail.id) { mutableStateOf<Set<String>?>(null) }
+
     LaunchedEffect(detail.id, statusKey) {
         subscribed = try {
             authGate.call { token -> AnimeApi.getBookmark(detail.id, token) }
@@ -247,6 +271,26 @@ private fun DetailContent(
                 Toast.makeText(context, "Status subscribe belum bisa dimuat.", Toast.LENGTH_SHORT).show()
             }
             null
+        }
+    }
+
+    LaunchedEffect(detail.id) {
+        try {
+            access = authGate.call { token -> AnimeApi.getAccess(token) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Tanpa tanda kunci dan tanpa penghitung kalau gagal dimuat.
+        }
+    }
+
+    LaunchedEffect(detail.id) {
+        try {
+            unlocked = authGate.call { token -> AnimeApi.getUnlocks(detail.slug, token) }.toSet()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Tanpa tanda kunci kalau gagal dimuat.
         }
     }
 
@@ -275,7 +319,7 @@ private fun DetailContent(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = navBottom + 24.dp)
+            contentPadding = PaddingValues(bottom = navBottom + 96.dp)
         ) {
             item {
                 Box(
@@ -421,7 +465,7 @@ private fun DetailContent(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = fmtCount(count.toLong()) + " subscribers",
+                            text = fmtCount(count.toLong()) + (if (count == 1) " subscriber" else " subscribers"),
                             color = SoftText,
                             fontSize = 13.sp
                         )
@@ -498,10 +542,27 @@ private fun DetailContent(
             } else {
                 items(sorted, key = { it.id }) { episode ->
                     Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 5.dp)) {
-                        EpisodeCard(episode, now)
+                        EpisodeCard(
+                            episode = episode,
+                            now = now,
+                            state = episodeStateOf(episode.id, access, unlocked),
+                            onClick = {
+                                Toast.makeText(context, "Segera hadir", Toast.LENGTH_SHORT).show()
+                            }
+                        )
                     }
                 }
             }
+        }
+
+        val loadedAccess = access
+        if (loadedAccess != null) {
+            TokenCounter(
+                access = loadedAccess,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = navBottom + 16.dp)
+            )
         }
 
         TopBar(
@@ -798,12 +859,110 @@ private fun SmallChevron(up: Boolean, color: Color) {
 }
 
 @Composable
-private fun EpisodeCard(episode: Episode, now: Long) {
+private fun LockIcon(color: Color) {
+    Canvas(modifier = Modifier.size(20.dp)) {
+        val w = size.width
+        val h = size.height
+        val sw = 2.dp.toPx()
+        drawArc(
+            color = color,
+            startAngle = 180f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = Offset(w * 0.27f, h * 0.06f),
+            size = Size(w * 0.46f, h * 0.5f),
+            style = Stroke(width = sw, cap = StrokeCap.Round)
+        )
+        drawLine(color, Offset(w * 0.27f, h * 0.31f), Offset(w * 0.27f, h * 0.48f), strokeWidth = sw)
+        drawLine(color, Offset(w * 0.73f, h * 0.31f), Offset(w * 0.73f, h * 0.48f), strokeWidth = sw)
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(w * 0.14f, h * 0.44f),
+            size = Size(w * 0.72f, h * 0.5f),
+            cornerRadius = CornerRadius(3.dp.toPx())
+        )
+    }
+}
+
+@Composable
+private fun PlayDot() {
+    Canvas(modifier = Modifier.size(20.dp)) {
+        drawCircle(OnbGold)
+        val triangle = Path().apply {
+            moveTo(size.width * 0.42f, size.height * 0.3f)
+            lineTo(size.width * 0.42f, size.height * 0.7f)
+            lineTo(size.width * 0.72f, size.height * 0.5f)
+            close()
+        }
+        drawPath(triangle, DarkInk)
+    }
+}
+
+// Simbol tak terbatas digambar sendiri (kurva lemniscate), bukan karakter font.
+@Composable
+private fun InfinityIcon(color: Color) {
+    Canvas(modifier = Modifier.size(width = 32.dp, height = 16.dp)) {
+        val path = Path()
+        val steps = 80
+        val a = size.width / 2f - 3.dp.toPx()
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        for (i in 0..steps) {
+            val t = (i.toFloat() / steps) * 2f * PI.toFloat()
+            val s = sin(t)
+            val c = cos(t)
+            val d = 1f + s * s
+            val x = cx + a * c / d
+            val y = cy + a * s * c / d
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        drawPath(
+            path,
+            color,
+            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+    }
+}
+
+@Composable
+private fun TokenCounter(access: AccessResponse, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(percent = 50)
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(Color(0xEE1C1F26))
+            .border(1.dp, GoldBorder, shape)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Image(
+            painter = painterResource(R.drawable.token),
+            contentDescription = null,
+            modifier = Modifier.size(28.dp)
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        if (access.premiumActive) {
+            InfinityIcon(color = OnbGold)
+        } else {
+            Text(
+                text = access.tokenBalance.toString(),
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+private fun EpisodeCard(episode: Episode, now: Long, state: EpisodeState, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(CardBg)
+            .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -832,11 +991,50 @@ private fun EpisodeCard(episode: Episode, now: Long) {
             )
         }
         Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = episodeDate(episode.publishedAt, now),
-            color = SoftText,
-            fontSize = 14.sp
-        )
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = episodeDate(episode.publishedAt, now),
+                color = SoftText,
+                fontSize = 14.sp
+            )
+            when (state) {
+                EpisodeState.Locked -> {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        LockIcon(color = LockGray)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Buka",
+                            color = OnbGold,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Image(
+                            painter = painterResource(R.drawable.token),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                EpisodeState.Open -> {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        PlayDot()
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Putar",
+                            color = OnbGold,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                EpisodeState.Unknown -> {
+                    // Tanpa tanda sampai status akses diketahui.
+                }
+            }
+        }
     }
 }
 

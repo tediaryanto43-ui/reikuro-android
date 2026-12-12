@@ -96,6 +96,19 @@ data class BookmarkResponse(
     val bookmarked: Boolean = false,
 )
 
+@Serializable
+data class AccessResponse(
+    val status: String = "",
+    val tokenBalance: Int = 0,
+    val premiumActive: Boolean = false,
+)
+
+@Serializable
+data class UnlocksResponse(
+    val status: String = "",
+    val episodeIds: List<String> = emptyList(),
+)
+
 object AnimeApi {
     private val client = HttpClient(OkHttp) {
         install(ContentNegotiation) {
@@ -161,5 +174,23 @@ object AnimeApi {
         }
         authCheck(response)
         return response.body<BookmarkResponse>().bookmarked
+    }
+
+    // Saldo token dan status premium akun yang sedang masuk.
+    suspend fun getAccess(accessToken: String): AccessResponse {
+        val response = client.get("$BASE_URL/me/access") {
+            header(HttpHeaders.Authorization, "Bearer $accessToken")
+        }
+        authCheck(response)
+        return response.body()
+    }
+
+    // Id episode anime ini yang sudah dibuka pengguna dengan token.
+    suspend fun getUnlocks(slug: String, accessToken: String): List<String> {
+        val response = client.get("$BASE_URL/anime/$slug/unlocks") {
+            header(HttpHeaders.Authorization, "Bearer $accessToken")
+        }
+        authCheck(response)
+        return response.body<UnlocksResponse>().episodeIds
     }
 }
