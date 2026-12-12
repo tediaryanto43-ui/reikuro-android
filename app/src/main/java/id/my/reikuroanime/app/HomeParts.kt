@@ -303,10 +303,10 @@ private fun WatchNowButton(onClick: () -> Unit) {
             .clip(RoundedCornerShape(24.dp))
             .background(HomeGold)
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Canvas(modifier = Modifier.size(13.dp)) {
+        Canvas(modifier = Modifier.size(11.dp)) {
             val p = Path().apply {
                 moveTo(0f, 0f)
                 lineTo(size.width, size.height / 2f)
@@ -315,17 +315,17 @@ private fun WatchNowButton(onClick: () -> Unit) {
             }
             drawPath(p, HomeInk)
         }
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = "Watch Now",
             color = HomeInk,
-            fontSize = 13.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold
         )
     }
 }
 
-// Banner: kartu membulat yang bisa digeser, dengan titik indikator di bawahnya.
+// Banner: kartu membulat pendek (gambar lebar) yang bisa digeser, titik indikator di bawahnya.
 @Composable
 internal fun FeaturedBanner(items: List<AnimeSummary>, onOpen: (String) -> Unit) {
     val pagerState = rememberPagerState(pageCount = { items.size })
@@ -336,16 +336,16 @@ internal fun FeaturedBanner(items: List<AnimeSummary>, onOpen: (String) -> Unit)
             pageSpacing = 12.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(380.dp)
+                .height(210.dp)
         ) { page ->
             val anime = items[page]
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .clickable { onOpen(anime.slug) }
             ) {
-                RemoteImage(anime.posterUrl, Modifier.fillMaxSize())
+                RemoteImage(anime.bannerUrl ?: anime.posterUrl, Modifier.fillMaxSize())
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -353,8 +353,8 @@ internal fun FeaturedBanner(items: List<AnimeSummary>, onOpen: (String) -> Unit)
                             Brush.verticalGradient(
                                 listOf(
                                     Color(0x000C0C0C),
-                                    Color(0x220C0C0C),
-                                    Color(0xE60C0C0C)
+                                    Color(0x330C0C0C),
+                                    Color(0xF20C0C0C)
                                 )
                             )
                         )
@@ -362,17 +362,17 @@ internal fun FeaturedBanner(items: List<AnimeSummary>, onOpen: (String) -> Unit)
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .padding(start = 18.dp, end = 18.dp, bottom = 20.dp)
+                        .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
                 ) {
                     Text(
                         text = anime.title,
                         color = Color.White,
-                        fontSize = 26.sp,
+                        fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         StatusChip(anime.status)
                         val genre = anime.genres.firstOrNull()
@@ -386,7 +386,7 @@ internal fun FeaturedBanner(items: List<AnimeSummary>, onOpen: (String) -> Unit)
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     WatchNowButton { onOpen(anime.slug) }
                 }
             }
@@ -909,20 +909,24 @@ private fun NavIcon(kind: Int, color: Color) {
     }
 }
 
-// Bar bawah berbentuk pil melayang; ikon aktif diberi lingkaran emas redup.
+// Bar bawah pil melayang, warna solid; ada pudar gelap di belakangnya supaya isi layar
+// tidak terlihat menembus. Ikon aktif diberi lingkaran emas redup.
 @Composable
 internal fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(listOf(Color.Transparent, Color(0xF00C0C0C)))
+            )
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(32.dp))
-                .background(Color(0xF21A1A1A))
+                .background(Color(0xFF1A1A1A))
                 .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(32.dp))
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,

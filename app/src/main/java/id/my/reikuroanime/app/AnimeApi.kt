@@ -29,6 +29,7 @@ data class AnimeSummary(
     val title: String,
     val slug: String,
     val posterUrl: String? = null,
+    val bannerUrl: String? = null,
     val status: String,
     val releaseYear: Int? = null,
     val isFeatured: Boolean = false,
@@ -118,7 +119,7 @@ data class LatestAnime(
     val posterUrl: String? = null,
 )
 
-// Satu episode terbaru (satu per anime) untuk bagian Baru Tayang.
+// Satu episode terbaru (satu per anime) untuk bagian New Episode.
 @Serializable
 data class LatestEpisode(
     val id: String,
@@ -154,7 +155,7 @@ data class ContinueAnime(
     val posterUrl: String? = null,
 )
 
-// Satu baris Lanjutkan Nonton: episode yang belum selesai beserta progresnya.
+// Satu baris Continue Watching: episode yang belum selesai beserta progresnya.
 @Serializable
 data class WatchItem(
     val episode: ContinueEpisode,
