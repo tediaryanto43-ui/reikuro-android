@@ -108,7 +108,8 @@ private fun Modifier.pfCard(): Modifier = this
 fun ProfileScreen(
     session: SessionResponse,
     authGate: AuthGate,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -199,6 +200,7 @@ fun ProfileScreen(
                 checkingIn = checkingIn,
                 loggingOut = loggingOut,
                 onSoon = soon,
+                onOpenSettings = onOpenSettings,
                 onCheckin = doCheckin,
                 onOpenDialog = { dialog = it },
                 onLogoutClick = { confirmLogout = true }
@@ -280,6 +282,7 @@ private fun PfContent(
     checkingIn: Boolean,
     loggingOut: Boolean,
     onSoon: () -> Unit,
+    onOpenSettings: () -> Unit,
     onCheckin: () -> Unit,
     onOpenDialog: (String) -> Unit,
     onLogoutClick: () -> Unit
@@ -292,7 +295,7 @@ private fun PfContent(
             .verticalScroll(rememberScrollState())
             .padding(bottom = 16.dp)
     ) {
-        PfBanner(name = name, avatarUrl = acc.avatarUrl, onSettings = onSoon)
+        PfBanner(name = name, avatarUrl = acc.avatarUrl, onSettings = onOpenSettings)
         Column(
             modifier = Modifier.padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)

@@ -81,6 +81,7 @@ fun HomeScreen(
     unreadCount: Int,
     onOpenAnime: (String) -> Unit,
     onOpenNotifications: () -> Unit,
+    onOpenSettings: () -> Unit,
     onLogout: () -> Unit
 ) {
     val context = LocalContext.current
@@ -129,7 +130,12 @@ fun HomeScreen(
                     .fillMaxSize()
                     .padding(bottom = 104.dp)
             ) {
-                ProfileScreen(session = session, authGate = authGate, onLogout = onLogout)
+                ProfileScreen(
+                    session = session,
+                    authGate = authGate,
+                    onLogout = onLogout,
+                    onOpenSettings = onOpenSettings
+                )
             }
         } else {
             HomeContent(

@@ -6,6 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -19,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -47,12 +50,16 @@ fun AppRoot() {
     val context = LocalContext.current
     val store = remember { TokenStore(context) }
     val onboardingStore = remember { OnboardingStore(context) }
+    val settingsStore = remember { SettingsStore(context) }
     val scope = rememberCoroutineScope()
     var session by remember { mutableStateOf<SessionResponse?>(null) }
     var checking by remember { mutableStateOf(true) }
     var openSlug by rememberSaveable { mutableStateOf<String?>(null) }
     var showNotif by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     var unread by remember { mutableStateOf(0) }
+    // Saklar Update Anime di Pengaturan: kalau mati, titik di lonceng beranda tidak tampil.
+    var notifEnabled by remember { mutableStateOf(settingsStore.isNewEpisodeNotifOn()) }
 
     // Memperbarui token otomatis kalau access token (15 menit) habis.
     // Sesi yang habis total mengembalikan pengguna ke halaman login.
@@ -65,6 +72,7 @@ fun AppRoot() {
                 session = null
                 openSlug = null
                 showNotif = false
+                showSettings = false
                 unread = 0
             }
         )
@@ -122,6 +130,16 @@ fun AppRoot() {
         }
     }
 
+    // Dipakai oleh Profil dan Pengaturan: hapus token tersimpan lalu kembali ke Login.
+    val doLogout: () -> Unit = {
+        scope.launch { store.clear() }
+        onboardingStore.markDone()
+        showNotif = false
+        showSettings = false
+        unread = 0
+        session = null
+    }
+
     if (checking) {
         SplashScreen()
     } else if (current == null) {
@@ -145,19 +163,33 @@ fun AppRoot() {
             onUnreadChanged = { unread = it }
         )
     } else {
-        HomeScreen(
-            session = current,
-            authGate = authGate,
-            unreadCount = unread,
-            onOpenAnime = { openSlug = it },
-            onOpenNotifications = { showNotif = true },
-            onLogout = {
-                scope.launch { store.clear() }
-                onboardingStore.markDone()
-                showNotif = false
-                unread = 0
-                session = null
+        // Pengaturan ditampilkan DI ATAS beranda supaya tab Profil tetap terbuka saat kembali.
+        Box(modifier = Modifier.fillMaxSize()) {
+            HomeScreen(
+                session = current,
+                authGate = authGate,
+                unreadCount = if (notifEnabled) unread else 0,
+                onOpenAnime = { openSlug = it },
+                onOpenNotifications = { showNotif = true },
+                onOpenSettings = { showSettings = true },
+                onLogout = doLogout
+            )
+            if (showSettings) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) { detectTapGestures { } }
+                ) {
+                    SettingsScreen(
+                        session = current,
+                        authGate = authGate,
+                        settingsStore = settingsStore,
+                        onBack = { showSettings = false },
+                        onLogout = doLogout,
+                        onNotifChanged = { notifEnabled = it }
+                    )
+                }
             }
-        )
+        }
     }
 }

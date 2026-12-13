@@ -59,7 +59,7 @@ const val PRIVACY_TEXT =
         "Kata sandi Google kamu tidak pernah sampai ke kami. Data disimpan di server Reikuro Anime.\n\n" +
         "Untuk meminta penghapusan akun dan data, hubungi admin@reikuroanime.my.id."
 
-private const val TERMS_TEXT =
+const val TERMS_TEXT =
     "\u2022 Reikuro Anime hanya menautkan ke konten yang tersedia di internet. Kami tidak menyimpan video.\n" +
         "\u2022 Gunakan aplikasi dengan wajar. Komentar yang spam atau tidak pantas dapat disembunyikan, dan akun dapat dinonaktifkan.\n" +
         "\u2022 Fitur, token, dan aturan dapat berubah sewaktu-waktu.\n" +
