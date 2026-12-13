@@ -119,6 +119,7 @@ fun ProfileScreen(
     var confirmLogout by remember { mutableStateOf(false) }
     var loggingOut by remember { mutableStateOf(false) }
     var checkingIn by remember { mutableStateOf(false) }
+    var showTitles by remember { mutableStateOf(false) }
 
     LaunchedEffect(reloadKey) {
         state = PfState.Loading
@@ -203,6 +204,7 @@ fun ProfileScreen(
                 onOpenSettings = onOpenSettings,
                 onCheckin = doCheckin,
                 onOpenDialog = { dialog = it },
+                onOpenTitles = { showTitles = true },
                 onLogoutClick = { confirmLogout = true }
             )
         }
@@ -217,6 +219,17 @@ fun ProfileScreen(
             title = "Tentang Reikuro Anime",
             text = "Reikuro Anime v" + version + "\n\nTemukan, tonton, dan pantau anime favoritmu dalam satu tempat.",
             onClose = { dialog = null }
+        )
+    }
+
+    if (showTitles) {
+        TitlePickerDialog(
+            authGate = authGate,
+            onClose = { showTitles = false },
+            onChanged = {
+                showTitles = false
+                reloadKey += 1
+            }
         )
     }
 
@@ -285,7 +298,8 @@ private fun PfContent(
     onOpenSettings: () -> Unit,
     onCheckin: () -> Unit,
     onOpenDialog: (String) -> Unit,
-    onLogoutClick: () -> Unit
+    onLogoutClick: () -> Unit,
+    onOpenTitles: () -> Unit
 ) {
     val acc = data.account
     val name = acc.displayName?.takeIf { it.isNotBlank() } ?: acc.email.substringBefore("@")
@@ -300,7 +314,7 @@ private fun PfContent(
             modifier = Modifier.padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            PfIdentity(name = name, exp = data.exp, access = data.access)
+            PfIdentity(name = name, exp = data.exp, access = data.access, onOpenTitles = onOpenTitles)
             PfPremiumCard(access = data.access, onSoon = onSoon)
             PfAchievements(exp = data.exp, onSoon = onSoon)
             PfMenuGrid(checkingIn = checkingIn, onSoon = onSoon, onCheckin = onCheckin)
@@ -383,7 +397,7 @@ private fun PfBanner(name: String, avatarUrl: String?, onSettings: () -> Unit) {
 }
 
 @Composable
-private fun PfIdentity(name: String, exp: ProfileExpResponse, access: ProfileAccessResponse) {
+private fun PfIdentity(name: String, exp: ProfileExpResponse, access: ProfileAccessResponse, onOpenTitles: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
@@ -411,15 +425,21 @@ private fun PfIdentity(name: String, exp: ProfileExpResponse, access: ProfileAcc
             LevelLabel(level = exp.level)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val title = exp.activeTitle
-                if (title != null && title.name.isNotBlank()) {
+                Row(
+                    modifier = Modifier.clickable { onOpenTitles() },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     Text(
-                        text = title.name,
+                        text = if (title != null && title.name.isNotBlank()) title.name else "Pilih Gelar",
                         color = HomeGold,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
+                    TitleChevron(HomeGold, Modifier.size(width = 12.dp, height = 12.dp))
                 }
                 Row {
                     PfChip {
