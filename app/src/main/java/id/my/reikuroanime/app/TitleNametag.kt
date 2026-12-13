@@ -72,6 +72,7 @@ internal fun nametagStyleFallback(): NametagStyle = NametagStyle(
 // Memilih rupa nametag menurut id gelar (1 sampai 25).
 internal fun nametagStyleFor(id: Int): NametagStyle = when (id) {
     in 1..5 -> nametagStyleSet1(id)
+    in 6..10 -> nametagStyleSet2(id)
     else -> nametagStyleFallback()
 }
 
