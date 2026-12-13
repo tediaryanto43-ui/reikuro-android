@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
 private const val WEB_CLIENT_ID =
     "503987138383-k3fjucr081mbdk6tp0f4srr67hh7p8qb.apps.googleusercontent.com"
 
-private const val PRIVACY_TEXT =
+const val PRIVACY_TEXT =
     "Data yang kami simpan:\n" +
         "\u2022 Dari akun Google kamu: email, nama, dan foto profil. Dipakai untuk membuat akun dan menampilkan profilmu.\n" +
         "\u2022 Aktivitasmu di aplikasi: token, progres tonton, bookmark, komentar, EXP, dan lencana.\n\n" +
@@ -204,7 +204,7 @@ fun LoginPage(onSession: (SessionResponse) -> Unit) {
 }
 
 @Composable
-private fun InfoDialog(title: String, text: String, onClose: () -> Unit) {
+fun InfoDialog(title: String, text: String, onClose: () -> Unit) {
     AlertDialog(
         onDismissRequest = onClose,
         confirmButton = {

@@ -129,7 +129,7 @@ fun HomeScreen(
                     .fillMaxSize()
                     .padding(bottom = 104.dp)
             ) {
-                ProfileScreen(session = session, onLogout = onLogout)
+                ProfileScreen(session = session, authGate = authGate, onLogout = onLogout)
             }
         } else {
             HomeContent(
