@@ -32,15 +32,30 @@ data class ProfileNextBadge(
     val levelRequired: Int = 0,
 )
 
-// Jawaban GET /me/exp. expForNextLevel kosong kalau sudah level tertinggi.
+// Gelar aktif akun (dari GET /me/exp).
+@Serializable
+data class ProfileActiveTitle(
+    val id: Int = 1,
+    val slug: String = "",
+    val name: String = "",
+    val levelMin: Int = 1,
+    val levelMax: Int = 1,
+)
+
+// Jawaban GET /me/exp. expToNext dan expForNextLevel kosong kalau sudah level tertinggi.
 @Serializable
 data class ProfileExpResponse(
     val status: String = "",
     val totalExp: Long = 0,
     val level: Int = 1,
-    val maxLevel: Int = 9999,
+    val maxLevel: Int = 999999,
     val expForCurrentLevel: Long = 0,
     val expForNextLevel: Long? = null,
+    val currentLevelExp: Long = 0,
+    val expToNext: Long? = null,
+    val percent: Double = 0.0,
+    val isMaxLevel: Boolean = false,
+    val activeTitle: ProfileActiveTitle? = null,
     val badges: List<ProfileBadge> = emptyList(),
     val nextBadge: ProfileNextBadge? = null,
 )

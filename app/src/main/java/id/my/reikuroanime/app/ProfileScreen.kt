@@ -384,15 +384,7 @@ private fun PfBanner(name: String, avatarUrl: String?, onSettings: () -> Unit) {
 
 @Composable
 private fun PfIdentity(name: String, exp: ProfileExpResponse, access: ProfileAccessResponse) {
-    val into = (exp.totalExp - exp.expForCurrentLevel).coerceAtLeast(0)
-    val span = exp.expForNextLevel?.let { it - exp.expForCurrentLevel }
-    val fraction = if (span != null && span > 0) {
-        (into.toFloat() / span.toFloat()).coerceIn(0f, 1f)
-    } else {
-        1f
-    }
-    val label = if (span != null) "$into / $span EXP" else "${exp.totalExp} EXP (level tertinggi)"
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = name,
@@ -415,32 +407,42 @@ private fun PfIdentity(name: String, exp: ProfileExpResponse, access: ProfileAcc
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PfChip {
-                Text(text = "Level " + exp.level, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-            PfChip {
-                Image(
-                    painter = painterResource(R.drawable.token),
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-                if (access.premiumActive) {
-                    PfInfinity(HomeGold, Modifier.size(width = 22.dp, height = 12.dp))
-                } else {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LevelLabel(level = exp.level)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val title = exp.activeTitle
+                if (title != null && title.name.isNotBlank()) {
                     Text(
-                        text = access.tokenBalance.toString(),
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
+                        text = title.name,
+                        color = HomeGold,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                }
+                Row {
+                    PfChip {
+                        Image(
+                            painter = painterResource(R.drawable.token),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        if (access.premiumActive) {
+                            PfInfinity(HomeGold, Modifier.size(width = 22.dp, height = 12.dp))
+                        } else {
+                            Text(
+                                text = access.tokenBalance.toString(),
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            PfBar(fraction = fraction, barHeight = 8.dp)
-            Text(text = label, color = HomeDim, fontSize = 11.sp)
-        }
+        ExpLabel(exp = exp)
     }
 }
 
