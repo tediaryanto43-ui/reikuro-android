@@ -74,6 +74,7 @@ internal fun nametagStyleFor(id: Int): NametagStyle = when (id) {
     in 1..5 -> nametagStyleSet1(id)
     in 6..10 -> nametagStyleSet2(id)
     in 11..15 -> nametagStyleSet3(id)
+    in 16..20 -> nametagStyleSet4(id)
     else -> nametagStyleFallback()
 }
 
