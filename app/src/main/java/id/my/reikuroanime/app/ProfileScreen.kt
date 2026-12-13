@@ -396,8 +396,27 @@ private fun PfBanner(name: String, avatarUrl: String?, onSettings: () -> Unit) {
     }
 }
 
+// Saklar Animasi Nametag; diperbarui otomatis saat nilainya diubah di Pengaturan.
+@Composable
+private fun pfNametagAnim(): Boolean {
+    val context = LocalContext.current
+    val store = remember { SettingsStore(context) }
+    var on by remember { mutableStateOf(store.isNametagAnimOn()) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val prefs = context.getSharedPreferences("reikuro_prefs", android.content.Context.MODE_PRIVATE)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            on = store.isNametagAnimOn()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        on = store.isNametagAnimOn()
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return on
+}
+
 @Composable
 private fun PfIdentity(name: String, exp: ProfileExpResponse, access: ProfileAccessResponse, onOpenTitles: () -> Unit) {
+    val animate = pfNametagAnim()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
@@ -430,15 +449,21 @@ private fun PfIdentity(name: String, exp: ProfileExpResponse, access: ProfileAcc
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = if (title != null && title.name.isNotBlank()) title.name else "Pilih Gelar",
-                        color = HomeGold,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
+                    if (title != null && title.name.isNotBlank()) {
+                        TitleNametag(
+                            titleId = title.id,
+                            name = title.name,
+                            animate = animate,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                    } else {
+                        Text(
+                            text = "Pilih Gelar",
+                            color = HomeGold,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                     TitleChevron(HomeGold, Modifier.size(width = 12.dp, height = 12.dp))
                 }
                 Row {

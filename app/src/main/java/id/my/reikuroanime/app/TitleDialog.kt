@@ -37,7 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -99,9 +98,10 @@ fun TitleChevron(color: Color, modifier: Modifier) {
     }
 }
 
-// Satu baris gelar: nama, rentang level, dan status.
+// Satu baris gelar: nametag, rentang level, dan status.
+// Gelar terkunci tampil diam (tanpa animasi) agar ringan.
 @Composable
-private fun TitleRow(entry: TitleEntry, enabled: Boolean, onPick: () -> Unit) {
+private fun TitleRow(entry: TitleEntry, enabled: Boolean, animate: Boolean, onPick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     val border = if (entry.selected) BorderStroke(1.5.dp, HomeGold) else BorderStroke(1.dp, Color(0xFF262626))
     val canPick = entry.unlocked && !entry.selected && enabled
@@ -117,14 +117,11 @@ private fun TitleRow(entry: TitleEntry, enabled: Boolean, onPick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = entry.name,
-                color = if (entry.unlocked) Color.White else HomeDim,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            TitleNametag(
+                titleId = entry.id,
+                name = entry.name,
+                animate = animate && entry.unlocked
             )
             val range = "Level " + tdNum(entry.levelMin) + " - " + tdNum(entry.levelMax)
             Text(
@@ -154,6 +151,7 @@ private fun TitleRow(entry: TitleEntry, enabled: Boolean, onPick: () -> Unit) {
 fun TitlePickerDialog(authGate: AuthGate, onClose: () -> Unit, onChanged: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val animate = remember { SettingsStore(context).isNametagAnimOn() }
     var reloadKey by remember { mutableStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -240,22 +238,15 @@ fun TitlePickerDialog(authGate: AuthGate, onClose: () -> Unit, onChanged: () -> 
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(frame)
-                            .background(Brush.verticalGradient(listOf(Color(0xFF2A2108), Color(0xFF141006))))
-                            .border(
-                                1.5.dp,
-                                Brush.linearGradient(listOf(HomeGold, Color(0xFF7A5600), HomeGold)),
-                                frame
-                            )
-                            .padding(vertical = 14.dp),
+                            .background(Color(0xFF0F0F0F))
+                            .border(1.dp, Color(0xFF262626), frame)
+                            .padding(vertical = 16.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = current.name,
-                            color = HomeGold,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                        TitleNametag(
+                            titleId = current.id,
+                            name = current.name,
+                            animate = animate
                         )
                     }
                 }
@@ -264,7 +255,7 @@ fun TitlePickerDialog(authGate: AuthGate, onClose: () -> Unit, onChanged: () -> 
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(list.titles, key = { it.id }) { entry ->
-                        TitleRow(entry = entry, enabled = !saving, onPick = { pick(entry.id) })
+                        TitleRow(entry = entry, enabled = !saving, animate = animate, onPick = { pick(entry.id) })
                     }
                 }
             }

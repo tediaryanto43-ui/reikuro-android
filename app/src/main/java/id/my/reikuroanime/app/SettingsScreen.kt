@@ -124,6 +124,7 @@ fun SettingsScreen(
     var sub by rememberSaveable { mutableStateOf(0) }
     var showNotif by remember { mutableStateOf(false) }
     var notifOn by remember { mutableStateOf(settingsStore.isNewEpisodeNotifOn()) }
+    var nametagOn by remember { mutableStateOf(settingsStore.isNametagAnimOn()) }
     var cacheSize by remember { mutableStateOf<Long?>(null) }
     // 0 = tanpa dialog, 1 = hapus cache, 2 = keluar, 3 = hapus akun, 4 = privasi, 5 = syarat
     var dialog by remember { mutableStateOf(0) }
@@ -160,6 +161,17 @@ fun SettingsScreen(
                         title = "Notifikasi",
                         subtitle = "Atur preferensi notifikasi",
                         onClick = { showNotif = true }
+                    )
+                    RowDivider()
+                    SettingRow(
+                        kind = 8,
+                        title = "Animasi Nametag",
+                        subtitle = if (nametagOn) "Hidup" else "Mati",
+                        showChevron = false,
+                        onClick = {
+                            nametagOn = !nametagOn
+                            settingsStore.setNametagAnimOn(nametagOn)
+                        }
                     )
                     RowDivider()
                     val sizeText = cacheSize?.let { formatBytes(it) } ?: "..."
@@ -755,6 +767,20 @@ private fun SettingIcon(kind: Int, tint: Color) {
                     lineTo(w * 0.86f, h * 0.3f)
                 }
                 drawPath(v, tint, style = stroke)
+            }
+            8 -> {
+                val p = Path().apply {
+                    moveTo(w * 0.5f, h * 0.08f)
+                    lineTo(w * 0.62f, h * 0.38f)
+                    lineTo(w * 0.92f, h * 0.5f)
+                    lineTo(w * 0.62f, h * 0.62f)
+                    lineTo(w * 0.5f, h * 0.92f)
+                    lineTo(w * 0.38f, h * 0.62f)
+                    lineTo(w * 0.08f, h * 0.5f)
+                    lineTo(w * 0.38f, h * 0.38f)
+                    close()
+                }
+                drawPath(p, tint, style = stroke)
             }
             else -> {
                 drawRoundRect(
