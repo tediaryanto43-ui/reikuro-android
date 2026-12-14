@@ -177,7 +177,7 @@ private fun fmtCount(n: Long): String {
 }
 
 @Composable
-fun AnimeDetailScreen(slug: String, authGate: AuthGate, onBack: () -> Unit) {
+fun AnimeDetailScreen(slug: String, authGate: AuthGate, onBack: () -> Unit, onWatch: (String) -> Unit) {
     BackHandler(onBack = onBack)
     var reloadKey by remember { mutableIntStateOf(0) }
     var state by remember(slug) { mutableStateOf<DetailState>(DetailState.Loading) }
@@ -232,7 +232,7 @@ fun AnimeDetailScreen(slug: String, authGate: AuthGate, onBack: () -> Unit) {
                     modifier = Modifier.align(Alignment.TopStart)
                 )
             }
-            is DetailState.Success -> DetailContent(s.detail, s.episodes, authGate, onBack)
+            is DetailState.Success -> DetailContent(s.detail, s.episodes, authGate, onBack, onWatch)
         }
     }
 }
@@ -242,7 +242,8 @@ private fun DetailContent(
     detail: AnimeDetail,
     episodes: List<Episode>,
     authGate: AuthGate,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onWatch: (String) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -419,7 +420,12 @@ private fun DetailContent(
                 ) {
                     WatchButton(
                         onClick = {
-                            Toast.makeText(context, "Segera hadir", Toast.LENGTH_SHORT).show()
+                            val first = episodes.minByOrNull { it.number }
+                            if (first != null) {
+                                onWatch(first.id)
+                            } else {
+                                Toast.makeText(context, "Belum ada episode", Toast.LENGTH_SHORT).show()
+                            }
                         },
                         modifier = Modifier.weight(1.1f)
                     )
@@ -546,9 +552,7 @@ private fun DetailContent(
                             episode = episode,
                             now = now,
                             state = episodeStateOf(episode.id, access, unlocked),
-                            onClick = {
-                                Toast.makeText(context, "Segera hadir", Toast.LENGTH_SHORT).show()
-                            }
+                            onClick = { onWatch(episode.id) }
                         )
                     }
                 }

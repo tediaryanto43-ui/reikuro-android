@@ -55,6 +55,7 @@ fun AppRoot() {
     var session by remember { mutableStateOf<SessionResponse?>(null) }
     var checking by remember { mutableStateOf(true) }
     var openSlug by rememberSaveable { mutableStateOf<String?>(null) }
+    var watchEpisodeId by rememberSaveable { mutableStateOf<String?>(null) }
     var showNotif by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var unread by remember { mutableStateOf(0) }
@@ -71,6 +72,7 @@ fun AppRoot() {
             onExpired = {
                 session = null
                 openSlug = null
+                watchEpisodeId = null
                 showNotif = false
                 showSettings = false
                 unread = 0
@@ -100,6 +102,7 @@ fun AppRoot() {
 
     val current = session
     val slug = openSlug
+    val watchId = watchEpisodeId
 
     // Jumlah notifikasi yang belum dibaca (titik emas di lonceng beranda).
     // Dimuat saat sudah masuk dan setiap kali kembali ke beranda. Kalau gagal: titik mati.
@@ -153,8 +156,10 @@ fun AppRoot() {
                 session = it
             }
         )
+    } else if (slug != null && watchId != null) {
+        WatchScreen(slug = slug, startEpisodeId = watchId, authGate = authGate, onBack = { watchEpisodeId = null })
     } else if (slug != null) {
-        AnimeDetailScreen(slug = slug, authGate = authGate, onBack = { openSlug = null })
+        AnimeDetailScreen(slug = slug, authGate = authGate, onBack = { openSlug = null }, onWatch = { watchEpisodeId = it })
     } else if (showNotif) {
         NotificationScreen(
             authGate = authGate,
