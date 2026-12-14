@@ -353,9 +353,9 @@ private fun nt5Sovereign(): NametagStyle {
         textColor = Color(0xFFFFE680),
         family = FontFamily.Default,
         weight = FontWeight.Black,
-        letterSpacing = 1.6.sp,
-        fontSize = 14.sp,
-        padH = 54.dp,
+        letterSpacing = 0.8.sp,
+        fontSize = 12.sp,
+        padH = 40.dp,
         padV = 10.dp,
         draw = { t -> nt5DrawSovereign(t, p) }
     )
@@ -441,6 +441,6 @@ private fun DrawScope.nt5DrawSovereign(t: Float, p: Path) {
     drawPath(p, purple.copy(alpha = 0.55f + 0.3f * pulse), style = Stroke(width = h * 0.03f))
     // Dua portal dimensi di kedua ujung.
     val ang = (t * 90f) % 360f
-    nt5Portal(h * 0.85f, h / 2f, h * 0.3f, ang, pulse)
-    nt5Portal(w - h * 0.85f, h / 2f, h * 0.3f, -ang, 1f - pulse)
+    nt5Portal(h * 0.78f, h / 2f, h * 0.26f, ang, pulse)
+    nt5Portal(w - h * 0.78f, h / 2f, h * 0.26f, -ang, 1f - pulse)
 }
