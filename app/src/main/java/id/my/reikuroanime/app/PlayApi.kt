@@ -6,8 +6,12 @@ import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.header
 import io.ktor.client.request.post
+import io.ktor.client.request.put
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -35,6 +39,13 @@ data class PlayResponse(
 private data class PlayErrorBody(
     val message: String = "",
     val code: String = "",
+)
+
+// Isi PUT /episodes/:id/progress.
+@Serializable
+private data class ProgressBody(
+    val progressSeconds: Int,
+    val durationSeconds: Int,
 )
 
 // Hasil memutar episode. Galat 401 dan galat lain dilempar sebagai ApiException.
@@ -82,6 +93,24 @@ object PlayApi {
             }
             code == 401 -> throw ApiException("Sesi habis, silakan masuk lagi.", 401)
             else -> throw ApiException("Gagal memproses (kode $code).", code)
+        }
+    }
+
+    // Menyimpan progres tonton (detik). Hanya 401 yang dilempar supaya token bisa diperpanjang;
+    // galat lain diabaikan karena progres hanya pelengkap (misalnya 409 kalau belum diputar).
+    suspend fun saveProgress(
+        accessToken: String,
+        episodeId: String,
+        progressSeconds: Int,
+        durationSeconds: Int,
+    ) {
+        val response = client.put("$PLAY_BASE_URL/episodes/$episodeId/progress") {
+            header(HttpHeaders.Authorization, "Bearer $accessToken")
+            contentType(ContentType.Application.Json)
+            setBody(ProgressBody(progressSeconds, durationSeconds))
+        }
+        if (response.status.value == 401) {
+            throw ApiException("Sesi habis, silakan masuk lagi.", 401)
         }
     }
 }

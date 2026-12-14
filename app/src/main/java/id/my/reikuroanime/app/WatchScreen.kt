@@ -1,0 +1,745 @@
+package id.my.reikuroanime.app
+
+import android.content.pm.ActivityInfo
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import coil3.compose.AsyncImage
+import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private val WsBg = Color(0xFF0F1115)
+private val WsCard = Color(0xFF1A1E26)
+private val WsSoft = Color(0xFFB0B0B0)
+private val WsDark = Color(0xFF111111)
+private val WsLockGray = Color(0xFF8A8F99)
+private val WsLockedBorder = Color(0xFF2A2F3A)
+
+private sealed interface WsPlay {
+    data object Idle : WsPlay
+    data object Playing : WsPlay
+    data class Failed(val message: String, val canRetry: Boolean) : WsPlay
+}
+
+private sealed interface WsLoad {
+    data object Loading : WsLoad
+    data class Ready(val detail: AnimeDetail, val episodes: List<Episode>) : WsLoad
+    data class Failed(val message: String) : WsLoad
+}
+
+// Jenis video dari bagian alamat sebelum tanda ? atau #. Hanya https, mp4, dan m3u8.
+private fun wsMimeOf(url: String): String? {
+    if (!url.startsWith("https://")) return null
+    val path = url.substringBefore('?').substringBefore('#').lowercase(Locale.US)
+    return when {
+        path.endsWith(".m3u8") -> MimeTypes.APPLICATION_M3U8
+        path.endsWith(".mp4") -> MimeTypes.VIDEO_MP4
+        else -> null
+    }
+}
+
+private fun wsDate(iso: String): String {
+    if (iso.length < 10) return ""
+    val month = iso.substring(5, 7).toIntOrNull() ?: return ""
+    val day = iso.substring(8, 10).toIntOrNull() ?: return ""
+    if (month !in 1..12) return ""
+    val names = listOf("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
+    return day.toString() + " " + names[month - 1] + " " + iso.substring(0, 4)
+}
+
+private fun wsCount(n: Long): String {
+    val text = when {
+        n >= 1_000_000L -> String.format(Locale.US, "%.1fM", n / 1_000_000.0)
+        n >= 1_000L -> String.format(Locale.US, "%.1fK", n / 1_000.0)
+        else -> n.toString()
+    }
+    return text.replace(".0", "")
+}
+
+@Composable
+private fun WsBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(Color(0x66000000))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(20.dp)) {
+            val w = size.width
+            val h = size.height
+            val sw = 2.5.dp.toPx()
+            drawLine(Color.White, Offset(w * 0.85f, h * 0.5f), Offset(w * 0.15f, h * 0.5f), sw, StrokeCap.Round)
+            drawLine(Color.White, Offset(w * 0.15f, h * 0.5f), Offset(w * 0.45f, h * 0.2f), sw, StrokeCap.Round)
+            drawLine(Color.White, Offset(w * 0.15f, h * 0.5f), Offset(w * 0.45f, h * 0.8f), sw, StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
+private fun WsLock(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val sw = w * 0.14f
+        drawRoundRect(color, Offset(w * 0.12f, h * 0.44f), Size(w * 0.76f, h * 0.50f), CornerRadius(w * 0.12f, w * 0.12f))
+        drawArc(
+            color = color,
+            startAngle = 180f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = Offset(w * 0.26f, h * 0.06f),
+            size = Size(w * 0.48f, h * 0.8f),
+            style = Stroke(width = sw)
+        )
+    }
+}
+
+@Composable
+private fun WsEpisodeBox(number: Int, current: Boolean, locked: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    val borderColor = when {
+        current -> Color.White
+        locked -> WsLockedBorder
+        else -> OnbGold
+    }
+    Box(
+        modifier = Modifier
+            .size(52.dp)
+            .clip(shape)
+            .background(if (current) Color.White else WsCard)
+            .border(1.5.dp, borderColor, shape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = number.toString(),
+            color = if (current) WsDark else Color.White,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold
+        )
+        if (locked && !current) {
+            WsLock(
+                color = WsLockGray,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 4.dp, end = 5.dp)
+                    .size(11.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun WsPlayerArea(
+    play: WsPlay,
+    busy: Boolean,
+    player: ExoPlayer,
+    title: String,
+    subtitle: String,
+    onToggleFullscreen: () -> Unit,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier = modifier.background(Color.Black)) {
+        when (play) {
+            WsPlay.Playing -> WatchPlayer(
+                player = player,
+                title = title,
+                subtitle = subtitle,
+                fullscreen = false,
+                onToggleFullscreen = onToggleFullscreen,
+                modifier = Modifier.fillMaxSize()
+            )
+            is WsPlay.Failed -> Column(
+                modifier = Modifier.align(Alignment.Center).padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(text = play.message, color = Color.White, fontSize = 14.sp)
+                if (play.canRetry) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(OnbGold)
+                            .clickable(onClick = onRetry)
+                            .padding(horizontal = 18.dp, vertical = 8.dp)
+                    ) {
+                        Text(text = "Coba lagi", color = WsDark, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            WsPlay.Idle -> {
+                if (!busy) {
+                    Text(
+                        text = "Pilih episode untuk memutar.",
+                        color = WsSoft,
+                        fontSize = 14.sp,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+            }
+        }
+        if (busy) {
+            CircularProgressIndicator(
+                color = OnbGold,
+                modifier = Modifier.align(Alignment.Center).size(36.dp)
+            )
+        }
+        WsBackButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(8.dp))
+    }
+}
+
+@Composable
+private fun WsInfo(detail: AnimeDetail, episode: Episode?, expanded: Boolean, onToggle: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AsyncImage(
+                model = detail.posterUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(56.dp).clip(CircleShape).background(WsCard)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = detail.title,
+                    color = Color.White,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (episode != null) {
+                    val date = wsDate(episode.publishedAt)
+                    Text(
+                        text = "Episode " + episode.number + "  -  " + wsCount(episode.viewCount) + " tonton" +
+                            (if (date.isNotEmpty()) "  -  $date" else ""),
+                        color = WsSoft,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+        }
+        val synopsis = detail.synopsis
+        if (!synopsis.isNullOrBlank()) {
+            Text(
+                text = synopsis,
+                color = WsSoft,
+                fontSize = 14.sp,
+                maxLines = if (expanded) Int.MAX_VALUE else 4,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (synopsis.length > 160) {
+                Text(
+                    text = if (expanded) "Sembunyikan" else "Selengkapnya",
+                    color = OnbGold,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable(onClick = onToggle)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WsEpisodes(
+    episodes: List<Episode>,
+    currentId: String,
+    access: AccessResponse?,
+    unlocked: Set<String>?,
+    onPick: (Episode) -> Unit
+) {
+    val listState = rememberLazyListState()
+    val index = episodes.indexOfFirst { it.id == currentId }
+    LaunchedEffect(index) {
+        if (index >= 0) listState.animateScrollToItem(index)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(text = "Episode List", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            if (access != null) {
+                if (access.premiumActive) {
+                    Text(text = "Premium", color = OnbGold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Image(
+                            painter = painterResource(R.drawable.token),
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = access.tokenBalance.toString(),
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+        LazyRow(
+            state = listState,
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(episodes, key = { it.id }) { ep ->
+                val open = access?.premiumActive == true || (unlocked != null && ep.id in unlocked)
+                val knownLocked = access != null && unlocked != null && !open
+                WsEpisodeBox(
+                    number = ep.number,
+                    current = ep.id == currentId,
+                    locked = knownLocked,
+                    onClick = { onPick(ep) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WsDialogButton(label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .border(1.dp, OnbGold, RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(text = label, color = OnbGold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(text = "Coming soon", color = WsSoft, fontSize = 12.sp)
+    }
+}
+
+// Halaman Watch: pemutar, info episode, Episode List, konfirmasi token, dan layar penuh.
+@Composable
+fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val activity = LocalActivity.current
+    val scope = rememberCoroutineScope()
+
+    var load by remember(slug) { mutableStateOf<WsLoad>(WsLoad.Loading) }
+    var reloadKey by remember { mutableIntStateOf(0) }
+    var access by remember { mutableStateOf<AccessResponse?>(null) }
+    var unlocked by remember { mutableStateOf<Set<String>?>(null) }
+    var currentId by remember { mutableStateOf(startEpisodeId) }
+    var play by remember { mutableStateOf<WsPlay>(WsPlay.Idle) }
+    var busy by remember { mutableStateOf(false) }
+    var confirmEp by remember { mutableStateOf<Episode?>(null) }
+    var noTokens by remember { mutableStateOf(false) }
+    var fullscreen by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
+
+    val player = remember { ExoPlayer.Builder(context).build() }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                playing = isPlaying
+            }
+        }
+        player.addListener(listener)
+        val owner = activity as? LifecycleOwner
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) player.pause()
+        }
+        owner?.lifecycle?.addObserver(observer)
+        onDispose {
+            owner?.lifecycle?.removeObserver(observer)
+            player.removeListener(listener)
+            player.release()
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            val w = activity?.window
+            if (w != null) {
+                WindowCompat.getInsetsController(w, view).show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
+
+    fun setFullscreen(on: Boolean) {
+        val act = activity
+        if (act != null) {
+            val controller = WindowCompat.getInsetsController(act.window, view)
+            if (on) {
+                act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(WindowInsetsCompat.Type.systemBars())
+            } else {
+                act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                controller.show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+        fullscreen = on
+    }
+
+    // Memutar satu episode. Episode terkunci meminta konfirmasi dulu (confirmed = false).
+    suspend fun requestPlay(ep: Episode, confirmed: Boolean) {
+        if (busy) return
+        val acc = access
+        val un = unlocked
+        val premium = acc?.premiumActive == true
+        val isOpen = premium || (un != null && ep.id in un)
+        if (!isOpen && !confirmed) {
+            if (acc != null && acc.tokenBalance <= 0) {
+                noTokens = true
+            } else {
+                confirmEp = ep
+            }
+            return
+        }
+        busy = true
+        try {
+            when (val result = authGate.call { token -> PlayApi.play(token, ep.id) }) {
+                is PlayResult.Success -> {
+                    val data = result.data
+                    val prev = access
+                    if (prev != null) access = prev.copy(tokenBalance = data.tokenBalance)
+                    if (data.access == "token_spent") unlocked = (unlocked ?: emptySet()) + ep.id
+                    currentId = ep.id
+                    val url = data.servers.firstOrNull { it.embedUrl.isNotBlank() }?.embedUrl
+                    val mime = if (url == null) null else wsMimeOf(url)
+                    if (url == null) {
+                        play = WsPlay.Failed("Video belum tersedia.", true)
+                    } else if (mime == null) {
+                        play = WsPlay.Failed("Alamat video tidak didukung.", false)
+                    } else {
+                        val item = MediaItem.Builder().setUri(url).setMimeType(mime).build()
+                        player.setMediaItem(item)
+                        player.prepare()
+                        player.playWhenReady = true
+                        play = WsPlay.Playing
+                    }
+                }
+                is PlayResult.NoTokens -> {
+                    noTokens = true
+                }
+                is PlayResult.Unavailable -> {
+                    currentId = ep.id
+                    player.stop()
+                    play = WsPlay.Failed(result.message, true)
+                }
+                is PlayResult.NotFound -> {
+                    currentId = ep.id
+                    player.stop()
+                    play = WsPlay.Failed(result.message, false)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            play = WsPlay.Failed(e.message ?: "Gagal memutar episode.", true)
+        } finally {
+            busy = false
+        }
+    }
+
+    suspend fun saveProgressNow() {
+        val dur = player.duration
+        if (dur == C.TIME_UNSET || dur <= 0L) return
+        val posSec = (player.currentPosition / 1000L).toInt()
+        val durSec = (dur / 1000L).toInt().coerceAtLeast(1)
+        if (posSec <= 0) return
+        try {
+            authGate.call { token -> PlayApi.saveProgress(token, currentId, posSec, durSec) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Diabaikan: progres hanya pelengkap.
+        }
+    }
+
+    LaunchedEffect(slug, reloadKey) {
+        load = WsLoad.Loading
+        val ready: WsLoad.Ready
+        try {
+            val detail = AnimeApi.getAnime(slug)
+            val episodes = AnimeApi.getEpisodes(slug).sortedBy { it.number }
+            ready = WsLoad.Ready(detail, episodes)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            load = WsLoad.Failed(e.message ?: "Gagal memuat data.")
+            return@LaunchedEffect
+        }
+        load = ready
+        try {
+            access = authGate.call { token -> AnimeApi.getAccess(token) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Diabaikan: saldo token tidak tampil.
+        }
+        try {
+            unlocked = authGate.call { token -> AnimeApi.getUnlocks(slug, token) }.toSet()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Diabaikan: status kunci tidak diketahui.
+        }
+        val first = ready.episodes.firstOrNull { it.id == startEpisodeId }
+        if (first != null) {
+            requestPlay(first, false)
+        } else {
+            play = WsPlay.Failed("Episode tidak ditemukan.", false)
+        }
+    }
+
+    LaunchedEffect(currentId, playing, play) {
+        if (play !is WsPlay.Playing) return@LaunchedEffect
+        if (!playing) {
+            saveProgressNow()
+            return@LaunchedEffect
+        }
+        while (true) {
+            delay(15_000)
+            saveProgressNow()
+        }
+    }
+
+    LaunchedEffect(fullscreen, play) {
+        if (fullscreen && play !is WsPlay.Playing) setFullscreen(false)
+    }
+
+    BackHandler {
+        if (fullscreen) setFullscreen(false) else onBack()
+    }
+
+    Box(modifier = Modifier.fillMaxSize().background(if (fullscreen) Color.Black else WsBg)) {
+        when (val l = load) {
+            is WsLoad.Loading -> {
+                Text(text = "Memuat...", color = WsSoft, modifier = Modifier.align(Alignment.Center))
+                WsBackButton(
+                    onClick = onBack,
+                    modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)
+                )
+            }
+            is WsLoad.Failed -> {
+                Column(
+                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(text = l.message, color = Color.White, fontSize = 15.sp)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(OnbGold)
+                            .clickable { reloadKey++ }
+                            .padding(horizontal = 22.dp, vertical = 10.dp)
+                    ) {
+                        Text(text = "Coba lagi", color = WsDark, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                WsBackButton(
+                    onClick = onBack,
+                    modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)
+                )
+            }
+            is WsLoad.Ready -> {
+                val episode = l.episodes.firstOrNull { it.id == currentId }
+                val subtitle = if (episode != null) "Episode " + episode.number else ""
+                if (fullscreen && play is WsPlay.Playing) {
+                    WatchPlayer(
+                        player = player,
+                        title = l.detail.title,
+                        subtitle = subtitle,
+                        fullscreen = true,
+                        onToggleFullscreen = { setFullscreen(false) },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+                        WsPlayerArea(
+                            play = play,
+                            busy = busy,
+                            player = player,
+                            title = l.detail.title,
+                            subtitle = subtitle,
+                            onToggleFullscreen = { setFullscreen(true) },
+                            onRetry = {
+                                val ep = l.episodes.firstOrNull { it.id == currentId }
+                                if (ep != null) scope.launch { requestPlay(ep, true) }
+                            },
+                            onBack = onBack,
+                            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                        )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState())
+                                .navigationBarsPadding()
+                        ) {
+                            WsInfo(
+                                detail = l.detail,
+                                episode = episode,
+                                expanded = expanded,
+                                onToggle = { expanded = !expanded }
+                            )
+                            WsEpisodes(
+                                episodes = l.episodes,
+                                currentId = currentId,
+                                access = access,
+                                unlocked = unlocked,
+                                onPick = { ep ->
+                                    if (!(ep.id == currentId && play is WsPlay.Playing)) {
+                                        scope.launch { requestPlay(ep, false) }
+                                    }
+                                }
+                            )
+                            Spacer(modifier = Modifier.height(24.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val ce = confirmEp
+    if (ce != null) {
+        AlertDialog(
+            onDismissRequest = { confirmEp = null },
+            containerColor = WsCard,
+            titleContentColor = Color.White,
+            textContentColor = WsSoft,
+            title = { Text("Buka episode ini?") },
+            text = {
+                Text(
+                    "Episode " + ce.number + " akan dibuka permanen dengan 1 token. Saldo kamu: " +
+                        (access?.tokenBalance ?: 0) + " token."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmEp = null
+                        scope.launch { requestPlay(ce, true) }
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = OnbGold)
+                ) { Text("Buka") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmEp = null },
+                    colors = ButtonDefaults.textButtonColors(contentColor = WsSoft)
+                ) { Text("Batal") }
+            }
+        )
+    }
+
+    if (noTokens) {
+        AlertDialog(
+            onDismissRequest = { noTokens = false },
+            containerColor = WsCard,
+            titleContentColor = Color.White,
+            textContentColor = WsSoft,
+            title = { Text("Token habis") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Token kamu tidak cukup untuk membuka episode ini.")
+                    WsDialogButton("Beli Premium") {
+                        Toast.makeText(context, "Coming soon", Toast.LENGTH_SHORT).show()
+                    }
+                    WsDialogButton("Tonton Iklan") {
+                        Toast.makeText(context, "Coming soon", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { noTokens = false },
+                    colors = ButtonDefaults.textButtonColors(contentColor = OnbGold)
+                ) { Text("Tutup") }
+            }
+        )
+    }
+}
