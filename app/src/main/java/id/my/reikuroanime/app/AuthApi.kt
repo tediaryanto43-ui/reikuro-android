@@ -46,6 +46,7 @@ data class SessionResponse(
 @Serializable
 data class Account(
     val id: String,
+    val publicId: Int = 0,
     val email: String,
     val displayName: String? = null,
     val avatarUrl: String? = null,

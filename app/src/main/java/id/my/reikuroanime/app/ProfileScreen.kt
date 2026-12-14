@@ -119,7 +119,7 @@ fun ProfileScreen(
     var confirmLogout by remember { mutableStateOf(false) }
     var loggingOut by remember { mutableStateOf(false) }
     var checkingIn by remember { mutableStateOf(false) }
-    var showTitles by remember { mutableStateOf(false) }
+    var showEdit by remember { mutableStateOf(false) }
 
     LaunchedEffect(reloadKey) {
         state = PfState.Loading
@@ -204,8 +204,15 @@ fun ProfileScreen(
                 onOpenSettings = onOpenSettings,
                 onCheckin = doCheckin,
                 onOpenDialog = { dialog = it },
-                onOpenTitles = { showTitles = true },
+                onOpenEdit = { showEdit = true },
                 onLogoutClick = { confirmLogout = true }
+            )
+        }
+        if (showEdit) {
+            EditProfileScreen(
+                authGate = authGate,
+                onBack = { showEdit = false },
+                onChanged = { reloadKey += 1 }
             )
         }
     }
@@ -219,17 +226,6 @@ fun ProfileScreen(
             title = "Tentang Reikuro Anime",
             text = "Reikuro Anime v" + version + "\n\nTemukan, tonton, dan pantau anime favoritmu dalam satu tempat.",
             onClose = { dialog = null }
-        )
-    }
-
-    if (showTitles) {
-        TitlePickerDialog(
-            authGate = authGate,
-            onClose = { showTitles = false },
-            onChanged = {
-                showTitles = false
-                reloadKey += 1
-            }
         )
     }
 
@@ -299,7 +295,7 @@ private fun PfContent(
     onCheckin: () -> Unit,
     onOpenDialog: (String) -> Unit,
     onLogoutClick: () -> Unit,
-    onOpenTitles: () -> Unit
+    onOpenEdit: () -> Unit
 ) {
     val acc = data.account
     val name = acc.displayName?.takeIf { it.isNotBlank() } ?: acc.email.substringBefore("@")
@@ -309,15 +305,15 @@ private fun PfContent(
             .verticalScroll(rememberScrollState())
             .padding(bottom = 16.dp)
     ) {
-        PfBanner(name = name, avatarUrl = acc.avatarUrl, onSettings = onOpenSettings)
+        PfBanner(name = name, publicId = acc.publicId, premium = data.access.premiumActive, avatarUrl = acc.avatarUrl, onSettings = onOpenSettings)
         Column(
             modifier = Modifier.padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            PfIdentity(name = name, exp = data.exp, access = data.access, onOpenTitles = onOpenTitles)
+            PfIdentity(exp = data.exp, access = data.access)
             PfPremiumCard(access = data.access, onSoon = onSoon)
             PfAchievements(exp = data.exp, onSoon = onSoon)
-            PfMenuGrid(checkingIn = checkingIn, onSoon = onSoon, onCheckin = onCheckin)
+            PfMenuGrid(checkingIn = checkingIn, onSoon = onSoon, onCheckin = onCheckin, onEdit = onOpenEdit)
             PfInfoRow(kind = 0, title = "Pusat Bantuan", onClick = { onOpenDialog("help") })
             PfInfoRow(kind = 1, title = "Kebijakan Privasi", onClick = { onOpenDialog("privacy") })
             PfInfoRow(kind = 2, title = "Tentang Reikuro Anime", onClick = { onOpenDialog("about") })
@@ -341,8 +337,15 @@ private fun PfContent(
 }
 
 @Composable
-private fun PfBanner(name: String, avatarUrl: String?, onSettings: () -> Unit) {
-    Box(modifier = Modifier.fillMaxWidth().height(194.dp)) {
+private fun PfBanner(
+    name: String,
+    publicId: Int,
+    premium: Boolean,
+    avatarUrl: String?,
+    onSettings: () -> Unit
+) {
+    val context = LocalContext.current
+    Box(modifier = Modifier.fillMaxWidth().height(206.dp)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -393,6 +396,79 @@ private fun PfBanner(name: String, avatarUrl: String?, onSettings: () -> Unit) {
                 )
             }
         }
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 118.dp, end = 16.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = name,
+                    color = Color.White,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (premium) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0x33FFB300))
+                            .border(1.dp, Color(0x99FFB300), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    ) {
+                        Text(text = "PREMIUM", color = HomeGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            if (publicId > 0) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("ID Profil", publicId.toString()))
+                            Toast.makeText(context, "ID disalin", Toast.LENGTH_SHORT).show()
+                        }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(text = "ID " + publicId, color = HomeDim, fontSize = 13.sp)
+                    PfCopyIcon(HomeDim, Modifier.size(14.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PfCopyIcon(tint: Color, modifier: Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val sw = w * 0.11f
+        val r = CornerRadius(w * 0.14f, w * 0.14f)
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.32f, h * 0.32f),
+            size = Size(w * 0.56f, h * 0.56f),
+            cornerRadius = r,
+            style = Stroke(width = sw)
+        )
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.12f, h * 0.12f),
+            size = Size(w * 0.56f, h * 0.56f),
+            cornerRadius = r,
+            style = Stroke(width = sw)
+        )
     }
 }
 
@@ -415,75 +491,37 @@ private fun pfNametagAnim(): Boolean {
 }
 
 @Composable
-private fun PfIdentity(name: String, exp: ProfileExpResponse, access: ProfileAccessResponse, onOpenTitles: () -> Unit) {
+private fun PfIdentity(exp: ProfileExpResponse, access: ProfileAccessResponse) {
     val animate = pfNametagAnim()
+    val title = exp.activeTitle
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = name,
-                color = Color.White,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
-            )
-            if (access.premiumActive) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0x33FFB300))
-                        .border(1.dp, Color(0x99FFB300), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                ) {
-                    Text(text = "PREMIUM", color = HomeGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
+        if (title != null && title.name.isNotBlank()) {
+            Row {
+                TitleNametag(
+                    titleId = title.id,
+                    name = title.name,
+                    animate = animate,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LevelLabel(level = exp.level)
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                val title = exp.activeTitle
-                Row(
-                    modifier = Modifier.clickable { onOpenTitles() },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (title != null && title.name.isNotBlank()) {
-                        TitleNametag(
-                            titleId = title.id,
-                            name = title.name,
-                            animate = animate,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                    } else {
-                        Text(
-                            text = "Pilih Gelar",
-                            color = HomeGold,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    TitleChevron(HomeGold, Modifier.size(width = 12.dp, height = 12.dp))
-                }
-                Row {
-                    PfChip {
-                        Image(
-                            painter = painterResource(R.drawable.token),
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        if (access.premiumActive) {
-                            PfInfinity(HomeGold, Modifier.size(width = 22.dp, height = 12.dp))
-                        } else {
-                            Text(
-                                text = access.tokenBalance.toString(),
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
+            PfChip {
+                Image(
+                    painter = painterResource(R.drawable.token),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                if (access.premiumActive) {
+                    PfInfinity(HomeGold, Modifier.size(width = 22.dp, height = 12.dp))
+                } else {
+                    Text(
+                        text = access.tokenBalance.toString(),
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }
@@ -671,7 +709,7 @@ private fun PfBadgeIcon(iconUrl: String?, letter: String, locked: Boolean) {
 }
 
 @Composable
-private fun PfMenuGrid(checkingIn: Boolean, onSoon: () -> Unit, onCheckin: () -> Unit) {
+private fun PfMenuGrid(checkingIn: Boolean, onSoon: () -> Unit, onCheckin: () -> Unit, onEdit: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PfMenuCard(Modifier.weight(1f), 0, "Riwayat Tonton", onSoon)
@@ -679,7 +717,7 @@ private fun PfMenuGrid(checkingIn: Boolean, onSoon: () -> Unit, onCheckin: () ->
             PfMenuCard(Modifier.weight(1f), 2, if (checkingIn) "Memproses..." else "Check-in Harian", onCheckin)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PfMenuCard(Modifier.weight(1f), 3, "Edit Profil", onSoon)
+            PfMenuCard(Modifier.weight(1f), 3, "Edit Profil", onEdit)
             PfMenuCard(Modifier.weight(1f), 4, "Keamanan Akun", onSoon)
             PfMenuCard(Modifier.weight(1f), 5, "Shop", onSoon)
         }
