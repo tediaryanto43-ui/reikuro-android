@@ -370,6 +370,7 @@ fun WatchPlayer(
     var isPlaying by remember { mutableStateOf(player.isPlaying) }
     var buffering by remember { mutableStateOf(player.playbackState == Player.STATE_BUFFERING) }
     var failed by remember { mutableStateOf(false) }
+    var failInfo by remember { mutableStateOf("") }
     var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var showControls by remember { mutableStateOf(true) }
@@ -390,6 +391,8 @@ fun WatchPlayer(
 
             override fun onPlayerError(error: PlaybackException) {
                 failed = true
+                failInfo = error.errorCodeName + " / " + (error.cause?.javaClass?.simpleName ?: "-") +
+                    " / " + (error.cause?.cause?.javaClass?.simpleName ?: "-")
             }
         }
         player.addListener(listener)
@@ -659,6 +662,9 @@ fun WatchPlayer(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(text = "Video tidak bisa diputar.", color = Color.White, fontSize = 14.sp)
+                if (failInfo.isNotEmpty()) {
+                    Text(text = failInfo, color = Color(0xFFB0B0B0), fontSize = 11.sp)
+                }
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
