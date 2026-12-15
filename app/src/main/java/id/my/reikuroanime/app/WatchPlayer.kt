@@ -227,12 +227,68 @@ private fun WpSeekBar(
 // player dibuat dan dilepas oleh pemanggil (WatchScreen).
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
+private fun WpChip(label: String, active: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (active) OnbGold else WpTrack)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = if (active) WpDark else Color.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+private fun wpSpeedLabel(speed: Float): String {
+    val t = String.format(Locale.US, "%.2f", speed).trimEnd('0').trimEnd('.')
+    return t + "x"
+}
+
+@Composable
+private fun WpNextButton(onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(24.dp)) {
+            val w = size.width
+            val h = size.height
+            val tri = Path()
+            tri.moveTo(w * 0.12f, h * 0.15f)
+            tri.lineTo(w * 0.72f, h * 0.5f)
+            tri.lineTo(w * 0.12f, h * 0.85f)
+            tri.close()
+            drawPath(tri, Color.White)
+            drawRoundRect(
+                color = Color.White,
+                topLeft = Offset(w * 0.80f, h * 0.15f),
+                size = Size(w * 0.10f, h * 0.70f),
+                cornerRadius = CornerRadius(w * 0.04f)
+            )
+        }
+    }
+}
+
+@Composable
 fun WatchPlayer(
     player: ExoPlayer,
     title: String,
     subtitle: String,
     fullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
+    hasNext: Boolean = false,
+    onNext: () -> Unit = {},
+    autoNext: Boolean = false,
+    onAutoNextChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var isPlaying by remember { mutableStateOf(player.isPlaying) }
@@ -243,6 +299,7 @@ fun WatchPlayer(
     var showControls by remember { mutableStateOf(true) }
     var tick by remember { mutableIntStateOf(0) }
     var dragFraction by remember { mutableStateOf<Float?>(null) }
+    var speed by remember { mutableStateOf(player.playbackParameters.speed) }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -382,6 +439,12 @@ fun WatchPlayer(
                 WpSeekButton(forward = false) { seekBy(-10_000L) }
                 WpPlayButton(playing = isPlaying, boxSize = if (fullscreen) 64.dp else 56.dp) { togglePlay() }
                 WpSeekButton(forward = true) { seekBy(10_000L) }
+                if (hasNext) {
+                    WpNextButton {
+                        tick++
+                        onNext()
+                    }
+                }
             }
 
             Column(
@@ -401,9 +464,28 @@ fun WatchPlayer(
                         color = Color.White,
                         fontSize = 13.sp
                     )
-                    WpFullscreenButton(fullscreen = fullscreen) {
-                        tick++
-                        onToggleFullscreen()
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (hasNext) {
+                            WpChip(label = "Autonext", active = autoNext) {
+                                tick++
+                                onAutoNextChange(!autoNext)
+                            }
+                        }
+                        WpChip(label = wpSpeedLabel(speed), active = false) {
+                            val steps = listOf(1f, 1.25f, 1.5f, 2f, 0.5f, 0.75f)
+                            val i = steps.indexOfFirst { kotlin.math.abs(it - speed) < 0.01f }
+                            val nextSpeed = steps[(i + 1) % steps.size]
+                            player.setPlaybackSpeed(nextSpeed)
+                            speed = nextSpeed
+                            tick++
+                        }
+                        WpFullscreenButton(fullscreen = fullscreen) {
+                            tick++
+                            onToggleFullscreen()
+                        }
                     }
                 }
                 WpSeekBar(

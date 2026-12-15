@@ -212,6 +212,10 @@ private fun WsPlayerArea(
     onToggleFullscreen: () -> Unit,
     onRetry: () -> Unit,
     onBack: () -> Unit,
+    hasNext: Boolean,
+    onNext: () -> Unit,
+    autoNext: Boolean,
+    onAutoNextChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier.background(Color.Black)) {
@@ -222,6 +226,10 @@ private fun WsPlayerArea(
                 subtitle = subtitle,
                 fullscreen = false,
                 onToggleFullscreen = onToggleFullscreen,
+                hasNext = hasNext,
+                onNext = onNext,
+                autoNext = autoNext,
+                onAutoNextChange = onAutoNextChange,
                 modifier = Modifier.fillMaxSize()
             )
             is WsPlay.Failed -> Column(
@@ -414,6 +422,8 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
     var fullscreen by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
+    var autoNext by remember { mutableStateOf(true) }
+    var ended by remember { mutableStateOf(false) }
 
     val player = remember { ExoPlayer.Builder(context).build() }
 
@@ -421,6 +431,10 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
+            }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                ended = state == Player.STATE_ENDED
             }
         }
         player.addListener(listener)
@@ -590,6 +604,25 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
         if (fullscreen && play !is WsPlay.Playing) setFullscreen(false)
     }
 
+    val nextEpisode: Episode? = run {
+        val ld = load
+        if (ld is WsLoad.Ready) {
+            val cur = ld.episodes.firstOrNull { it.id == currentId }
+            if (cur == null) null else ld.episodes.firstOrNull { it.number > cur.number }
+        } else {
+            null
+        }
+    }
+
+    LaunchedEffect(ended) {
+        if (!ended) return@LaunchedEffect
+        saveProgressNow()
+        val nx = nextEpisode
+        if (autoNext && nx != null && play is WsPlay.Playing) {
+            requestPlay(nx, false)
+        }
+    }
+
     BackHandler {
         if (fullscreen) setFullscreen(false) else onBack()
     }
@@ -635,6 +668,13 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                         subtitle = subtitle,
                         fullscreen = true,
                         onToggleFullscreen = { setFullscreen(false) },
+                        hasNext = nextEpisode != null,
+                        onNext = {
+                            val nx = nextEpisode
+                            if (nx != null) scope.launch { requestPlay(nx, false) }
+                        },
+                        autoNext = autoNext,
+                        onAutoNextChange = { autoNext = it },
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
@@ -651,6 +691,13 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                                 if (ep != null) scope.launch { requestPlay(ep, true) }
                             },
                             onBack = onBack,
+                            hasNext = nextEpisode != null,
+                            onNext = {
+                                val nx = nextEpisode
+                                if (nx != null) scope.launch { requestPlay(nx, false) }
+                            },
+                            autoNext = autoNext,
+                            onAutoNextChange = { autoNext = it },
                             modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                         )
                         Column(
