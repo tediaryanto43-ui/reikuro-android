@@ -381,6 +381,26 @@ fun WatchPlayer(
         tick++
     }
 
+    var skipSide by remember { mutableIntStateOf(0) }
+    var skipTotal by remember { mutableIntStateOf(0) }
+    var skipStamp by remember { mutableIntStateOf(0) }
+    val doSkip: (Int) -> Unit = { side ->
+        if (side == skipSide && skipTotal > 0) {
+            skipTotal += 10
+        } else {
+            skipSide = side
+            skipTotal = 10
+        }
+        skipStamp++
+        seekBy(side * 10_000L)
+    }
+    LaunchedEffect(skipStamp) {
+        if (skipStamp > 0) {
+            delay(800)
+            skipTotal = 0
+        }
+    }
+
     val df = dragFraction
     val fraction = df ?: if (durationMs > 0L) {
         (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
@@ -393,16 +413,43 @@ fun WatchPlayer(
     Box(
         modifier = modifier
             .background(Color.Black)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) { showControls = !showControls }
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { o ->
+                        if (skipTotal > 0) {
+                            doSkip(if (o.x < size.width / 2f) -1 else 1)
+                        } else {
+                            showControls = !showControls
+                        }
+                    },
+                    onDoubleTap = { o -> doSkip(if (o.x < size.width / 2f) -1 else 1) }
+                )
+            }
     ) {
         ContentFrame(
             player = player,
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Fit
         )
+
+        if (skipTotal > 0) {
+            Box(
+                modifier = Modifier
+                    .align(if (skipSide < 0) Alignment.CenterStart else Alignment.CenterEnd)
+                    .padding(horizontal = if (fullscreen) 72.dp else 32.dp)
+                    .size(86.dp)
+                    .clip(CircleShape)
+                    .background(Color(0x66000000)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = (if (skipSide < 0) "-" else "+") + skipTotal + " detik",
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
 
         if (buffering && !failed) {
             CircularProgressIndicator(
