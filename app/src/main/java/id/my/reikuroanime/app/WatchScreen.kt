@@ -271,7 +271,6 @@ private fun WsPlayerArea(
                 modifier = Modifier.align(Alignment.Center).size(36.dp)
             )
         }
-        WsBackButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(8.dp))
     }
 }
 

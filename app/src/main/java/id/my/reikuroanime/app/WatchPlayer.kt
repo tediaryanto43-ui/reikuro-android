@@ -471,6 +471,8 @@ fun WatchPlayer(
                         tick++
                         onPrev()
                     }
+                } else {
+                    Box(modifier = Modifier.size(48.dp))
                 }
                 WpSeekButton(forward = false) { seekBy(-10_000L) }
                 WpPlayButton(playing = isPlaying, boxSize = if (fullscreen) 64.dp else 56.dp) { togglePlay() }
@@ -480,6 +482,8 @@ fun WatchPlayer(
                         tick++
                         onNext()
                     }
+                } else {
+                    Box(modifier = Modifier.size(48.dp))
                 }
             }
 
