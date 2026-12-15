@@ -633,7 +633,7 @@ fun WatchPlayer(
         }
 
         if (locked && lockHintOn) {
-            Box(modifier = Modifier.align(Alignment.CenterStart).padding(start = sidePad)) {
+            Box(modifier = Modifier.align(Alignment.TopEnd).padding(end = sidePad, top = 16.dp)) {
                 WpLockButton(locked = true) {
                     locked = false
                     lockHintOn = false
@@ -683,7 +683,7 @@ fun WatchPlayer(
             Box(modifier = Modifier.fillMaxSize().background(WpScrim))
 
             if (fullscreen) {
-                Box(modifier = Modifier.align(Alignment.CenterStart).padding(start = sidePad)) {
+                Box(modifier = Modifier.align(Alignment.TopEnd).padding(end = sidePad, top = 16.dp)) {
                     WpLockButton(locked = false) {
                         locked = true
                         showControls = false
@@ -696,6 +696,7 @@ fun WatchPlayer(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(horizontal = sidePad, vertical = 16.dp)
+                        .padding(end = 64.dp)
                 ) {
                     Text(
                         text = title,
