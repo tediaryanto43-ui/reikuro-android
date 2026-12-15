@@ -1,10 +1,15 @@
 package id.my.reikuroanime.app
 
+import android.content.Context
+import android.media.AudioManager
+import android.view.WindowManager
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,6 +47,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -54,6 +61,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.ContentFrame
 import java.util.Locale
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.delay
 
@@ -307,6 +315,43 @@ private fun WpPrevButton(onClick: () -> Unit) {
 }
 
 @Composable
+private fun WpLockButton(locked: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(Color(0x66000000))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(24.dp)) {
+            val w = size.width
+            val h = size.height
+            val sw = w * 0.09f
+            drawRoundRect(
+                color = Color.White,
+                topLeft = Offset(w * 0.20f, h * 0.46f),
+                size = Size(w * 0.60f, h * 0.42f),
+                cornerRadius = CornerRadius(w * 0.08f)
+            )
+            val top = if (locked) h * 0.10f else 0f
+            val legEnd = if (locked) h * 0.48f else h * 0.30f
+            drawArc(
+                color = Color.White,
+                startAngle = 180f,
+                sweepAngle = 180f,
+                useCenter = false,
+                topLeft = Offset(w * 0.32f, top),
+                size = Size(w * 0.36f, h * 0.36f),
+                style = Stroke(width = sw, cap = StrokeCap.Round)
+            )
+            drawLine(Color.White, Offset(w * 0.32f, top + h * 0.18f), Offset(w * 0.32f, h * 0.48f), strokeWidth = sw)
+            drawLine(Color.White, Offset(w * 0.68f, top + h * 0.18f), Offset(w * 0.68f, legEnd), strokeWidth = sw)
+        }
+    }
+}
+
+@Composable
 fun WatchPlayer(
     player: ExoPlayer,
     title: String,
@@ -317,6 +362,7 @@ fun WatchPlayer(
     onNext: () -> Unit = {},
     hasPrev: Boolean = false,
     onPrev: () -> Unit = {},
+    onLockChange: (Boolean) -> Unit = {},
     autoNext: Boolean = false,
     onAutoNextChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
@@ -410,20 +456,115 @@ fun WatchPlayer(
     val shownPosition = if (df != null && durationMs > 0L) (df * durationMs.toFloat()).toLong() else positionMs
     val sidePad = if (fullscreen) 28.dp else 14.dp
 
+    val ctx = LocalContext.current
+    val act = LocalActivity.current
+    val audio = remember { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    var locked by remember { mutableStateOf(false) }
+    var lockHintOn by remember { mutableStateOf(false) }
+    var lockHintStamp by remember { mutableIntStateOf(0) }
+    var gaugeKind by remember { mutableIntStateOf(0) }
+    var gaugePercent by remember { mutableIntStateOf(0) }
+    var gaugeStamp by remember { mutableIntStateOf(0) }
+    var brightness by remember { mutableStateOf(0.5f) }
+    var volAccum by remember { mutableStateOf(0f) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            val w = act?.window
+            if (w != null) {
+                val lp = w.attributes
+                lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                w.attributes = lp
+            }
+            onLockChange(false)
+        }
+    }
+    LaunchedEffect(locked) { onLockChange(locked) }
+    LaunchedEffect(gaugeStamp) {
+        if (gaugeStamp > 0) {
+            delay(1000)
+            gaugeKind = 0
+        }
+    }
+    LaunchedEffect(lockHintStamp) {
+        if (lockHintStamp > 0) {
+            delay(2500)
+            lockHintOn = false
+        }
+    }
+
     Box(
         modifier = modifier
             .background(Color.Black)
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = { o ->
-                        if (skipTotal > 0) {
+                        if (locked) {
+                            lockHintOn = true
+                            lockHintStamp++
+                        } else if (skipTotal > 0) {
                             doSkip(if (o.x < size.width / 2f) -1 else 1)
                         } else {
                             showControls = !showControls
                         }
                     },
-                    onDoubleTap = { o -> doSkip(if (o.x < size.width / 2f) -1 else 1) }
+                    onDoubleTap = { o -> if (!locked) doSkip(if (o.x < size.width / 2f) -1 else 1) }
                 )
+            }
+            .pointerInput(fullscreen, locked) {
+                if (fullscreen && !locked) {
+                    var kind = 0
+                    detectVerticalDragGestures(
+                        onDragStart = { o ->
+                            val third = size.width / 3f
+                            kind = if (o.x < third) 1 else if (o.x > third * 2f) 2 else 0
+                            if (kind == 1) {
+                                val cur = act?.window?.attributes?.screenBrightness ?: -1f
+                                brightness = if (cur >= 0f) {
+                                    cur
+                                } else {
+                                    android.provider.Settings.System.getInt(
+                                        ctx.contentResolver,
+                                        android.provider.Settings.System.SCREEN_BRIGHTNESS,
+                                        128
+                                    ) / 255f
+                                }
+                            }
+                            if (kind == 2) volAccum = 0f
+                        },
+                        onDragEnd = { kind = 0 },
+                        onDragCancel = { kind = 0 },
+                        onVerticalDrag = { change, dy ->
+                            if (kind != 0) {
+                                change.consume()
+                                val delta = -dy / size.height.toFloat()
+                                if (kind == 1) {
+                                    brightness = (brightness + delta).coerceIn(0.02f, 1f)
+                                    val w = act?.window
+                                    if (w != null) {
+                                        val lp = w.attributes
+                                        lp.screenBrightness = brightness
+                                        w.attributes = lp
+                                    }
+                                    gaugePercent = (brightness * 100f).roundToInt()
+                                } else {
+                                    val maxV = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                                    volAccum += delta * maxV * 1.5f
+                                    val steps = volAccum.toInt()
+                                    if (steps != 0) {
+                                        volAccum -= steps
+                                        val curV = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+                                        audio.setStreamVolume(AudioManager.STREAM_MUSIC, (curV + steps).coerceIn(0, maxV), 0)
+                                    }
+                                    val nowV = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+                                    gaugePercent = if (maxV > 0) (nowV * 100f / maxV).roundToInt() else 0
+                                }
+                                gaugeKind = kind
+                                gaugeStamp++
+                            }
+                        }
+                    )
+                }
             }
     ) {
         ContentFrame(
@@ -448,6 +589,57 @@ fun WatchPlayer(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
                 )
+            }
+        }
+
+        if (gaugeKind != 0 && fullscreen) {
+            Column(
+                modifier = Modifier
+                    .align(if (gaugeKind == 1) Alignment.CenterStart else Alignment.CenterEnd)
+                    .padding(horizontal = 72.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0x99000000))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = if (gaugeKind == 1) "Cerah" else "Volume",
+                    color = Color.White,
+                    fontSize = 11.sp
+                )
+                Box(
+                    modifier = Modifier
+                        .width(6.dp)
+                        .height(90.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(Color(0x55FFFFFF)),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(6.dp)
+                            .height((90 * gaugePercent / 100).dp)
+                            .background(OnbGold)
+                    )
+                }
+                Text(
+                    text = gaugePercent.toString() + "%",
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        if (locked && lockHintOn) {
+            Box(modifier = Modifier.align(Alignment.CenterStart).padding(start = sidePad)) {
+                WpLockButton(locked = true) {
+                    locked = false
+                    lockHintOn = false
+                    showControls = true
+                    tick++
+                }
             }
         }
 
@@ -489,6 +681,15 @@ fun WatchPlayer(
 
         if (showControls && !failed) {
             Box(modifier = Modifier.fillMaxSize().background(WpScrim))
+
+            if (fullscreen) {
+                Box(modifier = Modifier.align(Alignment.CenterStart).padding(start = sidePad)) {
+                    WpLockButton(locked = false) {
+                        locked = true
+                        showControls = false
+                    }
+                }
+            }
 
             if (fullscreen) {
                 Column(

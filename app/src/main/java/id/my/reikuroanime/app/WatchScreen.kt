@@ -636,8 +636,15 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
         }
     }
 
+    var lockedScreen by remember { mutableStateOf(false) }
     BackHandler {
-        if (fullscreen) setFullscreen(false) else onBack()
+        if (lockedScreen) {
+            Toast.makeText(context, "Layar terkunci", Toast.LENGTH_SHORT).show()
+        } else if (fullscreen) {
+            setFullscreen(false)
+        } else {
+            onBack()
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize().background(if (fullscreen) Color.Black else WsBg)) {
@@ -681,6 +688,7 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                         subtitle = subtitle,
                         fullscreen = true,
                         onToggleFullscreen = { setFullscreen(false) },
+                        onLockChange = { lockedScreen = it },
                         hasNext = nextEpisode != null,
                         onNext = {
                             val nx = nextEpisode
