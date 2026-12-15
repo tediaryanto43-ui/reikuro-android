@@ -214,6 +214,8 @@ private fun WsPlayerArea(
     onBack: () -> Unit,
     hasNext: Boolean,
     onNext: () -> Unit,
+    hasPrev: Boolean,
+    onPrev: () -> Unit,
     autoNext: Boolean,
     onAutoNextChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -228,6 +230,8 @@ private fun WsPlayerArea(
                 onToggleFullscreen = onToggleFullscreen,
                 hasNext = hasNext,
                 onNext = onNext,
+                hasPrev = hasPrev,
+                onPrev = onPrev,
                 autoNext = autoNext,
                 onAutoNextChange = onAutoNextChange,
                 modifier = Modifier.fillMaxSize()
@@ -614,6 +618,16 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
         }
     }
 
+    val prevEpisode: Episode? = run {
+        val ld = load
+        if (ld is WsLoad.Ready) {
+            val cur = ld.episodes.firstOrNull { it.id == currentId }
+            if (cur == null) null else ld.episodes.filter { it.number < cur.number }.maxByOrNull { it.number }
+        } else {
+            null
+        }
+    }
+
     LaunchedEffect(ended) {
         if (!ended) return@LaunchedEffect
         saveProgressNow()
@@ -673,6 +687,11 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                             val nx = nextEpisode
                             if (nx != null) scope.launch { requestPlay(nx, false) }
                         },
+                        hasPrev = prevEpisode != null,
+                        onPrev = {
+                            val pv = prevEpisode
+                            if (pv != null) scope.launch { requestPlay(pv, false) }
+                        },
                         autoNext = autoNext,
                         onAutoNextChange = { autoNext = it },
                         modifier = Modifier.fillMaxSize()
@@ -695,6 +714,11 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                             onNext = {
                                 val nx = nextEpisode
                                 if (nx != null) scope.launch { requestPlay(nx, false) }
+                            },
+                            hasPrev = prevEpisode != null,
+                            onPrev = {
+                                val pv = prevEpisode
+                                if (pv != null) scope.launch { requestPlay(pv, false) }
                             },
                             autoNext = autoNext,
                             onAutoNextChange = { autoNext = it },

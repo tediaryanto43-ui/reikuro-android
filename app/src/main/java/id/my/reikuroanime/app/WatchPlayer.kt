@@ -279,6 +279,34 @@ private fun WpNextButton(onClick: () -> Unit) {
 }
 
 @Composable
+private fun WpPrevButton(onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(24.dp)) {
+            val w = size.width
+            val h = size.height
+            val tri = Path()
+            tri.moveTo(w * 0.88f, h * 0.15f)
+            tri.lineTo(w * 0.28f, h * 0.5f)
+            tri.lineTo(w * 0.88f, h * 0.85f)
+            tri.close()
+            drawPath(tri, Color.White)
+            drawRoundRect(
+                color = Color.White,
+                topLeft = Offset(w * 0.10f, h * 0.15f),
+                size = Size(w * 0.10f, h * 0.70f),
+                cornerRadius = CornerRadius(w * 0.04f)
+            )
+        }
+    }
+}
+
+@Composable
 fun WatchPlayer(
     player: ExoPlayer,
     title: String,
@@ -287,6 +315,8 @@ fun WatchPlayer(
     onToggleFullscreen: () -> Unit,
     hasNext: Boolean = false,
     onNext: () -> Unit = {},
+    hasPrev: Boolean = false,
+    onPrev: () -> Unit = {},
     autoNext: Boolean = false,
     onAutoNextChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
@@ -434,8 +464,14 @@ fun WatchPlayer(
             Row(
                 modifier = Modifier.align(Alignment.Center),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 44.dp else 28.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 44.dp else 18.dp)
             ) {
+                if (hasPrev) {
+                    WpPrevButton {
+                        tick++
+                        onPrev()
+                    }
+                }
                 WpSeekButton(forward = false) { seekBy(-10_000L) }
                 WpPlayButton(playing = isPlaying, boxSize = if (fullscreen) 64.dp else 56.dp) { togglePlay() }
                 WpSeekButton(forward = true) { seekBy(10_000L) }
