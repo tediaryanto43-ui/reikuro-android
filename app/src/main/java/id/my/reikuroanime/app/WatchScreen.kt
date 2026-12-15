@@ -275,7 +275,7 @@ private fun WsPlayerArea(
 }
 
 @Composable
-private fun WsInfo(detail: AnimeDetail, episode: Episode?, expanded: Boolean, onToggle: () -> Unit) {
+private fun WsInfo(detail: AnimeDetail, episode: Episode?, expanded: Boolean, onToggle: () -> Unit, onReport: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -305,6 +305,19 @@ private fun WsInfo(detail: AnimeDetail, episode: Episode?, expanded: Boolean, on
                         fontSize = 13.sp
                     )
                 }
+            }
+            if (episode != null) {
+                Text(
+                    text = "Report",
+                    color = OnbGold,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(1.dp, OnbGold, RoundedCornerShape(10.dp))
+                        .clickable(onClick = onReport)
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                )
             }
         }
         val synopsis = detail.synopsis
@@ -422,6 +435,8 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
     var busy by remember { mutableStateOf(false) }
     var confirmEp by remember { mutableStateOf<Episode?>(null) }
     var noTokens by remember { mutableStateOf(false) }
+    var showReport by remember { mutableStateOf(false) }
+    var reporting by remember { mutableStateOf(false) }
     var fullscreen by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
@@ -741,7 +756,8 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                                 detail = l.detail,
                                 episode = episode,
                                 expanded = expanded,
-                                onToggle = { expanded = !expanded }
+                                onToggle = { expanded = !expanded },
+                                onReport = { showReport = true }
                             )
                             WsEpisodes(
                                 episodes = l.episodes,
@@ -790,6 +806,32 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                     onClick = { confirmEp = null },
                     colors = ButtonDefaults.textButtonColors(contentColor = WsSoft)
                 ) { Text("Batal") }
+            }
+        )
+    }
+
+    if (showReport) {
+        ReportDialog(
+            sending = reporting,
+            onCancel = { showReport = false },
+            onSend = { category ->
+                reporting = true
+                val episodeId = currentId
+                scope.launch {
+                    val msg = try {
+                        when (val r = authGate.call { token -> ReportApi.send(token, category, episodeId) }) {
+                            is ReportResult.Sent -> "Laporan terkirim. Terima kasih."
+                            is ReportResult.Failed -> r.message
+                        }
+                    } catch (e: ApiException) {
+                        e.message ?: "Gagal mengirim laporan."
+                    } catch (e: Exception) {
+                        "Gagal mengirim laporan. Periksa koneksi."
+                    }
+                    reporting = false
+                    showReport = false
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                }
             }
         )
     }
