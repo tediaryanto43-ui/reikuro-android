@@ -443,6 +443,78 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
     var autoNext by remember { mutableStateOf(true) }
     var ended by remember { mutableStateOf(false) }
 
+    var reactionLikes by remember { mutableIntStateOf(0) }
+    var reactionDislikes by remember { mutableIntStateOf(0) }
+    var reactionMine by remember { mutableStateOf<String?>(null) }
+    var reactionReady by remember { mutableStateOf(false) }
+    var reactionBusy by remember { mutableStateOf(false) }
+
+    // Memuat jumlah suka/tidak suka dan pilihan saya tiap ganti episode.
+    LaunchedEffect(currentId) {
+        reactionReady = false
+        reactionLikes = 0
+        reactionDislikes = 0
+        reactionMine = null
+        val id = currentId
+        val st = try {
+            authGate.call { token -> ReactionApi.load(token, id) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        if (st != null && currentId == id) {
+            reactionLikes = st.likes
+            reactionDislikes = st.dislikes
+            reactionMine = st.mine
+            reactionReady = true
+        }
+    }
+
+    // Ketuk Suka/Tidak suka: angka berubah langsung, kembali seperti semula kalau gagal.
+    fun pickReaction(kind: String) {
+        if (!reactionReady || reactionBusy) return
+        val id = currentId
+        val oldL = reactionLikes
+        val oldD = reactionDislikes
+        val oldMine = reactionMine
+        val clearing = oldMine == kind
+        var newL = oldL
+        var newD = oldD
+        if (oldMine == ReactionType.LIKE) newL -= 1
+        if (oldMine == ReactionType.DISLIKE) newD -= 1
+        if (!clearing) {
+            if (kind == ReactionType.LIKE) newL += 1 else newD += 1
+        }
+        reactionLikes = maxOf(newL, 0)
+        reactionDislikes = maxOf(newD, 0)
+        reactionMine = if (clearing) null else kind
+        reactionBusy = true
+        scope.launch {
+            val msg: String? = try {
+                val r = authGate.call { token ->
+                    if (clearing) ReactionApi.clear(token, id) else ReactionApi.set(token, id, kind)
+                }
+                if (r is ReactionResult.Failed) r.message else null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiException) {
+                e.message ?: "Sesi habis, silakan masuk lagi."
+            } catch (e: Exception) {
+                "Gagal menyimpan pilihan. Periksa koneksi."
+            }
+            if (msg != null) {
+                if (currentId == id) {
+                    reactionLikes = oldL
+                    reactionDislikes = oldD
+                    reactionMine = oldMine
+                }
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            }
+            reactionBusy = false
+        }
+    }
+
     val player = remember { ExoPlayer.Builder(context).build() }
 
     DisposableEffect(player) {
@@ -752,6 +824,14 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                                 .verticalScroll(rememberScrollState())
                                 .navigationBarsPadding()
                         ) {
+                            ReactionBar(
+                                likes = reactionLikes,
+                                dislikes = reactionDislikes,
+                                mine = reactionMine,
+                                enabled = reactionReady && !reactionBusy,
+                                onLike = { pickReaction(ReactionType.LIKE) },
+                                onDislike = { pickReaction(ReactionType.DISLIKE) }
+                            )
                             WsInfo(
                                 detail = l.detail,
                                 episode = episode,
