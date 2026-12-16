@@ -391,8 +391,13 @@ fun WatchPlayer(
 
             override fun onPlayerError(error: PlaybackException) {
                 failed = true
-                failInfo = error.errorCodeName + " / " + (error.cause?.javaClass?.simpleName ?: "-") +
-                    " / " + (error.cause?.cause?.javaClass?.simpleName ?: "-")
+                failInfo = error.errorCodeName + "\n" +
+                    generateSequence(error.cause) { it.cause }
+                        .take(4)
+                        .joinToString("\n") {
+                            it.javaClass.simpleName + ": " +
+                                (it.message ?: "-").replace(Regex("\\?\\S+"), "?...").take(160)
+                        }
             }
         }
         player.addListener(listener)
@@ -663,7 +668,14 @@ fun WatchPlayer(
             ) {
                 Text(text = "Video tidak bisa diputar.", color = Color.White, fontSize = 14.sp)
                 if (failInfo.isNotEmpty()) {
-                    Text(text = failInfo, color = Color(0xFFB0B0B0), fontSize = 11.sp)
+                    Text(
+                        text = failInfo,
+                        color = Color(0xFFB0B0B0),
+                        fontSize = 11.sp,
+                        lineHeight = 13.sp,
+                        maxLines = 8,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
                 }
                 Box(
                     modifier = Modifier
