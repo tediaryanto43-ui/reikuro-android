@@ -55,6 +55,12 @@ private val rpOptions = listOf(
     RpOption("DMCA (Email)", null),
 )
 
+// Pilihan laporan komentar (server hanya menerima dua kategori ini untuk komentar).
+private val rpCommentOptions = listOf(
+    RpOption("Spam", ReportCategory.SPAM),
+    RpOption("Tidak Pantas", ReportCategory.INAPPROPRIATE),
+)
+
 // Ikon bendera digambar sendiri dengan Canvas.
 @Composable
 private fun RpFlagIcon(modifier: Modifier = Modifier) {
@@ -163,6 +169,77 @@ fun ReportDialog(
                             ).show()
                         }
                     }
+                },
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = RpGold,
+                    disabledContentColor = RpSoft
+                )
+            ) { Text(if (sending) "Mengirim..." else "Report", fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = {
+            TextButton(
+                enabled = !sending,
+                onClick = onCancel,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = RpSoft,
+                    disabledContentColor = Color(0xFF666666)
+                )
+            ) { Text("Batal") }
+        }
+    )
+}
+
+// Dialog Report Komentar. onSend dipanggil dengan kategori spam atau inappropriate.
+// sending = true mengunci semua tombol supaya laporan tidak terkirim dua kali.
+@Composable
+fun ReportCommentDialog(
+    sending: Boolean,
+    onCancel: () -> Unit,
+    onSend: (category: String) -> Unit,
+) {
+    var selected by remember { mutableIntStateOf(-1) }
+
+    AlertDialog(
+        onDismissRequest = { if (!sending) onCancel() },
+        containerColor = RpCard,
+        titleContentColor = Color.White,
+        textContentColor = RpSoft,
+        icon = { RpFlagIcon(modifier = Modifier.size(40.dp)) },
+        title = { Text("Report Komentar") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                rpCommentOptions.forEachIndexed { index, option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(
+                                1.dp,
+                                if (selected == index) RpGold else Color(0xFF333A46),
+                                RoundedCornerShape(12.dp)
+                            )
+                            .clickable(enabled = !sending) { selected = index }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        RpRadio(selected = selected == index)
+                        Text(
+                            text = option.label,
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = if (selected == index) FontWeight.Bold else FontWeight.Normal
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = selected >= 0 && !sending,
+                onClick = {
+                    val category = rpCommentOptions[selected].category
+                    if (category != null) onSend(category)
                 },
                 colors = ButtonDefaults.textButtonColors(
                     contentColor = RpGold,

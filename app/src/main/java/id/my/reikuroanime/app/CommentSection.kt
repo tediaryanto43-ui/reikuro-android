@@ -1,0 +1,673 @@
+package id.my.reikuroanime.app
+
+import android.widget.Toast
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+private val CsCard = Color(0xFF1A1A1A)
+private val CsSoft = Color(0xFF9A9A9A)
+private val CsGold = Color(0xFFFFB300)
+private val CsLine = Color(0xFF333A46)
+
+private const val CS_MAX_LENGTH = 1000
+
+// Waktu relatif dari teks ISO 8601 UTC. Kosong kalau gagal dibaca.
+private fun CsTimeAgo(iso: String): String {
+    return try {
+        val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
+        fmt.timeZone = TimeZone.getTimeZone("UTC")
+        val t = fmt.parse(iso.take(19))?.time ?: return ""
+        val sec = (System.currentTimeMillis() - t) / 1000L
+        when {
+            sec < 60L -> "baru saja"
+            sec < 3600L -> (sec / 60L).toString() + " menit lalu"
+            sec < 86400L -> (sec / 3600L).toString() + " jam lalu"
+            sec < 2592000L -> (sec / 86400L).toString() + " hari lalu"
+            else -> SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(t))
+        }
+    } catch (e: Exception) {
+        ""
+    }
+}
+
+// Foto bulat; kalau tidak ada foto, huruf pertama nama.
+@Composable
+private fun CsAvatar(name: String, url: String?) {
+    if (url.isNullOrBlank()) {
+        Box(
+            modifier = Modifier.size(36.dp).clip(CircleShape).background(CsLine),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = name.take(1).uppercase(),
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    } else {
+        AsyncImage(
+            model = url,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(36.dp).clip(CircleShape)
+        )
+    }
+}
+
+// Ikon titik tiga vertikal digambar dengan Canvas.
+@Composable
+private fun CsMoreIcon() {
+    Canvas(modifier = Modifier.size(18.dp)) {
+        val r = size.width * 0.09f
+        val x = size.width / 2f
+        drawCircle(color = CsSoft, radius = r, center = Offset(x, size.height * 0.2f))
+        drawCircle(color = CsSoft, radius = r, center = Offset(x, size.height * 0.5f))
+        drawCircle(color = CsSoft, radius = r, center = Offset(x, size.height * 0.8f))
+    }
+}
+
+@Composable
+private fun CsCommentRow(
+    item: CommentItem,
+    isReply: Boolean,
+    isMine: Boolean,
+    repliesOpen: Boolean,
+    onReply: () -> Unit,
+    onToggleReplies: () -> Unit,
+    onReport: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    val a = item.author
+    val metaParts = ArrayList<String>()
+    if (a.publicId != null) metaParts.add("ID " + a.publicId)
+    metaParts.add("Lv " + a.level)
+    val ago = CsTimeAgo(item.createdAt)
+    if (ago.isNotEmpty()) metaParts.add(if (item.edited) ago + " (diedit)" else ago)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = if (isReply) 46.dp else 0.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        CsAvatar(name = a.displayName, url = a.avatarUrl)
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                text = a.displayName,
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            val tid = a.titleId
+            val tname = a.titleName
+            if (tid != null && tname != null) {
+                TitleNametag(titleId = tid, name = tname, animate = false)
+            }
+            Text(
+                text = metaParts.joinToString(" | "),
+                color = CsSoft,
+                fontSize = 11.sp
+            )
+            Text(
+                text = item.body,
+                color = Color(0xFFE6E6E6),
+                fontSize = 14.sp,
+                lineHeight = 20.sp
+            )
+            Row(
+                modifier = Modifier.padding(top = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Reply",
+                    color = CsGold,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { onReply() }
+                )
+                if (!isReply && item.replyCount > 0) {
+                    Text(
+                        text = if (repliesOpen) "Sembunyikan balasan"
+                        else "Lihat " + item.replyCount + " balasan",
+                        color = CsSoft,
+                        fontSize = 12.sp,
+                        modifier = Modifier.clickable { onToggleReplies() }
+                    )
+                }
+            }
+        }
+        Box {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .clickable { menuOpen = true },
+                contentAlignment = Alignment.Center
+            ) { CsMoreIcon() }
+            DropdownMenu(
+                expanded = menuOpen,
+                onDismissRequest = { menuOpen = false },
+                modifier = Modifier.background(CsCard)
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Reply", color = Color.White) },
+                    onClick = {
+                        menuOpen = false
+                        onReply()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Laporkan", color = Color.White) },
+                    onClick = {
+                        menuOpen = false
+                        onReport()
+                    }
+                )
+                if (isMine) {
+                    DropdownMenuItem(
+                        text = { Text("Hapus", color = CsGold) },
+                        onClick = {
+                            menuOpen = false
+                            onDelete()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+// Bagian komentar di bawah Episode List. Semua keadaan ada di sini.
+@Composable
+fun CommentSection(episodeId: String, authGate: AuthGate) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val latestEpisode by rememberUpdatedState(episodeId)
+
+    var items by remember { mutableStateOf<List<CommentItem>>(emptyList()) }
+    var total by remember { mutableIntStateOf(0) }
+    var page by remember { mutableIntStateOf(1) }
+    var loading by remember { mutableStateOf(true) }
+    var failed by remember { mutableStateOf(false) }
+    var reloadKey by remember { mutableIntStateOf(0) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var myUserId by remember { mutableStateOf<String?>(null) }
+
+    var draft by remember { mutableStateOf("") }
+    var replyTo by remember { mutableStateOf<CommentItem?>(null) }
+    var sending by remember { mutableStateOf(false) }
+
+    var openReplies by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var repliesMap by remember { mutableStateOf<Map<String, List<CommentItem>>>(emptyMap()) }
+    var repliesLoading by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    var reportTarget by remember { mutableStateOf<CommentItem?>(null) }
+    var reporting by remember { mutableStateOf(false) }
+    var deleteTarget by remember { mutableStateOf<CommentItem?>(null) }
+    var deleting by remember { mutableStateOf(false) }
+
+    // Id akun yang sedang masuk, hanya untuk menampilkan menu Hapus. Kalau gagal, dibiarkan kosong.
+    LaunchedEffect(Unit) {
+        try {
+            val account = authGate.call { token -> AuthApi.me(token) }
+            myUserId = account.id
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Menu Hapus tidak muncul; komentar tetap bisa dibaca dan dikirim.
+        }
+    }
+
+    // Memuat ulang tiap ganti episode (atau saat "Coba lagi").
+    LaunchedEffect(episodeId, reloadKey) {
+        loading = true
+        failed = false
+        items = emptyList()
+        total = 0
+        page = 1
+        openReplies = emptySet()
+        repliesMap = emptyMap()
+        repliesLoading = emptySet()
+        replyTo = null
+        draft = ""
+        val p = CommentApi.load(episodeId, 1)
+        if (p == null) {
+            failed = true
+        } else {
+            items = p.items
+            total = p.total
+            page = p.page
+        }
+        loading = false
+    }
+
+    fun toast(msg: String) {
+        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+    }
+
+    suspend fun loadReplies(commentId: String) {
+        val ep = episodeId
+        repliesLoading = repliesLoading + commentId
+        val r = CommentApi.replies(commentId)
+        if (ep == latestEpisode) {
+            if (r != null) {
+                repliesMap = repliesMap + (commentId to r)
+                items = items.map { if (it.id == commentId) it.copy(replyCount = r.size) else it }
+            }
+            repliesLoading = repliesLoading - commentId
+        }
+    }
+
+    fun toggleReplies(commentId: String) {
+        if (commentId in openReplies) {
+            openReplies = openReplies - commentId
+        } else {
+            openReplies = openReplies + commentId
+            if (commentId !in repliesMap) {
+                scope.launch { loadReplies(commentId) }
+            }
+        }
+    }
+
+    fun loadMore() {
+        if (loadingMore) return
+        val ep = episodeId
+        val next = page + 1
+        loadingMore = true
+        scope.launch {
+            try {
+                val p = CommentApi.load(ep, next)
+                if (p != null && ep == latestEpisode) {
+                    val known = items.map { it.id }.toSet()
+                    items = items + p.items.filter { it.id !in known }
+                    page = p.page
+                    total = p.total
+                } else if (p == null) {
+                    toast("Gagal memuat komentar lagi.")
+                }
+            } finally {
+                loadingMore = false
+            }
+        }
+    }
+
+    fun send() {
+        val text = draft.trim()
+        if (text.isEmpty() || sending) return
+        val ep = episodeId
+        val target = replyTo
+        val parentId = if (target == null) null else (target.parentId ?: target.id)
+        sending = true
+        scope.launch {
+            try {
+                when (val r = authGate.call { token -> CommentApi.post(token, ep, text, parentId) }) {
+                    is CommentPostResult.Done -> {
+                        if (ep == latestEpisode) {
+                            draft = ""
+                            replyTo = null
+                            if (parentId == null) {
+                                items = listOf(r.comment) + items
+                                total = total + 1
+                            } else {
+                                openReplies = openReplies + parentId
+                                loadReplies(parentId)
+                            }
+                        }
+                    }
+                    is CommentPostResult.Failed -> toast(r.message)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiException) {
+                toast(e.message ?: "Komentar tidak bisa dikirim.")
+            } catch (e: Exception) {
+                toast("Komentar tidak bisa dikirim. Periksa koneksi.")
+            } finally {
+                sending = false
+            }
+        }
+    }
+
+    fun removeLocal(target: CommentItem) {
+        val pid = target.parentId
+        if (pid == null) {
+            items = items.filter { it.id != target.id }
+            total = if (total > 0) total - 1 else 0
+            openReplies = openReplies - target.id
+            repliesMap = repliesMap - target.id
+        } else {
+            repliesMap = repliesMap + (pid to repliesMap[pid].orEmpty().filter { it.id != target.id })
+            items = items.map {
+                if (it.id == pid) it.copy(replyCount = if (it.replyCount > 0) it.replyCount - 1 else 0) else it
+            }
+        }
+        if (replyTo?.id == target.id) replyTo = null
+    }
+
+    val canSend = draft.isNotBlank() && !sending
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = "$total Comments",
+            color = Color.White,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = "Aturan Komunitas: jaga sopan santun. Spam dan komentar tidak pantas bisa dilaporkan.",
+            color = CsSoft,
+            fontSize = 12.sp,
+            lineHeight = 16.sp
+        )
+
+        val target = replyTo
+        if (target != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Membalas " + target.author.displayName,
+                    color = CsGold,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "Batal",
+                    color = CsSoft,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .clickable { replyTo = null }
+                        .padding(start = 12.dp)
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(CsCard)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                if (draft.isEmpty()) {
+                    Text(text = "Tambahkan komentar...", color = CsSoft, fontSize = 14.sp)
+                }
+                BasicTextField(
+                    value = draft,
+                    onValueChange = { if (it.length <= CS_MAX_LENGTH) draft = it },
+                    enabled = !sending,
+                    textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
+                    cursorBrush = SolidColor(CsGold),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .alpha(if (canSend) 1f else 0.4f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(CsGold)
+                    .clickable(enabled = canSend) { send() }
+                    .padding(horizontal = 16.dp, vertical = 11.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (sending) "..." else "Kirim",
+                    color = Color.Black,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        if (draft.isNotEmpty()) {
+            Text(
+                text = draft.length.toString() + "/" + CS_MAX_LENGTH,
+                color = CsSoft,
+                fontSize = 11.sp,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        if (loading) {
+            Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = CsGold, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+            }
+        } else if (failed) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(text = "Komentar gagal dimuat.", color = CsSoft, fontSize = 13.sp)
+                Text(
+                    text = "Coba lagi",
+                    color = CsGold,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { reloadKey = reloadKey + 1 }
+                )
+            }
+        } else if (items.isEmpty()) {
+            Text(
+                text = "Belum ada komentar. Jadilah yang pertama.",
+                color = CsSoft,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+        } else {
+            items.forEach { c ->
+                CsCommentRow(
+                    item = c,
+                    isReply = false,
+                    isMine = myUserId != null && c.author.id == myUserId,
+                    repliesOpen = c.id in openReplies,
+                    onReply = {
+                        replyTo = c
+                        toast("Membalas " + c.author.displayName + ". Tulis di kolom komentar di atas.")
+                    },
+                    onToggleReplies = { toggleReplies(c.id) },
+                    onReport = { reportTarget = c },
+                    onDelete = { deleteTarget = c }
+                )
+                if (c.id in openReplies) {
+                    if (c.id in repliesLoading) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(start = 46.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            CircularProgressIndicator(
+                                color = CsGold,
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                        }
+                    } else {
+                        repliesMap[c.id].orEmpty().forEach { r ->
+                            CsCommentRow(
+                                item = r,
+                                isReply = true,
+                                isMine = myUserId != null && r.author.id == myUserId,
+                                repliesOpen = false,
+                                onReply = {
+                                    replyTo = r
+                                    toast("Membalas " + r.author.displayName + ". Tulis di kolom komentar di atas.")
+                                },
+                                onToggleReplies = {},
+                                onReport = { reportTarget = r },
+                                onDelete = { deleteTarget = r }
+                            )
+                        }
+                    }
+                }
+            }
+            if (items.size < total) {
+                Box(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
+                    if (loadingMore) {
+                        CircularProgressIndicator(color = CsGold, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text(
+                            text = "Muat lagi",
+                            color = CsGold,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clickable { loadMore() }.padding(8.dp)
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+    }
+
+    val rt = reportTarget
+    if (rt != null) {
+        ReportCommentDialog(
+            sending = reporting,
+            onCancel = { reportTarget = null },
+            onSend = { category ->
+                reporting = true
+                scope.launch {
+                    val msg = try {
+                        when (val r = authGate.call { token -> ReportApi.sendComment(token, category, rt.id) }) {
+                            is ReportResult.Sent -> "Laporan terkirim. Terima kasih."
+                            is ReportResult.Failed -> r.message
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: ApiException) {
+                        e.message ?: "Gagal mengirim laporan."
+                    } catch (e: Exception) {
+                        "Gagal mengirim laporan. Periksa koneksi."
+                    } finally {
+                        reporting = false
+                    }
+                    reportTarget = null
+                    toast(msg)
+                }
+            }
+        )
+    }
+
+    val dt = deleteTarget
+    if (dt != null) {
+        AlertDialog(
+            onDismissRequest = { if (!deleting) deleteTarget = null },
+            containerColor = CsCard,
+            titleContentColor = Color.White,
+            textContentColor = CsSoft,
+            title = { Text("Hapus komentar?") },
+            text = { Text("Komentar ini dan semua balasannya akan dihapus permanen.") },
+            confirmButton = {
+                TextButton(
+                    enabled = !deleting,
+                    onClick = {
+                        deleting = true
+                        scope.launch {
+                            var msg: String? = null
+                            try {
+                                when (val r = authGate.call { token -> CommentApi.delete(token, dt.id) }) {
+                                    is CommentDeleteResult.Done -> removeLocal(dt)
+                                    is CommentDeleteResult.Failed -> msg = r.message
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: ApiException) {
+                                msg = e.message ?: "Komentar tidak bisa dihapus."
+                            } catch (e: Exception) {
+                                msg = "Komentar tidak bisa dihapus. Periksa koneksi."
+                            } finally {
+                                deleting = false
+                            }
+                            deleteTarget = null
+                            if (msg != null) toast(msg)
+                        }
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = CsGold,
+                        disabledContentColor = CsSoft
+                    )
+                ) { Text(if (deleting) "Menghapus..." else "Hapus", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !deleting,
+                    onClick = { deleteTarget = null },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = CsSoft,
+                        disabledContentColor = Color(0xFF666666)
+                    )
+                ) { Text("Batal") }
+            }
+        )
+    }
+}

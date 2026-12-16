@@ -850,6 +850,7 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                                     }
                                 }
                             )
+                            CommentSection(episodeId = currentId, authGate = authGate)
                             Spacer(modifier = Modifier.height(24.dp))
                         }
                     }
