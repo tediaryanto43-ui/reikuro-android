@@ -355,7 +355,7 @@ private fun nt5Sovereign(): NametagStyle {
         weight = FontWeight.Black,
         letterSpacing = 0.8.sp,
         fontSize = 12.sp,
-        padH = 40.dp,
+        padH = 50.dp,
         padV = 10.dp,
         draw = { t -> nt5DrawSovereign(t, p) }
     )
