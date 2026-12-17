@@ -9,6 +9,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
@@ -33,6 +34,14 @@ data class CommentAuthor(
     val titleName: String? = null,
 )
 
+// Satu penyuka komentar (server mengirim maksimal 3 yang terbaru).
+@Serializable
+data class CommentLiker(
+    val id: String,
+    val displayName: String = "Pengguna",
+    val avatarUrl: String? = null,
+)
+
 // Satu komentar atau balasan. createdAt berbentuk ISO 8601 UTC.
 @Serializable
 data class CommentItem(
@@ -43,6 +52,9 @@ data class CommentItem(
     val createdAt: String,
     val edited: Boolean = false,
     val replyCount: Int = 0,
+    val likeCount: Int = 0,
+    val likedByMe: Boolean = false,
+    val likers: List<CommentLiker> = emptyList(),
     val author: CommentAuthor,
 )
 
@@ -68,6 +80,11 @@ private data class CommentRepliesBody(
 @Serializable
 private data class CommentOneBody(
     val comment: CommentItem,
+)
+
+@Serializable
+private data class CommentLikeBody(
+    val likeCount: Int = 0,
 )
 
 @Serializable
@@ -106,6 +123,13 @@ sealed interface CommentDeleteResult {
     data class Failed(val message: String) : CommentDeleteResult
 }
 
+// Hasil suka atau batal suka. Done membawa jumlah suka terbaru dari server.
+// Galat 401 dilempar sebagai ApiException.
+sealed interface CommentLikeResult {
+    data class Done(val likeCount: Int) : CommentLikeResult
+    data class Failed(val message: String) : CommentLikeResult
+}
+
 object CommentApi {
     private val client = HttpClient(OkHttp) {
         install(ContentNegotiation) {
@@ -121,10 +145,15 @@ object CommentApi {
         }
     }
 
-    // Memuat satu halaman komentar utama (20 per halaman, tanpa login). Null kalau gagal.
-    suspend fun load(episodeId: String, page: Int): CommentPage? {
+    // Memuat satu halaman komentar utama (20 per halaman). Null kalau gagal.
+    // accessToken boleh null; kalau ada, server mengisi likedByMe.
+    suspend fun load(episodeId: String, page: Int, accessToken: String? = null): CommentPage? {
         return try {
-            val response = client.get("$COMMENT_BASE_URL/episodes/$episodeId/comments?page=$page&limit=20")
+            val response = client.get("$COMMENT_BASE_URL/episodes/$episodeId/comments?page=$page&limit=20") {
+                if (accessToken != null) {
+                    header(HttpHeaders.Authorization, "Bearer $accessToken")
+                }
+            }
             if (response.status.value !in 200..299) return null
             val b = response.body<CommentPageBody>()
             CommentPage(b.page, b.total, b.items)
@@ -135,10 +164,15 @@ object CommentApi {
         }
     }
 
-    // Memuat balasan satu komentar (tanpa login). Null kalau gagal.
-    suspend fun replies(commentId: String): List<CommentItem>? {
+    // Memuat balasan satu komentar. Null kalau gagal.
+    // accessToken boleh null; kalau ada, server mengisi likedByMe.
+    suspend fun replies(commentId: String, accessToken: String? = null): List<CommentItem>? {
         return try {
-            val response = client.get("$COMMENT_BASE_URL/comments/$commentId/replies")
+            val response = client.get("$COMMENT_BASE_URL/comments/$commentId/replies") {
+                if (accessToken != null) {
+                    header(HttpHeaders.Authorization, "Bearer $accessToken")
+                }
+            }
             if (response.status.value !in 200..299) return null
             response.body<CommentRepliesBody>().items
         } catch (e: CancellationException) {
@@ -223,6 +257,52 @@ object CommentApi {
             throw e
         } catch (e: Exception) {
             CommentDeleteResult.Failed("Tidak bisa terhubung ke server.")
+        }
+    }
+
+    // Menyukai komentar (aman diulang). Server membatasi 60 suka baru per jam.
+    suspend fun like(accessToken: String, commentId: String): CommentLikeResult {
+        return try {
+            val response = client.put("$COMMENT_BASE_URL/comments/$commentId/like") {
+                header(HttpHeaders.Authorization, "Bearer $accessToken")
+            }
+            val code = response.status.value
+            when {
+                code in 200..299 -> CommentLikeResult.Done(response.body<CommentLikeBody>().likeCount)
+                code == 401 -> throw ApiException("Sesi habis, silakan masuk lagi.", 401)
+                code == 400 || code == 404 || code == 429 ->
+                    CommentLikeResult.Failed(readMessage(response, "Komentar tidak bisa disukai."))
+                else -> CommentLikeResult.Failed("Gagal menyukai komentar (kode $code).")
+            }
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            CommentLikeResult.Failed("Tidak bisa terhubung ke server.")
+        }
+    }
+
+    // Membatalkan suka (aman diulang).
+    suspend fun unlike(accessToken: String, commentId: String): CommentLikeResult {
+        return try {
+            val response = client.delete("$COMMENT_BASE_URL/comments/$commentId/like") {
+                header(HttpHeaders.Authorization, "Bearer $accessToken")
+            }
+            val code = response.status.value
+            when {
+                code in 200..299 -> CommentLikeResult.Done(response.body<CommentLikeBody>().likeCount)
+                code == 401 -> throw ApiException("Sesi habis, silakan masuk lagi.", 401)
+                code == 400 || code == 404 ->
+                    CommentLikeResult.Failed(readMessage(response, "Suka tidak bisa dibatalkan."))
+                else -> CommentLikeResult.Failed("Gagal membatalkan suka (kode $code).")
+            }
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            CommentLikeResult.Failed("Tidak bisa terhubung ke server.")
         }
     }
 }

@@ -40,6 +40,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -119,6 +121,59 @@ private fun CsMoreIcon() {
 }
 
 @Composable
+private fun CsHeartIcon(filled: Boolean) {
+    Canvas(modifier = Modifier.size(18.dp)) {
+        val w = size.width
+        val h = size.height
+        val p = Path()
+        p.moveTo(w * 0.5f, h * 0.88f)
+        p.cubicTo(w * 0.0f, h * 0.55f, w * 0.1f, h * 0.12f, w * 0.3f, h * 0.12f)
+        p.cubicTo(w * 0.42f, h * 0.12f, w * 0.5f, h * 0.2f, w * 0.5f, h * 0.28f)
+        p.cubicTo(w * 0.5f, h * 0.2f, w * 0.58f, h * 0.12f, w * 0.7f, h * 0.12f)
+        p.cubicTo(w * 0.9f, h * 0.12f, w * 1.0f, h * 0.55f, w * 0.5f, h * 0.88f)
+        p.close()
+        if (filled) {
+            drawPath(path = p, color = CsGold)
+        } else {
+            drawPath(path = p, color = CsSoft, style = Stroke(width = w * 0.09f))
+        }
+    }
+}
+
+// Maksimal 3 foto penyuka kecil yang saling menumpuk.
+@Composable
+private fun CsLikers(likers: List<CommentLiker>) {
+    Box {
+        likers.take(3).forEachIndexed { i, l ->
+            Box(
+                modifier = Modifier
+                    .padding(start = (i * 12).dp)
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(CsLine),
+                contentAlignment = Alignment.Center
+            ) {
+                if (l.avatarUrl.isNullOrBlank()) {
+                    Text(
+                        text = l.displayName.take(1).uppercase(),
+                        color = Color.White,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                } else {
+                    AsyncImage(
+                        model = l.avatarUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun CsCommentRow(
     item: CommentItem,
     isReply: Boolean,
@@ -129,6 +184,7 @@ private fun CsCommentRow(
     onReport: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onLike: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val a = item.author
@@ -173,9 +229,24 @@ private fun CsCommentRow(
             )
             Row(
                 modifier = Modifier.padding(top = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Row(
+                    modifier = Modifier.clickable { onLike() }.padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CsHeartIcon(item.likedByMe)
+                    Text(
+                        text = item.likeCount.toString(),
+                        color = if (item.likedByMe) CsGold else CsSoft,
+                        fontSize = 12.sp
+                    )
+                }
+                if (item.likers.isNotEmpty()) {
+                    CsLikers(item.likers)
+                }
                 Text(
                     text = "Reply",
                     color = CsGold,
@@ -271,6 +342,30 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
     var deleteTarget by remember { mutableStateOf<CommentItem?>(null) }
     var deleting by remember { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<CommentItem?>(null) }
+    var likeBusy by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    // Memuat dengan token (supaya likedByMe terisi); kalau gagal, coba tanpa token.
+    suspend fun fetchPage(ep: String, pg: Int): CommentPage? {
+        val withToken = try {
+            authGate.call { token -> CommentApi.load(ep, pg, token) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        return withToken ?: CommentApi.load(ep, pg)
+    }
+
+    suspend fun fetchReplies(id: String): List<CommentItem>? {
+        val withToken = try {
+            authGate.call { token -> CommentApi.replies(id, token) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        return withToken ?: CommentApi.replies(id)
+    }
 
     // Id akun yang sedang masuk, hanya untuk menampilkan menu Hapus. Kalau gagal, dibiarkan kosong.
     LaunchedEffect(Unit) {
@@ -297,7 +392,7 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
         replyTo = null
         draft = ""
         editTarget = null
-        val p = CommentApi.load(episodeId, 1)
+        val p = fetchPage(episodeId, 1)
         if (p == null) {
             failed = true
         } else {
@@ -315,7 +410,7 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
     suspend fun loadReplies(commentId: String) {
         val ep = episodeId
         repliesLoading = repliesLoading + commentId
-        val r = CommentApi.replies(commentId)
+        val r = fetchReplies(commentId)
         if (ep == latestEpisode) {
             if (r != null) {
                 repliesMap = repliesMap + (commentId to r)
@@ -343,7 +438,7 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
         loadingMore = true
         scope.launch {
             try {
-                val p = CommentApi.load(ep, next)
+                val p = fetchPage(ep, next)
                 if (p != null && ep == latestEpisode) {
                     val known = items.map { it.id }.toSet()
                     items = items + p.items.filter { it.id !in known }
@@ -466,6 +561,53 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
             } finally {
                 sending = false
             }
+        }
+    }
+
+    fun patchLike(id: String, liked: Boolean, count: Int?) {
+        fun upd(c: CommentItem): CommentItem {
+            if (c.id != id) return c
+            val n = count ?: (if (liked) c.likeCount + 1 else if (c.likeCount > 0) c.likeCount - 1 else 0)
+            return c.copy(likedByMe = liked, likeCount = n)
+        }
+        items = items.map { upd(it) }
+        repliesMap = repliesMap.mapValues { e -> e.value.map { upd(it) } }
+    }
+
+    fun toggleLike(c: CommentItem) {
+        if (c.id in likeBusy) return
+        val wasLiked = c.likedByMe
+        val before = c.likeCount
+        val ep = episodeId
+        likeBusy = likeBusy + c.id
+        patchLike(c.id, !wasLiked, null)
+        scope.launch {
+            var msg: String? = null
+            try {
+                val r = authGate.call { token ->
+                    if (wasLiked) CommentApi.unlike(token, c.id) else CommentApi.like(token, c.id)
+                }
+                when (r) {
+                    is CommentLikeResult.Done -> {
+                        if (ep == latestEpisode) patchLike(c.id, !wasLiked, r.likeCount)
+                    }
+                    is CommentLikeResult.Failed -> {
+                        msg = r.message
+                        patchLike(c.id, wasLiked, before)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiException) {
+                msg = e.message ?: "Suka tidak bisa diproses."
+                patchLike(c.id, wasLiked, before)
+            } catch (e: Exception) {
+                msg = "Suka tidak bisa diproses. Periksa koneksi."
+                patchLike(c.id, wasLiked, before)
+            } finally {
+                likeBusy = likeBusy - c.id
+            }
+            if (msg != null) toast(msg)
         }
     }
 
@@ -629,7 +771,8 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
                     onToggleReplies = { toggleReplies(c.id) },
                     onReport = { reportTarget = c },
                     onEdit = { startEdit(c) },
-                    onDelete = { deleteTarget = c }
+                    onDelete = { deleteTarget = c },
+                    onLike = { toggleLike(c) }
                 )
                 if (c.id in openReplies) {
                     if (c.id in repliesLoading) {
@@ -657,7 +800,8 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
                                 onToggleReplies = {},
                                 onReport = { reportTarget = r },
                                 onEdit = { startEdit(r) },
-                                onDelete = { deleteTarget = r }
+                                onDelete = { deleteTarget = r },
+                                onLike = { toggleLike(r) }
                             )
                         }
                     }
