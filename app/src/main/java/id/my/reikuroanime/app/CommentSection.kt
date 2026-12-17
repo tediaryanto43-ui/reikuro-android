@@ -127,6 +127,7 @@ private fun CsCommentRow(
     onReply: () -> Unit,
     onToggleReplies: () -> Unit,
     onReport: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -222,6 +223,13 @@ private fun CsCommentRow(
                 )
                 if (isMine) {
                     DropdownMenuItem(
+                        text = { Text("Edit", color = Color.White) },
+                        onClick = {
+                            menuOpen = false
+                            onEdit()
+                        }
+                    )
+                    DropdownMenuItem(
                         text = { Text("Hapus", color = CsGold) },
                         onClick = {
                             menuOpen = false
@@ -262,6 +270,7 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
     var reporting by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<CommentItem?>(null) }
     var deleting by remember { mutableStateOf(false) }
+    var editTarget by remember { mutableStateOf<CommentItem?>(null) }
 
     // Id akun yang sedang masuk, hanya untuk menampilkan menu Hapus. Kalau gagal, dibiarkan kosong.
     LaunchedEffect(Unit) {
@@ -287,6 +296,7 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
         repliesLoading = emptySet()
         replyTo = null
         draft = ""
+        editTarget = null
         val p = CommentApi.load(episodeId, 1)
         if (p == null) {
             failed = true
@@ -399,6 +409,64 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
             }
         }
         if (replyTo?.id == target.id) replyTo = null
+        if (editTarget?.id == target.id) {
+            editTarget = null
+            draft = ""
+        }
+    }
+
+    fun startEdit(c: CommentItem) {
+        editTarget = c
+        replyTo = null
+        draft = c.body
+    }
+
+    fun cancelEdit() {
+        editTarget = null
+        draft = ""
+    }
+
+    fun replaceLocal(updated: CommentItem) {
+        val pid = updated.parentId
+        if (pid == null) {
+            items = items.map { if (it.id == updated.id) updated.copy(replyCount = it.replyCount) else it }
+        } else {
+            repliesMap = repliesMap + (pid to repliesMap[pid].orEmpty().map { if (it.id == updated.id) updated else it })
+        }
+    }
+
+    fun saveEdit() {
+        val edited = editTarget ?: return
+        val text = draft.trim()
+        if (text.isEmpty() || sending) return
+        if (text == edited.body) {
+            cancelEdit()
+            return
+        }
+        val ep = episodeId
+        sending = true
+        scope.launch {
+            try {
+                when (val r = authGate.call { token -> CommentApi.update(token, edited.id, text) }) {
+                    is CommentUpdateResult.Done -> {
+                        if (ep == latestEpisode) {
+                            replaceLocal(r.comment)
+                            editTarget = null
+                            draft = ""
+                        }
+                    }
+                    is CommentUpdateResult.Failed -> toast(r.message)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiException) {
+                toast(e.message ?: "Komentar tidak bisa diubah.")
+            } catch (e: Exception) {
+                toast("Komentar tidak bisa diubah. Periksa koneksi.")
+            } finally {
+                sending = false
+            }
+        }
     }
 
     val canSend = draft.isNotBlank() && !sending
@@ -423,6 +491,29 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
         )
 
         val target = replyTo
+        val editing = editTarget
+        if (editing != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Mengedit komentar",
+                    color = CsGold,
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "Batal",
+                    color = CsSoft,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .clickable { cancelEdit() }
+                        .padding(start = 12.dp)
+                )
+            }
+        }
         if (target != null) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -477,12 +568,12 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
                     .alpha(if (canSend) 1f else 0.4f)
                     .clip(RoundedCornerShape(12.dp))
                     .background(CsGold)
-                    .clickable(enabled = canSend) { send() }
+                    .clickable(enabled = canSend) { if (editTarget != null) saveEdit() else send() }
                     .padding(horizontal = 16.dp, vertical = 11.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (sending) "..." else "Kirim",
+                    text = if (sending) "..." else if (editTarget != null) "Simpan" else "Kirim",
                     color = Color.Black,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
@@ -532,11 +623,12 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
                     isMine = myUserId != null && c.author.id == myUserId,
                     repliesOpen = c.id in openReplies,
                     onReply = {
-                        replyTo = c
+                        replyTo = c; if (editTarget != null) { editTarget = null; draft = "" }
                         toast("Membalas " + c.author.displayName + ". Tulis di kolom komentar di atas.")
                     },
                     onToggleReplies = { toggleReplies(c.id) },
                     onReport = { reportTarget = c },
+                    onEdit = { startEdit(c) },
                     onDelete = { deleteTarget = c }
                 )
                 if (c.id in openReplies) {
@@ -559,11 +651,12 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
                                 isMine = myUserId != null && r.author.id == myUserId,
                                 repliesOpen = false,
                                 onReply = {
-                                    replyTo = r
+                                    replyTo = r; if (editTarget != null) { editTarget = null; draft = "" }
                                     toast("Membalas " + r.author.displayName + ". Tulis di kolom komentar di atas.")
                                 },
                                 onToggleReplies = {},
                                 onReport = { reportTarget = r },
+                                onEdit = { startEdit(r) },
                                 onDelete = { deleteTarget = r }
                             )
                         }

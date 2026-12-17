@@ -7,6 +7,7 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -81,10 +82,22 @@ private data class CommentSendBody(
     val parentId: String? = null,
 )
 
+// Isi PATCH /comments/:id.
+@Serializable
+private data class CommentEditBody(
+    val body: String,
+)
+
 // Hasil mengirim komentar. Galat 401 dilempar sebagai ApiException.
 sealed interface CommentPostResult {
     data class Done(val comment: CommentItem) : CommentPostResult
     data class Failed(val message: String) : CommentPostResult
+}
+
+// Hasil mengubah komentar. Galat 401 dilempar sebagai ApiException.
+sealed interface CommentUpdateResult {
+    data class Done(val comment: CommentItem) : CommentUpdateResult
+    data class Failed(val message: String) : CommentUpdateResult
 }
 
 // Hasil menghapus komentar. Galat 401 dilempar sebagai ApiException.
@@ -162,6 +175,31 @@ object CommentApi {
             throw e
         } catch (e: Exception) {
             CommentPostResult.Failed("Tidak bisa terhubung ke server.")
+        }
+    }
+
+    // Mengubah isi komentar milik sendiri. Balasan server memuat komentar terbaru.
+    suspend fun update(accessToken: String, commentId: String, text: String): CommentUpdateResult {
+        return try {
+            val response = client.patch("$COMMENT_BASE_URL/comments/$commentId") {
+                header(HttpHeaders.Authorization, "Bearer $accessToken")
+                contentType(ContentType.Application.Json)
+                setBody(CommentEditBody(text))
+            }
+            val code = response.status.value
+            when {
+                code in 200..299 -> CommentUpdateResult.Done(response.body<CommentOneBody>().comment)
+                code == 401 -> throw ApiException("Sesi habis, silakan masuk lagi.", 401)
+                code == 400 || code == 403 || code == 404 ->
+                    CommentUpdateResult.Failed(readMessage(response, "Komentar tidak bisa diubah."))
+                else -> CommentUpdateResult.Failed("Gagal mengubah komentar (kode $code).")
+            }
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            CommentUpdateResult.Failed("Tidak bisa terhubung ke server.")
         }
     }
 
