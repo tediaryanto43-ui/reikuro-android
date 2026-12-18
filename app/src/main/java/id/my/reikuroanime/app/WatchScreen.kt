@@ -725,6 +725,7 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
     }
 
     var lockedScreen by remember { mutableStateOf(false) }
+    var commentOverlay by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     BackHandler {
         if (lockedScreen) {
             Toast.makeText(context, "Layar terkunci", Toast.LENGTH_SHORT).show()
@@ -819,9 +820,10 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                             onAutoNextChange = { autoNext = it },
                             modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                         )
+                        Box(modifier = Modifier.weight(1f)) {
                         Column(
                             modifier = Modifier
-                                .weight(1f)
+                                .fillMaxSize()
                                 .imePadding()
                                 .verticalScroll(rememberScrollState())
                                 .navigationBarsPadding()
@@ -852,8 +854,14 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                                     }
                                 }
                             )
-                            CommentSection(episodeId = currentId, authGate = authGate)
+                            CommentSection(
+                                episodeId = currentId,
+                                authGate = authGate,
+                                onOverlay = { commentOverlay = it }
+                            )
                             Spacer(modifier = Modifier.height(24.dp))
+                        }
+                        commentOverlay?.invoke()
                         }
                     }
                 }

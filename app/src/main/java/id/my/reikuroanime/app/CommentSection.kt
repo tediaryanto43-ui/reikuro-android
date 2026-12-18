@@ -71,6 +71,19 @@ import java.util.Locale
 import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
+import androidx.compose.ui.input.pointer.pointerInput
 
 private val CsCard = Color(0xFF1A1A1A)
 private val CsSoft = Color(0xFF9A9A9A)
@@ -201,6 +214,8 @@ private fun CsCommentRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onLike: () -> Unit,
+    indentDepth: Int = item.depth,
+    isPanelParent: Boolean = false,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val a = item.author
@@ -214,7 +229,7 @@ private fun CsCommentRow(
         modifier = Modifier
             .fillMaxWidth()
             .drawBehind {
-                val levels = minOf(item.depth, 4)
+                val levels = minOf(indentDepth, 4)
                 for (lv in 1..levels) {
                     val x = (lv * 14 - 7).dp.toPx()
                     drawLine(
@@ -225,7 +240,7 @@ private fun CsCommentRow(
                     )
                 }
             }
-            .padding(start = (minOf(item.depth, 4) * 14).dp),
+            .padding(start = (minOf(indentDepth, 4) * 14).dp),
         verticalAlignment = Alignment.Top
     ) {
         CsAvatar(name = a.displayName, url = a.avatarUrl)
@@ -275,7 +290,7 @@ private fun CsCommentRow(
                 if (item.likers.isNotEmpty()) {
                     CsLikers(item.likers)
                 }
-                if (item.depth < CS_MAX_DEPTH) {
+                if (!isPanelParent && item.depth < CS_MAX_DEPTH) {
                     Text(
                         text = "Reply",
                         color = CsGold,
@@ -284,7 +299,7 @@ private fun CsCommentRow(
                         modifier = Modifier.clickable { onReply() }
                     )
                 }
-                if (item.replyCount > 0) {
+                if (!isPanelParent && item.replyCount > 0) {
                     Text(
                         text = if (repliesOpen) "Sembunyikan balasan"
                         else "Lihat " + item.replyCount + " balasan",
@@ -308,7 +323,7 @@ private fun CsCommentRow(
                 onDismissRequest = { menuOpen = false },
                 modifier = Modifier.background(CsCard)
             ) {
-                if (item.depth < CS_MAX_DEPTH) {
+                if (!isPanelParent && item.depth < CS_MAX_DEPTH) {
                     DropdownMenuItem(
                         text = { Text("Reply", color = Color.White) },
                         onClick = {
@@ -543,7 +558,11 @@ private fun CsEditSheet(
 
 // Bagian komentar di bawah Episode List. Semua keadaan ada di sini.
 @Composable
-fun CommentSection(episodeId: String, authGate: AuthGate) {
+fun CommentSection(
+    episodeId: String,
+    authGate: AuthGate,
+    onOverlay: ((@Composable () -> Unit)?) -> Unit = {},
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val latestEpisode by rememberUpdatedState(episodeId)
@@ -572,6 +591,9 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
     var editTarget by remember { mutableStateOf<CommentItem?>(null) }
     var editText by remember { mutableStateOf("") }
     var likeBusy by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var panelStack by remember { mutableStateOf<List<String>>(emptyList()) }
+    var panelDraft by remember { mutableStateOf("") }
+    var panelClosing by remember { mutableStateOf(false) }
 
     // Memuat dengan token (supaya likedByMe terisi); kalau gagal, coba tanpa token.
     suspend fun fetchPage(ep: String, pg: Int): CommentPage? {
@@ -618,6 +640,9 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
         openReplies = emptySet()
         repliesMap = emptyMap()
         repliesLoading = emptySet()
+        panelStack = emptyList()
+        panelDraft = ""
+        panelClosing = false
         replyTo = null
         draft = ""
         editTarget = null
@@ -686,25 +711,22 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
         }
     }
 
-    fun send() {
-        val text = draft.trim()
+    fun send(parentId: String? = null) {
+        val text = (if (parentId == null) draft else panelDraft).trim()
         if (text.isEmpty() || sending) return
         val ep = episodeId
-        val target = replyTo
-        val parentId = target?.id
         sending = true
         scope.launch {
             try {
                 when (val r = authGate.call { token -> CommentApi.post(token, ep, text, parentId) }) {
                     is CommentPostResult.Done -> {
                         if (ep == latestEpisode) {
-                            draft = ""
-                            replyTo = null
                             if (parentId == null) {
+                                draft = ""
                                 items = listOf(r.comment) + items
                                 total = total + 1
                             } else {
-                                openReplies = openReplies + parentId
+                                panelDraft = ""
                                 loadReplies(parentId)
                             }
                         }
@@ -745,6 +767,7 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
             }
         }
         openReplies = openReplies - gone
+        panelStack = panelStack.filter { it !in gone }
         repliesMap = repliesMap.filterKeys { it !in gone }
         val rid = replyTo?.id
         if (rid != null && rid in gone) replyTo = null
@@ -858,6 +881,207 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
         }
     }
 
+        fun findComment(id: String): CommentItem? {
+        val top = items.firstOrNull { it.id == id }
+        if (top != null) return top
+        for (l in repliesMap.values) {
+            val f = l.firstOrNull { it.id == id }
+            if (f != null) return f
+        }
+        return null
+    }
+
+    fun openPanel(c: CommentItem) {
+        if (panelClosing) return
+        panelDraft = ""
+        panelStack = panelStack + c.id
+        if (c.id !in repliesMap) {
+            if (c.replyCount == 0) {
+                repliesMap = repliesMap + (c.id to emptyList())
+            } else {
+                scope.launch { loadReplies(c.id) }
+            }
+        }
+    }
+
+    fun closePanel() {
+        if (panelStack.isEmpty() || panelClosing) return
+        panelClosing = true
+        scope.launch {
+            delay(260)
+            panelStack = panelStack.dropLast(1)
+            panelDraft = ""
+            panelClosing = false
+        }
+    }
+
+    BackHandler(enabled = panelStack.isNotEmpty()) { closePanel() }
+
+    val panelContent: @Composable () -> Unit = {
+        panelStack.forEachIndexed { idx, pid ->
+            key(pid) {
+                val vs = remember { MutableTransitionState(false) }
+                vs.targetState = !(panelClosing && idx == panelStack.lastIndex)
+                AnimatedVisibility(
+                    visibleState = vs,
+                    modifier = Modifier.fillMaxSize(),
+                    enter = slideInHorizontally(animationSpec = tween(240), initialOffsetX = { w -> w }),
+                    exit = slideOutHorizontally(animationSpec = tween(240), targetOffsetX = { w -> w })
+                ) {
+                    val parent = findComment(pid)
+                    if (parent != null) {
+                        val kids = repliesMap[pid].orEmpty()
+                        val canSendP = panelDraft.isNotBlank() && !sending
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color(0xFF0C0C0C))
+                                .pointerInput(pid) {
+                                    var acc = 0f
+                                    detectHorizontalDragGestures(
+                                        onDragStart = { acc = 0f },
+                                        onDragEnd = {
+                                            if (acc > 120f && idx == panelStack.lastIndex) closePanel()
+                                        },
+                                        onDragCancel = { acc = 0f },
+                                        onHorizontalDrag = { _, d -> acc += d }
+                                    )
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .clickable { closePanel() },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Canvas(modifier = Modifier.size(20.dp)) {
+                                        val w = size.width
+                                        val h = size.height
+                                        val p = Path()
+                                        p.moveTo(w * 0.62f, h * 0.15f)
+                                        p.lineTo(w * 0.28f, h * 0.5f)
+                                        p.lineTo(w * 0.62f, h * 0.85f)
+                                        drawPath(path = p, color = Color.White, style = Stroke(width = w * 0.12f))
+                                    }
+                                }
+                                Text(
+                                    text = "Balasan",
+                                    color = Color.White,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(start = 4.dp)
+                                )
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                CsCommentRow(
+                                    item = parent,
+                                    isMine = myUserId != null && parent.author.id == myUserId,
+                                    repliesOpen = false,
+                                    onReply = { },
+                                    onToggleReplies = { },
+                                    onReport = { reportTarget = parent },
+                                    onEdit = { startEdit(parent) },
+                                    onDelete = { deleteTarget = parent },
+                                    onLike = { toggleLike(parent) },
+                                    indentDepth = 0,
+                                    isPanelParent = true
+                                )
+                                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(CsLine))
+                                if (pid in repliesLoading && kids.isEmpty()) {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        CircularProgressIndicator(color = CsGold, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                                    }
+                                } else if (kids.isEmpty()) {
+                                    Text(text = "Belum ada balasan.", color = CsSoft, fontSize = 13.sp)
+                                } else {
+                                    kids.forEach { c ->
+                                        CsCommentRow(
+                                            item = c,
+                                            isMine = myUserId != null && c.author.id == myUserId,
+                                            repliesOpen = false,
+                                            onReply = { openPanel(c) },
+                                            onToggleReplies = { openPanel(c) },
+                                            onReport = { reportTarget = c },
+                                            onEdit = { startEdit(c) },
+                                            onDelete = { deleteTarget = c },
+                                            onLike = { toggleLike(c) },
+                                            indentDepth = 0
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .imePadding()
+                                    .navigationBarsPadding()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(CsCard)
+                                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                                ) {
+                                    if (panelDraft.isEmpty()) {
+                                        Text(text = "Tulis balasan...", color = CsSoft, fontSize = 14.sp)
+                                    }
+                                    BasicTextField(
+                                        value = panelDraft,
+                                        onValueChange = { if (it.length <= CS_MAX_LENGTH) panelDraft = it },
+                                        enabled = !sending,
+                                        textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
+                                        cursorBrush = SolidColor(CsGold),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .alpha(if (canSendP) 1f else 0.4f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(CsGold)
+                                        .clickable(enabled = canSendP) { send(pid) }
+                                        .padding(horizontal = 16.dp, vertical = 11.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (sending) "..." else "Kirim",
+                                        color = Color.Black,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    DisposableEffect(episodeId) {
+        onOverlay(panelContent)
+        onDispose { onOverlay(null) }
+    }
+
     val canSend = draft.isNotBlank() && !sending
 
     Column(
@@ -879,31 +1103,7 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
             lineHeight = 16.sp
         )
 
-        val target = replyTo
-        if (target != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Membalas " + target.author.displayName,
-                    color = CsGold,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = "Batal",
-                    color = CsSoft,
-                    fontSize = 12.sp,
-                    modifier = Modifier
-                        .clickable { replyTo = null }
-                        .padding(start = 12.dp)
-                )
-            }
-        }
+        
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -982,37 +1182,18 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
                 modifier = Modifier.padding(vertical = 8.dp)
             )
         } else {
-            val flat = csFlatten(items, openReplies, repliesMap)
-            flat.forEach { c ->
+            items.forEach { c ->
                 CsCommentRow(
                     item = c,
                     isMine = myUserId != null && c.author.id == myUserId,
-                    repliesOpen = c.id in openReplies,
-                    onReply = {
-                        replyTo = c
-                        
-                        toast("Membalas " + c.author.displayName + ". Tulis di kolom komentar di atas.")
-                    },
-                    onToggleReplies = { toggleReplies(c.id) },
+                    repliesOpen = false,
+                    onReply = { openPanel(c) },
+                    onToggleReplies = { openPanel(c) },
                     onReport = { reportTarget = c },
                     onEdit = { startEdit(c) },
                     onDelete = { deleteTarget = c },
                     onLike = { toggleLike(c) }
                 )
-                if (c.id in openReplies && c.id in repliesLoading) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = (minOf(c.depth + 1, 4) * 14).dp),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        CircularProgressIndicator(
-                            color = CsGold,
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp
-                        )
-                    }
-                }
             }
             if (items.size < total) {
                 Box(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
