@@ -219,6 +219,8 @@ private fun WsPlayerArea(
     onPrev: () -> Unit,
     autoNext: Boolean,
     onAutoNextChange: (Boolean) -> Unit,
+    qualityLabel: String? = null,
+    onQualityClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier.background(Color.Black)) {
@@ -235,6 +237,8 @@ private fun WsPlayerArea(
                 onPrev = onPrev,
                 autoNext = autoNext,
                 onAutoNextChange = onAutoNextChange,
+                qualityLabel = qualityLabel,
+                onQualityClick = onQualityClick,
                 modifier = Modifier.fillMaxSize()
             )
             is WsPlay.Failed -> Column(
@@ -433,6 +437,17 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
     var unlocked by remember { mutableStateOf<Set<String>?>(null) }
     var currentId by remember { mutableStateOf(startEpisodeId) }
     var play by remember { mutableStateOf<WsPlay>(WsPlay.Idle) }
+    var qualityList by remember { mutableStateOf<List<Int>>(emptyList()) }
+    var hasAutoQ by remember { mutableStateOf(false) }
+    var selectedQ by remember { mutableStateOf<Int?>(null) }
+    var qualityText by remember { mutableStateOf<String?>(null) }
+    var showQuality by remember { mutableStateOf(false) }
+    var sources by remember { mutableStateOf<List<QualitySource>>(emptyList()) }
+    var sourceIdx by remember { mutableStateOf(0) }
+    var qBusy by remember { mutableStateOf(false) }
+    var srcRefreshed by remember { mutableStateOf(false) }
+    var errTick by remember { mutableStateOf(0) }
+    var lastErrCode by remember { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var confirmEp by remember { mutableStateOf<Episode?>(null) }
     var noTokens by remember { mutableStateOf(false) }
@@ -527,6 +542,11 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
             override fun onPlaybackStateChanged(state: Int) {
                 ended = state == Player.STATE_ENDED
             }
+
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                lastErrCode = error.errorCode
+                errTick++
+            }
         }
         player.addListener(listener)
         val owner = activity as? LifecycleOwner
@@ -567,6 +587,97 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
         fullscreen = on
     }
 
+    // Memutar satu sumber dari daftar. false kalau alamatnya tidak ada atau bukan https.
+    // HLS pilihan manual: tinggi video dibatasi. Selain itu batas dilepas.
+    fun playSource(list: List<QualitySource>, index: Int, positionMs: Long, autoPlay: Boolean): Boolean {
+        val src = list.getOrNull(index) ?: return false
+        if (!src.url.startsWith("https://")) return false
+        val mime = if (src.kind == "hls") MimeTypes.APPLICATION_M3U8 else MimeTypes.VIDEO_MP4
+        val builder = player.trackSelectionParameters.buildUpon()
+        val maxH = src.maxHeight
+        if (src.kind == "hls" && maxH != null) {
+            builder.setMaxVideoSize(Int.MAX_VALUE, maxH)
+        } else {
+            builder.clearVideoSizeConstraints()
+        }
+        player.trackSelectionParameters = builder.build()
+        val item = MediaItem.Builder().setUri(src.url).setMimeType(mime).build()
+        player.setMediaItem(item, positionMs)
+        player.prepare()
+        player.playWhenReady = autoPlay
+        return true
+    }
+
+    // Ganti kualitas: posisi dan status play/pause dipertahankan. Tidak memanggil PlayApi.play.
+    suspend fun changeQuality(q: Int?) {
+        val epId = currentId ?: return
+        if (qBusy || play !is WsPlay.Playing) return
+        if (q == selectedQ) return
+        val pos = player.currentPosition
+        val wasPlaying = player.playWhenReady
+        qBusy = true
+        try {
+            val r = authGate.call { token -> QualityApi.source(token, epId, q) }
+            if (r is QualitySourceResult.Success && r.data.sources.isNotEmpty()) {
+                if (playSource(r.data.sources, 0, pos, wasPlaying)) {
+                    sources = r.data.sources
+                    sourceIdx = 0
+                    selectedQ = q
+                    qualityText = qualityLabel(q)
+                    srcRefreshed = false
+                } else {
+                    android.widget.Toast.makeText(context, "Kualitas ini tidak dapat diputar.", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            } else if (r is QualitySourceResult.NotUnlocked) {
+                android.widget.Toast.makeText(context, r.message, android.widget.Toast.LENGTH_SHORT).show()
+            } else {
+                android.widget.Toast.makeText(context, "Kualitas ini tidak tersedia.", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(context, "Gagal mengganti kualitas. Coba lagi.", android.widget.Toast.LENGTH_SHORT).show()
+        } finally {
+            qBusy = false
+        }
+    }
+
+    // Galat pemutar: segarkan sumber sekali (alamat kedaluwarsa), lalu coba sumber berikutnya.
+    LaunchedEffect(errTick) {
+        if (errTick == 0) return@LaunchedEffect
+        if (play !is WsPlay.Playing) return@LaunchedEffect
+        if (sources.isEmpty()) return@LaunchedEffect
+        val pos = player.currentPosition
+        val epId = currentId
+        val badStatus = lastErrCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
+        if (badStatus && !srcRefreshed && epId != null) {
+            srcRefreshed = true
+            var refreshed = false
+            try {
+                val r = authGate.call { token -> QualityApi.source(token, epId, selectedQ) }
+                if (r is QualitySourceResult.Success && r.data.sources.isNotEmpty()) {
+                    if (playSource(r.data.sources, 0, pos, true)) {
+                        sources = r.data.sources
+                        sourceIdx = 0
+                        refreshed = true
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                refreshed = false
+            }
+            if (refreshed) return@LaunchedEffect
+        }
+        val next = sourceIdx + 1
+        if (next < sources.size && playSource(sources, next, pos, true)) {
+            sourceIdx = next
+            return@LaunchedEffect
+        }
+        player.stop()
+        play = WsPlay.Failed("Video sedang tidak dapat diputar. Silakan coba beberapa saat lagi.", true)
+    }
+
     // Memutar satu episode. Episode terkunci meminta konfirmasi dulu (confirmed = false).
     suspend fun requestPlay(ep: Episode, confirmed: Boolean) {
         if (busy) return
@@ -591,18 +702,51 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                     if (prev != null) access = prev.copy(tokenBalance = data.tokenBalance)
                     if (data.access == "token_spent") unlocked = (unlocked ?: emptySet()) + ep.id
                     currentId = ep.id
-                    val url = data.servers.firstOrNull { it.embedUrl.isNotBlank() }?.embedUrl
-                    val mime = if (url == null) null else wsMimeOf(url)
-                    if (url == null) {
-                        play = WsPlay.Failed("Video belum tersedia.", true)
-                    } else if (mime == null) {
-                        play = WsPlay.Failed("Alamat video tidak didukung.", false)
-                    } else {
-                        val item = MediaItem.Builder().setUri(url).setMimeType(mime).build()
-                        player.setMediaItem(item)
-                        player.prepare()
-                        player.playWhenReady = true
+                    val fallbackUrl = data.servers.firstOrNull { it.embedUrl.isNotBlank() }?.embedUrl
+                    qualityList = data.qualities
+                    hasAutoQ = false
+                    selectedQ = null
+                    qualityText = null
+                    sources = emptyList()
+                    sourceIdx = 0
+                    srcRefreshed = false
+                    var started = false
+                    if (data.qualities.isNotEmpty()) {
+                        try {
+                            val q = authGate.call { token -> QualityApi.qualities(token, ep.id) }
+                            val r = authGate.call { token -> QualityApi.source(token, ep.id, null) }
+                            if (q.qualities.isNotEmpty() && r is QualitySourceResult.Success && r.data.sources.isNotEmpty()) {
+                                if (playSource(r.data.sources, 0, 0L, true)) {
+                                    started = true
+                                    qualityList = q.qualities
+                                    hasAutoQ = q.hasAuto
+                                    sources = r.data.sources
+                                    selectedQ = r.data.resolutionText.toIntOrNull()
+                                    qualityText = qualityLabel(selectedQ)
+                                }
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            started = false
+                        }
+                    }
+                    if (started) {
                         play = WsPlay.Playing
+                    } else {
+                        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().clearVideoSizeConstraints().build()
+                        val mime = if (fallbackUrl == null) null else wsMimeOf(fallbackUrl)
+                        if (fallbackUrl == null) {
+                            play = WsPlay.Failed("Video belum tersedia.", true)
+                        } else if (mime == null) {
+                            play = WsPlay.Failed("Alamat video tidak didukung.", false)
+                        } else {
+                            val item = MediaItem.Builder().setUri(fallbackUrl).setMimeType(mime).build()
+                            player.setMediaItem(item)
+                            player.prepare()
+                            player.playWhenReady = true
+                            play = WsPlay.Playing
+                        }
                     }
                 }
                 is PlayResult.NoTokens -> {
@@ -768,6 +912,18 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                 )
             }
             is WsLoad.Ready -> {
+                if (showQuality) {
+                    QualitySheet(
+                        qualities = qualityList,
+                        hasAuto = hasAutoQ,
+                        selected = selectedQ,
+                        onSelect = { q ->
+                            showQuality = false
+                            scope.launch { changeQuality(q) }
+                        },
+                        onDismiss = { showQuality = false }
+                    )
+                }
                 val episode = l.episodes.firstOrNull { it.id == currentId }
                 val subtitle = if (episode != null) "Episode " + episode.number else ""
                 if (fullscreen && play is WsPlay.Playing) {
@@ -790,6 +946,8 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                         },
                         autoNext = autoNext,
                         onAutoNextChange = { autoNext = it },
+                        qualityLabel = qualityText,
+                        onQualityClick = { showQuality = true },
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
@@ -818,6 +976,8 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                             },
                             autoNext = autoNext,
                             onAutoNextChange = { autoNext = it },
+                            qualityLabel = qualityText,
+                            onQualityClick = { showQuality = true },
                             modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                         )
                         Box(modifier = Modifier.weight(1f)) {
@@ -834,7 +994,10 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                                 mine = reactionMine,
                                 enabled = reactionReady && !reactionBusy,
                                 onLike = { pickReaction(ReactionType.LIKE) },
-                                onDislike = { pickReaction(ReactionType.DISLIKE) }
+                                onDislike = { pickReaction(ReactionType.DISLIKE) },
+                                trailing = if (qualityText != null) {
+                                    { QualityPill(label = qualityText ?: "", enabled = !qBusy, onClick = { showQuality = true }) }
+                                } else null
                             )
                             WsInfo(
                                 detail = l.detail,

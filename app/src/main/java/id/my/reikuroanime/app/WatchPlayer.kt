@@ -365,6 +365,8 @@ fun WatchPlayer(
     onLockChange: (Boolean) -> Unit = {},
     autoNext: Boolean = false,
     onAutoNextChange: (Boolean) -> Unit = {},
+    qualityLabel: String? = null,
+    onQualityClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var isPlaying by remember { mutableStateOf(player.isPlaying) }
@@ -761,6 +763,12 @@ fun WatchPlayer(
                             WpChip(label = "Autonext", active = autoNext) {
                                 tick++
                                 onAutoNextChange(!autoNext)
+                            }
+                        }
+                        if (qualityLabel != null) {
+                            WpChip(label = qualityLabel, active = false) {
+                                tick++
+                                onQualityClick()
                             }
                         }
                         WpChip(label = wpSpeedLabel(speed), active = false) {

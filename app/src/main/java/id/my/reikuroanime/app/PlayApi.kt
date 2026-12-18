@@ -33,6 +33,7 @@ data class PlayResponse(
     val access: String = "",
     val tokenBalance: Int = 0,
     val servers: List<PlayServer> = emptyList(),
+    val qualities: List<Int> = emptyList(),
 )
 
 @Serializable

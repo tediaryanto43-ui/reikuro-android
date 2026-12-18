@@ -89,6 +89,7 @@ fun ReactionBar(
     onLike: () -> Unit,
     onDislike: () -> Unit,
     modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val likeOn = mine == ReactionType.LIKE
     val dislikeOn = mine == ReactionType.DISLIKE
@@ -133,6 +134,10 @@ fun ReactionBar(
                     fontWeight = FontWeight.Medium
                 )
             }
+        }
+        if (trailing != null) {
+            Spacer(modifier = Modifier.width(10.dp))
+            trailing()
         }
     }
 }
