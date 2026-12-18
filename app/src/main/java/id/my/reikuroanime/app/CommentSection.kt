@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -63,6 +64,7 @@ private val CsGold = Color(0xFFFFB300)
 private val CsLine = Color(0xFF333A46)
 
 private const val CS_MAX_LENGTH = 1000
+private const val CS_MAX_DEPTH = 7
 
 // Waktu relatif dari teks ISO 8601 UTC. Kosong kalau gagal dibaca.
 private fun CsTimeAgo(iso: String): String {
@@ -176,7 +178,6 @@ private fun CsLikers(likers: List<CommentLiker>) {
 @Composable
 private fun CsCommentRow(
     item: CommentItem,
-    isReply: Boolean,
     isMine: Boolean,
     repliesOpen: Boolean,
     onReply: () -> Unit,
@@ -197,7 +198,19 @@ private fun CsCommentRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = if (isReply) 46.dp else 0.dp),
+            .drawBehind {
+                val levels = minOf(item.depth, 4)
+                for (lv in 1..levels) {
+                    val x = (lv * 14 - 7).dp.toPx()
+                    drawLine(
+                        color = CsLine,
+                        start = Offset(x, 0f),
+                        end = Offset(x, size.height),
+                        strokeWidth = 2f
+                    )
+                }
+            }
+            .padding(start = (minOf(item.depth, 4) * 14).dp),
         verticalAlignment = Alignment.Top
     ) {
         CsAvatar(name = a.displayName, url = a.avatarUrl)
@@ -247,14 +260,16 @@ private fun CsCommentRow(
                 if (item.likers.isNotEmpty()) {
                     CsLikers(item.likers)
                 }
-                Text(
-                    text = "Reply",
-                    color = CsGold,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { onReply() }
-                )
-                if (!isReply && item.replyCount > 0) {
+                if (item.depth < CS_MAX_DEPTH) {
+                    Text(
+                        text = "Reply",
+                        color = CsGold,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { onReply() }
+                    )
+                }
+                if (item.replyCount > 0) {
                     Text(
                         text = if (repliesOpen) "Sembunyikan balasan"
                         else "Lihat " + item.replyCount + " balasan",
@@ -278,13 +293,15 @@ private fun CsCommentRow(
                 onDismissRequest = { menuOpen = false },
                 modifier = Modifier.background(CsCard)
             ) {
-                DropdownMenuItem(
-                    text = { Text("Reply", color = Color.White) },
-                    onClick = {
-                        menuOpen = false
-                        onReply()
-                    }
-                )
+                if (item.depth < CS_MAX_DEPTH) {
+                    DropdownMenuItem(
+                        text = { Text("Reply", color = Color.White) },
+                        onClick = {
+                            menuOpen = false
+                            onReply()
+                        }
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text("Laporkan", color = Color.White) },
                     onClick = {
@@ -311,6 +328,23 @@ private fun CsCommentRow(
             }
         }
     }
+}
+
+// Meratakan komentar utama + balasan yang dibuka (induk, lalu anak-anaknya).
+private fun csFlatten(
+    roots: List<CommentItem>,
+    open: Set<String>,
+    map: Map<String, List<CommentItem>>,
+): List<CommentItem> {
+    val out = ArrayList<CommentItem>()
+    fun add(c: CommentItem, guard: Int) {
+        out.add(c)
+        if (guard < 20 && c.id in open) {
+            map[c.id].orEmpty().forEach { add(it, guard + 1) }
+        }
+    }
+    roots.forEach { add(it, 0) }
+    return out
 }
 
 // Bagian komentar di bawah Episode List. Semua keadaan ada di sini.
@@ -413,8 +447,12 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
         val r = fetchReplies(commentId)
         if (ep == latestEpisode) {
             if (r != null) {
-                repliesMap = repliesMap + (commentId to r)
-                items = items.map { if (it.id == commentId) it.copy(replyCount = r.size) else it }
+                val n = r.size
+                fun upd(c: CommentItem): CommentItem {
+                    return if (c.id == commentId) c.copy(replyCount = n) else c
+                }
+                items = items.map { upd(it) }
+                repliesMap = repliesMap.mapValues { e -> e.value.map { upd(it) } } + (commentId to r)
             }
             repliesLoading = repliesLoading - commentId
         }
@@ -458,7 +496,7 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
         if (text.isEmpty() || sending) return
         val ep = episodeId
         val target = replyTo
-        val parentId = if (target == null) null else (target.parentId ?: target.id)
+        val parentId = target?.id
         sending = true
         scope.launch {
             try {
@@ -491,20 +529,32 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
     }
 
     fun removeLocal(target: CommentItem) {
+        val gone = HashSet<String>()
+        fun collect(id: String) {
+            if (!gone.add(id)) return
+            repliesMap[id].orEmpty().forEach { collect(it.id) }
+        }
+        collect(target.id)
         val pid = target.parentId
+        fun dec(c: CommentItem): CommentItem {
+            if (c.id != pid) return c
+            return c.copy(replyCount = if (c.replyCount > 0) c.replyCount - 1 else 0)
+        }
         if (pid == null) {
             items = items.filter { it.id != target.id }
             total = if (total > 0) total - 1 else 0
-            openReplies = openReplies - target.id
-            repliesMap = repliesMap - target.id
         } else {
-            repliesMap = repliesMap + (pid to repliesMap[pid].orEmpty().filter { it.id != target.id })
-            items = items.map {
-                if (it.id == pid) it.copy(replyCount = if (it.replyCount > 0) it.replyCount - 1 else 0) else it
+            items = items.map { dec(it) }
+            repliesMap = repliesMap.mapValues { e ->
+                e.value.filter { it.id != target.id }.map { dec(it) }
             }
         }
-        if (replyTo?.id == target.id) replyTo = null
-        if (editTarget?.id == target.id) {
+        openReplies = openReplies - gone
+        repliesMap = repliesMap.filterKeys { it !in gone }
+        val rid = replyTo?.id
+        if (rid != null && rid in gone) replyTo = null
+        val eid = editTarget?.id
+        if (eid != null && eid in gone) {
             editTarget = null
             draft = ""
         }
@@ -522,11 +572,13 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
     }
 
     fun replaceLocal(updated: CommentItem) {
-        val pid = updated.parentId
-        if (pid == null) {
-            items = items.map { if (it.id == updated.id) updated.copy(replyCount = it.replyCount) else it }
+        fun upd(c: CommentItem): CommentItem {
+            return if (c.id == updated.id) updated.copy(replyCount = c.replyCount) else c
+        }
+        if (updated.parentId == null) {
+            items = items.map { upd(it) }
         } else {
-            repliesMap = repliesMap + (pid to repliesMap[pid].orEmpty().map { if (it.id == updated.id) updated else it })
+            repliesMap = repliesMap.mapValues { e -> e.value.map { upd(it) } }
         }
     }
 
@@ -758,14 +810,18 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
                 modifier = Modifier.padding(vertical = 8.dp)
             )
         } else {
-            items.forEach { c ->
+            val flat = csFlatten(items, openReplies, repliesMap)
+            flat.forEach { c ->
                 CsCommentRow(
                     item = c,
-                    isReply = false,
                     isMine = myUserId != null && c.author.id == myUserId,
                     repliesOpen = c.id in openReplies,
                     onReply = {
-                        replyTo = c; if (editTarget != null) { editTarget = null; draft = "" }
+                        replyTo = c
+                        if (editTarget != null) {
+                            editTarget = null
+                            draft = ""
+                        }
                         toast("Membalas " + c.author.displayName + ". Tulis di kolom komentar di atas.")
                     },
                     onToggleReplies = { toggleReplies(c.id) },
@@ -774,36 +830,18 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
                     onDelete = { deleteTarget = c },
                     onLike = { toggleLike(c) }
                 )
-                if (c.id in openReplies) {
-                    if (c.id in repliesLoading) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().padding(start = 46.dp),
-                            contentAlignment = Alignment.CenterStart
-                        ) {
-                            CircularProgressIndicator(
-                                color = CsGold,
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp
-                            )
-                        }
-                    } else {
-                        repliesMap[c.id].orEmpty().forEach { r ->
-                            CsCommentRow(
-                                item = r,
-                                isReply = true,
-                                isMine = myUserId != null && r.author.id == myUserId,
-                                repliesOpen = false,
-                                onReply = {
-                                    replyTo = r; if (editTarget != null) { editTarget = null; draft = "" }
-                                    toast("Membalas " + r.author.displayName + ". Tulis di kolom komentar di atas.")
-                                },
-                                onToggleReplies = {},
-                                onReport = { reportTarget = r },
-                                onEdit = { startEdit(r) },
-                                onDelete = { deleteTarget = r },
-                                onLike = { toggleLike(r) }
-                            )
-                        }
+                if (c.id in openReplies && c.id in repliesLoading) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = (minOf(c.depth + 1, 4) * 14).dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        CircularProgressIndicator(
+                            color = CsGold,
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
                     }
                 }
             }

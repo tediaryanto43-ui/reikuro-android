@@ -52,6 +52,7 @@ data class CommentItem(
     val createdAt: String,
     val edited: Boolean = false,
     val replyCount: Int = 0,
+    val depth: Int = 0,
     val likeCount: Int = 0,
     val likedByMe: Boolean = false,
     val likers: List<CommentLiker> = emptyList(),
