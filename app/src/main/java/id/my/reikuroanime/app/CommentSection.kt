@@ -94,6 +94,24 @@ private val CsSheet = Color(0xFF141414)
 private const val CS_MAX_LENGTH = 1000
 private const val CS_MAX_DEPTH = 7
 
+// Ikon pesawat kertas (garis), digambar dengan Canvas.
+@Composable
+private fun CsSendIcon(color: Color) {
+    Canvas(modifier = Modifier.size(20.dp)) {
+        val w = size.width
+        val h = size.height
+        val p = Path()
+        p.moveTo(w * 0.92f, h * 0.08f)
+        p.lineTo(w * 0.08f, h * 0.44f)
+        p.lineTo(w * 0.42f, h * 0.58f)
+        p.lineTo(w * 0.58f, h * 0.92f)
+        p.close()
+        p.moveTo(w * 0.92f, h * 0.08f)
+        p.lineTo(w * 0.42f, h * 0.58f)
+        drawPath(path = p, color = color, style = Stroke(width = w * 0.09f))
+    }
+}
+
 // Waktu relatif dari teks ISO 8601 UTC. Kosong kalau gagal dibaca.
 private fun CsTimeAgo(iso: String): String {
     return try {
@@ -1025,49 +1043,51 @@ fun CommentSection(
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
                             }
-                            Row(
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .imePadding()
                                     .navigationBarsPadding()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.Bottom,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
                             ) {
-                                Box(
+                                Row(
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(28.dp))
                                         .background(CsCard)
-                                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                                        .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    if (panelDraft.isEmpty()) {
-                                        Text(text = "Tulis balasan...", color = CsSoft, fontSize = 14.sp)
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        if (panelDraft.isEmpty()) {
+                                            Text(text = "Tulis balasan...", color = CsSoft, fontSize = 14.sp)
+                                        }
+                                        BasicTextField(
+                                            value = panelDraft,
+                                            onValueChange = { if (it.length <= CS_MAX_LENGTH) panelDraft = it },
+                                            enabled = !sending,
+                                            maxLines = 4,
+                                            textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
+                                            cursorBrush = SolidColor(CsGold),
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
                                     }
-                                    BasicTextField(
-                                        value = panelDraft,
-                                        onValueChange = { if (it.length <= CS_MAX_LENGTH) panelDraft = it },
-                                        enabled = !sending,
-                                        textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
-                                        cursorBrush = SolidColor(CsGold),
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .alpha(if (canSendP) 1f else 0.4f)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(CsGold)
-                                        .clickable(enabled = canSendP) { send(pid) }
-                                        .padding(horizontal = 16.dp, vertical = 11.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = if (sending) "..." else "Kirim",
-                                        color = Color.Black,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .alpha(if (canSendP) 1f else 0.4f)
+                                            .clip(CircleShape)
+                                            .background(CsGold)
+                                            .clickable(enabled = canSendP) { send(pid) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (sending) {
+                                            CircularProgressIndicator(color = Color.Black, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                        } else {
+                                            CsSendIcon(Color.Black)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1106,17 +1126,15 @@ fun CommentSection(
         
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Bottom,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(CsCard)
+                .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(CsCard)
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            ) {
+            Box(modifier = Modifier.weight(1f)) {
                 if (draft.isEmpty()) {
                     Text(text = "Tambahkan komentar...", color = CsSoft, fontSize = 14.sp)
                 }
@@ -1124,6 +1142,7 @@ fun CommentSection(
                     value = draft,
                     onValueChange = { if (it.length <= CS_MAX_LENGTH) draft = it },
                     enabled = !sending,
+                    maxLines = 4,
                     textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
                     cursorBrush = SolidColor(CsGold),
                     modifier = Modifier.fillMaxWidth()
@@ -1131,19 +1150,18 @@ fun CommentSection(
             }
             Box(
                 modifier = Modifier
+                    .size(40.dp)
                     .alpha(if (canSend) 1f else 0.4f)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(CircleShape)
                     .background(CsGold)
-                    .clickable(enabled = canSend) { send() }
-                    .padding(horizontal = 16.dp, vertical = 11.dp),
+                    .clickable(enabled = canSend) { send() },
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = if (sending) "..." else "Kirim",
-                    color = Color.Black,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                if (sending) {
+                    CircularProgressIndicator(color = Color.Black, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                } else {
+                    CsSendIcon(Color.Black)
+                }
             }
         }
         if (draft.isNotEmpty()) {
