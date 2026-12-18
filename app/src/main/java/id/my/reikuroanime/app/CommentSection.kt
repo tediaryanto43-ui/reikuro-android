@@ -38,6 +38,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -62,6 +76,7 @@ private val CsCard = Color(0xFF1A1A1A)
 private val CsSoft = Color(0xFF9A9A9A)
 private val CsGold = Color(0xFFFFB300)
 private val CsLine = Color(0xFF333A46)
+private val CsSheet = Color(0xFF141414)
 
 private const val CS_MAX_LENGTH = 1000
 private const val CS_MAX_DEPTH = 7
@@ -347,6 +362,185 @@ private fun csFlatten(
     return out
 }
 
+// Panel Edit Komentar dari bawah layar. Teks punya keadaan sendiri (tidak memakai kolom utama).
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CsEditSheet(
+    name: String,
+    avatarUrl: String?,
+    initialText: String,
+    sending: Boolean,
+    onDismiss: () -> Unit,
+    onTextChange: (String) -> Unit,
+    onSave: () -> Unit,
+) {
+    val sendingNow by rememberUpdatedState(sending)
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { v -> v != SheetValue.Hidden || !sendingNow }
+    )
+    var tfv by remember {
+        mutableStateOf(TextFieldValue(initialText, TextRange(initialText.length)))
+    }
+    var focused by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    val canSave = tfv.text.isNotBlank() && !sending
+
+    LaunchedEffect(Unit) {
+        delay(200)
+        try {
+            focusRequester.requestFocus()
+        } catch (e: IllegalStateException) {
+            // Fokus gagal; pengguna tetap bisa mengetuk kolom.
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = { if (!sending) onDismiss() },
+        sheetState = sheetState,
+        containerColor = CsSheet,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        dragHandle = null
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Edit Komentar",
+                    color = Color.White,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable(enabled = !sending) { onDismiss() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.size(16.dp)) {
+                        val w = size.width
+                        drawLine(color = Color.White, start = Offset(0f, 0f), end = Offset(w, w), strokeWidth = 4f)
+                        drawLine(color = Color.White, start = Offset(w, 0f), end = Offset(0f, w), strokeWidth = 4f)
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CsAvatar(name = name, url = avatarUrl)
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = name,
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(text = "Mengedit komentar", color = CsSoft, fontSize = 13.sp)
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Komentar",
+                    color = if (focused) CsGold else CsSoft,
+                    fontSize = 12.sp
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 120.dp, max = 220.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(CsCard)
+                        .border(1.5.dp, if (focused) CsGold else CsLine, RoundedCornerShape(12.dp))
+                        .padding(12.dp)
+                ) {
+                    BasicTextField(
+                        value = tfv,
+                        onValueChange = { nv ->
+                            if (nv.text.length <= CS_MAX_LENGTH) {
+                                tfv = nv
+                                onTextChange(nv.text)
+                            }
+                        },
+                        enabled = !sending,
+                        textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
+                        cursorBrush = SolidColor(CsGold),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester)
+                            .onFocusChanged { focused = it.isFocused }
+                    )
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Text(
+                        text = tfv.text.length.toString() + "/" + CS_MAX_LENGTH + " karakter",
+                        color = CsSoft,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .alpha(if (sending) 0.4f else 1f)
+                        .clip(RoundedCornerShape(24.dp))
+                        .border(1.dp, CsLine, RoundedCornerShape(24.dp))
+                        .clickable(enabled = !sending) { onDismiss() }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(text = "Batal", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .alpha(if (canSave) 1f else 0.4f)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(CsGold)
+                        .clickable(enabled = canSave) { onSave() }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (sending) {
+                        CircularProgressIndicator(
+                            color = Color.Black,
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text(text = "Simpan", color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                Text(
+                    text = "Perubahan akan langsung terlihat setelah disimpan",
+                    color = CsSoft,
+                    fontSize = 12.sp
+                )
+            }
+        }
+    }
+}
+
 // Bagian komentar di bawah Episode List. Semua keadaan ada di sini.
 @Composable
 fun CommentSection(episodeId: String, authGate: AuthGate) {
@@ -376,6 +570,7 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
     var deleteTarget by remember { mutableStateOf<CommentItem?>(null) }
     var deleting by remember { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<CommentItem?>(null) }
+    var editText by remember { mutableStateOf("") }
     var likeBusy by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     // Memuat dengan token (supaya likedByMe terisi); kalau gagal, coba tanpa token.
@@ -556,19 +751,19 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
         val eid = editTarget?.id
         if (eid != null && eid in gone) {
             editTarget = null
-            draft = ""
+            editText = ""
         }
     }
 
     fun startEdit(c: CommentItem) {
         editTarget = c
         replyTo = null
-        draft = c.body
+        editText = c.body
     }
 
     fun cancelEdit() {
         editTarget = null
-        draft = ""
+        editText = ""
     }
 
     fun replaceLocal(updated: CommentItem) {
@@ -584,7 +779,7 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
 
     fun saveEdit() {
         val edited = editTarget ?: return
-        val text = draft.trim()
+        val text = editText.trim()
         if (text.isEmpty() || sending) return
         if (text == edited.body) {
             cancelEdit()
@@ -599,7 +794,7 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
                         if (ep == latestEpisode) {
                             replaceLocal(r.comment)
                             editTarget = null
-                            draft = ""
+                            editText = ""
                         }
                     }
                     is CommentUpdateResult.Failed -> toast(r.message)
@@ -685,29 +880,6 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
         )
 
         val target = replyTo
-        val editing = editTarget
-        if (editing != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Mengedit komentar",
-                    color = CsGold,
-                    fontSize = 12.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = "Batal",
-                    color = CsSoft,
-                    fontSize = 12.sp,
-                    modifier = Modifier
-                        .clickable { cancelEdit() }
-                        .padding(start = 12.dp)
-                )
-            }
-        }
         if (target != null) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -762,12 +934,12 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
                     .alpha(if (canSend) 1f else 0.4f)
                     .clip(RoundedCornerShape(12.dp))
                     .background(CsGold)
-                    .clickable(enabled = canSend) { if (editTarget != null) saveEdit() else send() }
+                    .clickable(enabled = canSend) { send() }
                     .padding(horizontal = 16.dp, vertical = 11.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (sending) "..." else if (editTarget != null) "Simpan" else "Kirim",
+                    text = if (sending) "..." else "Kirim",
                     color = Color.Black,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
@@ -818,10 +990,7 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
                     repliesOpen = c.id in openReplies,
                     onReply = {
                         replyTo = c
-                        if (editTarget != null) {
-                            editTarget = null
-                            draft = ""
-                        }
+                        
                         toast("Membalas " + c.author.displayName + ". Tulis di kolom komentar di atas.")
                     },
                     onToggleReplies = { toggleReplies(c.id) },
@@ -862,6 +1031,19 @@ fun CommentSection(episodeId: String, authGate: AuthGate) {
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
+    }
+
+    val et = editTarget
+    if (et != null) {
+        CsEditSheet(
+            name = et.author.displayName,
+            avatarUrl = et.author.avatarUrl,
+            initialText = editText,
+            sending = sending,
+            onDismiss = { cancelEdit() },
+            onTextChange = { editText = it },
+            onSave = { saveEdit() }
+        )
     }
 
     val rt = reportTarget
