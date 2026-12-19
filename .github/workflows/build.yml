@@ -40,3 +40,4 @@ jobs:
         with:
           name: reikuro-anime-debug
           path: app/build/outputs/apk/debug/*.apk
+          retention-days: 2
