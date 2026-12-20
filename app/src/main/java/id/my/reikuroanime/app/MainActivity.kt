@@ -100,6 +100,8 @@ fun AppRoot() {
     var checking by remember { mutableStateOf(true) }
     var openSlug by rememberSaveable { mutableStateOf<String?>(null) }
     var watchEpisodeId by rememberSaveable { mutableStateOf<String?>(null) }
+    var watchSlug by rememberSaveable { mutableStateOf<String?>(null) }
+    var watchMini by rememberSaveable { mutableStateOf(false) }
     var showNotif by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var unread by remember { mutableStateOf(0) }
@@ -117,6 +119,8 @@ fun AppRoot() {
                 session = null
                 openSlug = null
                 watchEpisodeId = null
+                watchSlug = null
+                watchMini = false
                 showNotif = false
                 showSettings = false
                 unread = 0
@@ -181,12 +185,16 @@ fun AppRoot() {
     val doLogout: () -> Unit = {
         scope.launch { store.clear() }
         onboardingStore.markDone()
+        watchSlug = null
+        watchEpisodeId = null
+        watchMini = false
         showNotif = false
         showSettings = false
         unread = 0
         session = null
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     if (checking) {
         SplashScreen()
     } else if (current == null) {
@@ -200,10 +208,8 @@ fun AppRoot() {
                 session = it
             }
         )
-    } else if (slug != null && watchId != null) {
-        WatchScreen(slug = slug, startEpisodeId = watchId, authGate = authGate, onBack = { watchEpisodeId = null })
     } else if (slug != null) {
-        AnimeDetailScreen(slug = slug, authGate = authGate, onBack = { openSlug = null }, onWatch = { watchEpisodeId = it })
+        AnimeDetailScreen(slug = slug, authGate = authGate, onBack = { openSlug = null }, onWatch = { watchSlug = slug; watchEpisodeId = it; watchMini = false })
     } else if (showNotif) {
         NotificationScreen(
             authGate = authGate,
@@ -240,5 +246,22 @@ fun AppRoot() {
                 }
             }
         }
+    }
+
+    // Sesi tonton: lapisan tetap di atas layar lain, supaya video tidak mati saat pindah halaman.
+    val wSlug = watchSlug
+    if (current != null && wSlug != null && watchId != null) {
+        androidx.compose.runtime.key(wSlug, watchId) {
+        WatchScreen(
+            slug = wSlug,
+            startEpisodeId = watchId,
+            authGate = authGate,
+            mini = watchMini,
+            onMinimize = { watchMini = true },
+            onExpand = { watchMini = false },
+            onBack = { watchSlug = null; watchEpisodeId = null; watchMini = false }
+        )
+        }
+    }
     }
 }

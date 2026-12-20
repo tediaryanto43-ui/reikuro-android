@@ -4,6 +4,8 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -451,7 +453,7 @@ private fun WsDialogButton(label: String, onClick: () -> Unit) {
 
 // Halaman Watch: pemutar, info episode, Episode List, konfirmasi token, dan layar penuh.
 @Composable
-fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack: () -> Unit) {
+fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, mini: Boolean, onMinimize: () -> Unit, onExpand: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val view = LocalView.current
     val activity = LocalActivity.current
@@ -1009,17 +1011,23 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
 
     var lockedScreen by remember { mutableStateOf(false) }
     var commentOverlay by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
-    BackHandler {
+    val showMini = mini && !PipState.inPip
+    BackHandler(enabled = !mini) {
         if (lockedScreen) {
             Toast.makeText(context, "Layar terkunci", Toast.LENGTH_SHORT).show()
         } else if (fullscreen) {
             setFullscreen(false)
+        } else if (playing) {
+            onMinimize()
         } else {
             onBack()
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(if (fullscreen) Color.Black else WsBg)) {
+    if (showMini) {
+        MiniPlayer(player = player, playing = playing, onExpand = onExpand, onClose = onBack)
+    }
+    if (!showMini) Box(modifier = Modifier.fillMaxSize().background(if (fullscreen) Color.Black else WsBg).pointerInput(Unit) { detectTapGestures { } }) {
         when (val l = load) {
             is WsLoad.Loading -> {
                 Text(text = "Memuat...", color = WsSoft, modifier = Modifier.align(Alignment.Center))
@@ -1150,17 +1158,17 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                                             QualityPill(label = shownQuality ?: "", enabled = !qBusy, onClick = { showQuality = true })
                                             Spacer(modifier = Modifier.width(10.dp))
                                         }
-                                        SharePill(
-                                            enabled = !shareBusy,
-                                            onClick = { shareEpisode(l.detail.title, episode?.number?.toString() ?: "") }
-                                        )
                                         if (EpisodeDownloader.isSupported() && qualityList.isNotEmpty()) {
-                                            Spacer(modifier = Modifier.width(10.dp))
                                             DownloadPill(
                                                 enabled = !dlBusy,
                                                 onClick = { showDownload = true }
                                             )
+                                            Spacer(modifier = Modifier.width(10.dp))
                                         }
+                                        SharePill(
+                                            enabled = !shareBusy,
+                                            onClick = { shareEpisode(l.detail.title, episode?.number?.toString() ?: "") }
+                                        )
                                     }
                                 }
                             )
