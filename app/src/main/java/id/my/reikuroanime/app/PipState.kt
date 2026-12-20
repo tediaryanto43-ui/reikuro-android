@@ -22,7 +22,7 @@ object PipState {
     // Diisi MainActivity: masuk PiP sekarang.
     var enterNow: (() -> Unit)? = null
 
-    fun setArmed(value: Boolean) {
+    fun arm(value: Boolean) {
         if (armed != value) {
             armed = value
             onArmedChanged?.invoke()

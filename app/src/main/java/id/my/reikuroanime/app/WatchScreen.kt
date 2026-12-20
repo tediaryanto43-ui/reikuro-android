@@ -621,7 +621,7 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
-                PipState.setArmed(isPlaying)
+                PipState.arm(isPlaying)
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -646,7 +646,7 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
         onDispose {
             owner?.lifecycle?.removeObserver(observer)
             player.removeListener(listener)
-            PipState.setArmed(false)
+            PipState.arm(false)
             player.release()
         }
     }
