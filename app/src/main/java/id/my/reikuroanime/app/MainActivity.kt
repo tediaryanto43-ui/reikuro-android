@@ -4,6 +4,10 @@ import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
+import android.app.PictureInPictureParams
+import android.content.pm.PackageManager
+import android.os.Build
+import android.util.Rational
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -35,12 +39,52 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        PipState.supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+        PipState.onArmedChanged = { updatePip() }
+        PipState.enterNow = { enterPipNow() }
+        addOnPictureInPictureModeChangedListener(
+            androidx.core.util.Consumer { info -> PipState.inPip = info.isInPictureInPictureMode }
+        )
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     AppRoot()
                 }
             }
+        }
+    }
+
+    private fun pipParams(): PictureInPictureParams {
+        val builder = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setAutoEnterEnabled(PipState.armed)
+        }
+        return builder.build()
+    }
+
+    // Dipanggil saat video mulai atau berhenti diputar di layar Watch.
+    private fun updatePip() {
+        if (!PipState.supported) return
+        try {
+            setPictureInPictureParams(pipParams())
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun enterPipNow() {
+        if (!PipState.supported) return
+        try {
+            enterPictureInPictureMode(pipParams())
+        } catch (e: Exception) {
+        }
+    }
+
+    // Android 8 sampai 11: masuk PiP saat tombol Home ditekan. Android 12 ke atas memakai auto enter.
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (PipState.supported && PipState.armed && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            enterPipNow()
         }
     }
 }

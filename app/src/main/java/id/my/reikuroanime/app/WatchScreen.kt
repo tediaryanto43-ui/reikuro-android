@@ -479,6 +479,12 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
     var selectedQ by remember { mutableStateOf<Int?>(null) }
     var qualityText by remember { mutableStateOf<String?>(null) }
     var showQuality by remember { mutableStateOf(false) }
+    var showDownload by remember { mutableStateOf(false) }
+    var dlBusy by remember { mutableStateOf(false) }
+    var shareBusy by remember { mutableStateOf(false) }
+    val notifLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { _ -> }
     var sources by remember { mutableStateOf<List<QualitySource>>(emptyList()) }
     var sourceIdx by remember { mutableStateOf(0) }
     var qBusy by remember { mutableStateOf(false) }
@@ -534,6 +540,8 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
 
     // Ketuk Suka/Tidak suka: angka berubah langsung, kembali seperti semula kalau gagal.
     fun shareEpisode(animeTitle: String, number: String) {
+        if (shareBusy) return
+        shareBusy = true
         val id = currentId
         scope.launch {
             val link = ShareApi.getShareInfo()
@@ -551,8 +559,10 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                 context.startActivity(Intent.createChooser(send, "Bagikan"))
             } catch (e: Exception) {
                 Toast.makeText(context, "Tidak bisa membuka menu bagikan.", Toast.LENGTH_SHORT).show()
+                shareBusy = false
                 return@launch
             }
+            shareBusy = false
             try {
                 authGate.call { token -> ShareApi.recordShare(token, id) }
             } catch (e: CancellationException) {
@@ -611,6 +621,7 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
+                PipState.setArmed(isPlaying)
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -635,6 +646,7 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
         onDispose {
             owner?.lifecycle?.removeObserver(observer)
             player.removeListener(listener)
+            PipState.setArmed(false)
             player.release()
         }
     }
@@ -687,6 +699,54 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
     }
 
     // Ganti kualitas: posisi dan status play/pause dipertahankan. Tidak memanggil PlayApi.play.
+    fun startDownload(q: Int, animeTitle: String, number: String) {
+        val epId = currentId ?: return
+        if (dlBusy) return
+        if (ReikuroDownloadService.running) {
+            Toast.makeText(context, "Masih ada unduhan yang berjalan.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            notifLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+        dlBusy = true
+        scope.launch {
+            try {
+                val r = authGate.call { token -> QualityApi.source(token, epId, q) }
+                if (r is QualitySourceResult.Success) {
+                    val mp4 = r.data.sources.firstOrNull { it.kind == "mp4" && it.url.isNotBlank() }
+                    if (mp4 == null) {
+                        Toast.makeText(context, "Resolusi ini tidak bisa diunduh.", Toast.LENGTH_SHORT).show()
+                    } else {
+                        val name = if (number.isEmpty()) animeTitle else animeTitle + " - Episode " + number
+                        val file = name + " - " + q + "p"
+                        val label = name + " (" + q + "p)"
+                        if (ReikuroDownloadService.start(context, mp4.url, file, label)) {
+                            Toast.makeText(context, "Download dimulai. Lihat notifikasi.", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "Tidak bisa memulai unduhan.", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                } else if (r is QualitySourceResult.NotUnlocked) {
+                    Toast.makeText(context, r.message, Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, "Resolusi ini tidak tersedia.", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Toast.makeText(context, "Gagal memulai unduhan. Coba lagi.", Toast.LENGTH_SHORT).show()
+            } finally {
+                dlBusy = false
+            }
+        }
+    }
+
     suspend fun changeQuality(q: Int?) {
         val epId = currentId ?: return
         if (qBusy || play !is WsPlay.Playing) return
@@ -1004,8 +1064,18 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                     )
                 }
                 val episode = l.episodes.firstOrNull { it.id == currentId }
+                if (showDownload) {
+                    DownloadSheet(
+                        qualities = qualityList,
+                        onPick = { q ->
+                            showDownload = false
+                            startDownload(q, l.detail.title, episode?.number?.toString() ?: "")
+                        },
+                        onDismiss = { showDownload = false }
+                    )
+                }
                 val subtitle = if (episode != null) "Episode " + episode.number else ""
-                if (fullscreen && play is WsPlay.Playing) {
+                if ((fullscreen || PipState.inPip) && play is WsPlay.Playing) {
                     WatchPlayer(
                         player = player,
                         title = l.detail.title,
@@ -1081,9 +1151,16 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                                             Spacer(modifier = Modifier.width(10.dp))
                                         }
                                         SharePill(
-                                            enabled = true,
+                                            enabled = !shareBusy,
                                             onClick = { shareEpisode(l.detail.title, episode?.number?.toString() ?: "") }
                                         )
+                                        if (EpisodeDownloader.isSupported() && qualityList.isNotEmpty()) {
+                                            Spacer(modifier = Modifier.width(10.dp))
+                                            DownloadPill(
+                                                enabled = !dlBusy,
+                                                onClick = { showDownload = true }
+                                            )
+                                        }
                                     }
                                 }
                             )

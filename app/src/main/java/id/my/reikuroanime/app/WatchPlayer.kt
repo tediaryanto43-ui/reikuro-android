@@ -191,6 +191,36 @@ private fun WpFullscreenButton(fullscreen: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
+private fun WpPipButton(onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(22.dp)) {
+            val w = size.width
+            val h = size.height
+            val sw = 2.2.dp.toPx()
+            val l = w * 0.08f
+            val r = w * 0.92f
+            val t = h * 0.20f
+            val b = h * 0.80f
+            drawLine(Color.White, Offset(l, t), Offset(r, t), sw, StrokeCap.Round)
+            drawLine(Color.White, Offset(l, b), Offset(r, b), sw, StrokeCap.Round)
+            drawLine(Color.White, Offset(l, t), Offset(l, b), sw, StrokeCap.Round)
+            drawLine(Color.White, Offset(r, t), Offset(r, b), sw, StrokeCap.Round)
+            drawRect(
+                Color.White,
+                topLeft = Offset(w * 0.50f, h * 0.50f),
+                size = androidx.compose.ui.geometry.Size(w * 0.34f, h * 0.24f)
+            )
+        }
+    }
+}
+
+@Composable
 private fun WpSeekBar(
     fraction: Float,
     active: Boolean,
@@ -681,7 +711,7 @@ fun WatchPlayer(
             }
         }
 
-        if (showControls && !failed) {
+        if (showControls && !failed && !PipState.inPip) {
             Box(modifier = Modifier.fillMaxSize().background(WpScrim))
 
             if (fullscreen) {
@@ -778,6 +808,12 @@ fun WatchPlayer(
                             player.setPlaybackSpeed(nextSpeed)
                             speed = nextSpeed
                             tick++
+                        }
+                        if (PipState.supported) {
+                            WpPipButton {
+                                tick++
+                                PipState.enter()
+                            }
                         }
                         WpFullscreenButton(fullscreen = fullscreen) {
                             tick++
