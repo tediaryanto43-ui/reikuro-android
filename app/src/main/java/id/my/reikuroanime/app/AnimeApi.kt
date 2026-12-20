@@ -110,6 +110,21 @@ data class UnlocksResponse(
     val episodeIds: List<String> = emptyList(),
 )
 
+// Progres tonton satu episode (dari GET /anime/:slug/progress).
+@Serializable
+data class EpisodeProgressItem(
+    val episodeId: String,
+    val progressSeconds: Int = 0,
+    val durationSeconds: Int? = null,
+    val completed: Boolean = false,
+)
+
+@Serializable
+data class AnimeProgressResponse(
+    val status: String = "",
+    val items: List<EpisodeProgressItem> = emptyList(),
+)
+
 // Anime induk pada daftar episode terbaru.
 @Serializable
 data class LatestAnime(
@@ -282,5 +297,14 @@ object AnimeApi {
         }
         authCheck(response)
         return response.body<UnlocksResponse>().episodeIds
+    }
+
+    // Progres tonton semua episode anime ini (episode yang belum pernah ditonton tidak ada).
+    suspend fun getProgress(slug: String, accessToken: String): List<EpisodeProgressItem> {
+        val response = client.get("$BASE_URL/anime/$slug/progress") {
+            header(HttpHeaders.Authorization, "Bearer $accessToken")
+        }
+        authCheck(response)
+        return response.body<AnimeProgressResponse>().items
     }
 }

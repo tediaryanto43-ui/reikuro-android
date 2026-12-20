@@ -239,14 +239,14 @@ private fun WpChip(label: String, active: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
-            .background(if (active) OnbGold else WpTrack)
+            .background(Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
-            color = if (active) WpDark else Color.White,
+            color = if (active) OnbGold else Color.White,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold
         )

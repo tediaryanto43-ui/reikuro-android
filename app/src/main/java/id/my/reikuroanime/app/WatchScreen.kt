@@ -1,5 +1,6 @@
 package id.my.reikuroanime.app
 
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -86,6 +87,7 @@ private val WsSoft = Color(0xFFB0B0B0)
 private val WsDark = Color(0xFF111111)
 private val WsLockGray = Color(0xFF8A8F99)
 private val WsLockedBorder = Color(0xFF2A2F3A)
+private val WsBarTrack = Color(0xFF3A404C)
 
 private sealed interface WsPlay {
     data object Idle : WsPlay
@@ -169,7 +171,7 @@ private fun WsLock(color: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun WsEpisodeBox(number: Int, current: Boolean, locked: Boolean, onClick: () -> Unit) {
+private fun WsEpisodeBox(number: Int, current: Boolean, locked: Boolean, progress: EpisodeProgressItem?, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     val borderColor = when {
         current -> Color.White
@@ -191,6 +193,28 @@ private fun WsEpisodeBox(number: Int, current: Boolean, locked: Boolean, onClick
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold
         )
+        Canvas(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 5.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp)
+                .height(3.dp)
+        ) {
+            val w = size.width
+            val h = size.height
+            val r = CornerRadius(h / 2f, h / 2f)
+            drawRoundRect(WsBarTrack, Offset.Zero, Size(w, h), r)
+            val frac = when {
+                progress == null -> 0f
+                progress.completed -> 1f
+                else -> {
+                    val d = progress.durationSeconds ?: 0
+                    if (d > 0) (progress.progressSeconds.toFloat() / d).coerceIn(0.08f, 1f) else 0.08f
+                }
+            }
+            if (frac > 0f) drawRoundRect(OnbGold, Offset.Zero, Size(w * frac, h), r)
+        }
         if (locked && !current) {
             WsLock(
                 color = WsLockGray,
@@ -353,6 +377,7 @@ private fun WsEpisodes(
     currentId: String,
     access: AccessResponse?,
     unlocked: Set<String>?,
+    progress: Map<String, EpisodeProgressItem>,
     onPick: (Episode) -> Unit
 ) {
     val listState = rememberLazyListState()
@@ -399,6 +424,7 @@ private fun WsEpisodes(
                     number = ep.number,
                     current = ep.id == currentId,
                     locked = knownLocked,
+                    progress = progress[ep.id],
                     onClick = { onPick(ep) }
                 )
             }
@@ -436,6 +462,17 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
     var access by remember { mutableStateOf<AccessResponse?>(null) }
     var unlocked by remember { mutableStateOf<Set<String>?>(null) }
     var currentId by remember { mutableStateOf(startEpisodeId) }
+    var progressMap by remember { mutableStateOf<Map<String, EpisodeProgressItem>>(emptyMap()) }
+    LaunchedEffect(slug, currentId) {
+        try {
+            val items = authGate.call { token -> AnimeApi.getProgress(slug, token) }
+            progressMap = items.associateBy { it.episodeId }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Diabaikan: garis progres tidak tampil.
+        }
+    }
     var play by remember { mutableStateOf<WsPlay>(WsPlay.Idle) }
     var qualityList by remember { mutableStateOf<List<Int>>(emptyList()) }
     var hasAutoQ by remember { mutableStateOf(false) }
@@ -448,6 +485,14 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
     var srcRefreshed by remember { mutableStateOf(false) }
     var errTick by remember { mutableStateOf(0) }
     var lastErrCode by remember { mutableStateOf(0) }
+    var playedH by remember { mutableStateOf(0) }
+    // Tulisan kualitas: pada Auto memakai resolusi terdekat dari tinggi video yang diputar.
+    val shownQuality: String? = when {
+        qualityText == null -> null
+        selectedQ != null -> qualityText
+        playedH <= 0 || qualityList.isEmpty() -> "Auto"
+        else -> qualityLabel(qualityList.minByOrNull { kotlin.math.abs(it - playedH) })
+    }
     var busy by remember { mutableStateOf(false) }
     var confirmEp by remember { mutableStateOf<Episode?>(null) }
     var noTokens by remember { mutableStateOf(false) }
@@ -488,6 +533,35 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
     }
 
     // Ketuk Suka/Tidak suka: angka berubah langsung, kembali seperti semula kalau gagal.
+    fun shareEpisode(animeTitle: String, number: String) {
+        val id = currentId
+        scope.launch {
+            val link = ShareApi.getShareInfo()
+            val label = if (number.isEmpty()) animeTitle else animeTitle + " Episode " + number
+            val text = if (link == null) {
+                "Nonton " + label + " di Reikuro Anime"
+            } else {
+                "Nonton " + label + " di Reikuro Anime\n" + link
+            }
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+            try {
+                context.startActivity(Intent.createChooser(send, "Bagikan"))
+            } catch (e: Exception) {
+                Toast.makeText(context, "Tidak bisa membuka menu bagikan.", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            try {
+                authGate.call { token -> ShareApi.recordShare(token, id) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+            }
+        }
+    }
+
     fun pickReaction(kind: String) {
         if (!reactionReady || reactionBusy) return
         val id = currentId
@@ -541,6 +615,10 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
 
             override fun onPlaybackStateChanged(state: Int) {
                 ended = state == Player.STATE_ENDED
+            }
+
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                playedH = videoSize.height
             }
 
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
@@ -710,6 +788,7 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                     sources = emptyList()
                     sourceIdx = 0
                     srcRefreshed = false
+                    playedH = 0
                     var started = false
                     if (data.qualities.isNotEmpty()) {
                         try {
@@ -946,7 +1025,7 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                         },
                         autoNext = autoNext,
                         onAutoNextChange = { autoNext = it },
-                        qualityLabel = qualityText,
+                        qualityLabel = shownQuality,
                         onQualityClick = { showQuality = true },
                         modifier = Modifier.fillMaxSize()
                     )
@@ -976,7 +1055,7 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                             },
                             autoNext = autoNext,
                             onAutoNextChange = { autoNext = it },
-                            qualityLabel = qualityText,
+                            qualityLabel = shownQuality,
                             onQualityClick = { showQuality = true },
                             modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                         )
@@ -995,9 +1074,18 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                                 enabled = reactionReady && !reactionBusy,
                                 onLike = { pickReaction(ReactionType.LIKE) },
                                 onDislike = { pickReaction(ReactionType.DISLIKE) },
-                                trailing = if (qualityText != null) {
-                                    { QualityPill(label = qualityText ?: "", enabled = !qBusy, onClick = { showQuality = true }) }
-                                } else null
+                                trailing = {
+                                    Row {
+                                        if (shownQuality != null) {
+                                            QualityPill(label = shownQuality ?: "", enabled = !qBusy, onClick = { showQuality = true })
+                                            Spacer(modifier = Modifier.width(10.dp))
+                                        }
+                                        SharePill(
+                                            enabled = true,
+                                            onClick = { shareEpisode(l.detail.title, episode?.number?.toString() ?: "") }
+                                        )
+                                    }
+                                }
                             )
                             WsInfo(
                                 detail = l.detail,
@@ -1011,6 +1099,7 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, onBack
                                 currentId = currentId,
                                 access = access,
                                 unlocked = unlocked,
+                                progress = progressMap,
                                 onPick = { ep ->
                                     if (!(ep.id == currentId && play is WsPlay.Playing)) {
                                         scope.launch { requestPlay(ep, false) }
