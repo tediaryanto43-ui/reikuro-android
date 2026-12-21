@@ -266,7 +266,7 @@ private fun HomeList(
             item { ContinueRow(data.resume, onOpenAnime) }
         }
         if (data.latest.isNotEmpty()) {
-            val cols = if (showAll) 3 else 4
+            val cols = 3
             val shown = if (showAll) data.latest else data.latest.take(12)
             item { SectionTitle("New Update Anime", onSoon, "Lihat Jadwal") }
             items(shown.chunked(cols)) { rowItems ->

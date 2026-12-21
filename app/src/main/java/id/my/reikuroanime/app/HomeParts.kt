@@ -711,23 +711,50 @@ private fun ViewsEye(color: Color, iconSize: androidx.compose.ui.unit.Dp) {
     }
 }
 
-// Kartu New Update Anime. compact = true untuk grid 4 kolom (huruf lebih kecil).
+// Ikon bintang kecil (digambar Canvas) untuk rating.
+@Composable
+private fun StarIcon(color: Color, iconSize: androidx.compose.ui.unit.Dp) {
+    Canvas(modifier = Modifier.size(iconSize)) {
+        val cx = size.width / 2f
+        val cy = size.height * 0.53f
+        val r = size.width / 2f
+        val p = Path()
+        for (i in 0 until 10) {
+            val rad = if (i % 2 == 0) r else r * 0.42f
+            val ang = -Math.PI / 2.0 + i * Math.PI / 5.0
+            val x = cx + (rad * Math.cos(ang)).toFloat()
+            val y = cy + (rad * Math.sin(ang)).toFloat()
+            if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+        }
+        p.close()
+        drawPath(p, color)
+    }
+}
+
+// Angka views singkat: 950, 7.6K, 23.1K, 1.2M.
+private fun shortViews(n: Long): String {
+    return when {
+        n >= 1_000_000L -> String.format(Locale.US, "%.1fM", n / 1_000_000.0)
+        n >= 1_000L -> String.format(Locale.US, "%.1fK", n / 1_000.0)
+        else -> n.toString()
+    }
+}
+
+// Kartu New Update Anime: badge New, rating, Eps di dalam poster; views dan judul di bawah.
 @Composable
 private fun NewUpdateCard(
     ep: LatestEpisode,
-    compact: Boolean,
     modifier: Modifier,
     onOpen: (String) -> Unit
 ) {
     val fresh = (homeAgeSeconds(ep.publishedAt) ?: Long.MAX_VALUE) < 86400L
-    val pad = if (compact) 5.dp else 8.dp
-    val views = java.text.NumberFormat.getInstance(Locale("id", "ID")).format(ep.viewCount)
+    val rating = ep.anime.rating
     Column(modifier = modifier.clickable { onOpen(ep.anime.slug) }) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(if (compact) 8.dp else 12.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(HomeCard)
         ) {
             RemoteImage(ep.anime.posterUrl ?: ep.thumbnailUrl, Modifier.fillMaxSize())
@@ -736,83 +763,97 @@ private fun NewUpdateCard(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color.Transparent, Color(0xE6000000))
+                            listOf(Color.Transparent, Color(0xCC000000)),
+                            startY = 200f
                         )
                     )
             )
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(pad)
-            ) {
-                if (fresh) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(HomeGold)
-                            .padding(horizontal = 4.dp, vertical = 1.dp)
-                    ) {
-                        Text(
-                            text = "Updated!",
-                            color = HomeInk,
-                            fontSize = if (compact) 8.sp else 10.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(3.dp))
+            if (fresh) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .clip(RoundedCornerShape(topStart = 12.dp, bottomEnd = 12.dp))
+                        .background(Color(0xFF2196F3))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "New",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
-                Text(
-                    text = "Ep " + ep.number,
-                    color = Color.White,
-                    fontSize = if (compact) 12.sp else 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = homeTimeAgo(ep.publishedAt),
-                    color = Color(0xFFCCCCCC),
-                    fontSize = if (compact) 8.sp else 10.sp,
-                    maxLines = 1
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ViewsEye(Color(0xFFCCCCCC), if (compact) 9.dp else 11.dp)
+            }
+            if (rating != null) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .clip(RoundedCornerShape(bottomStart = 10.dp))
+                        .background(Color(0x99000000))
+                        .padding(horizontal = 6.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    StarIcon(HomeGold, 12.dp)
                     Spacer(modifier = Modifier.width(3.dp))
                     Text(
-                        text = views,
-                        color = Color(0xFFCCCCCC),
-                        fontSize = if (compact) 8.sp else 10.sp,
+                        text = String.format(Locale.US, "%.2f", rating),
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1
                     )
                 }
             }
+            Text(
+                text = "Eps " + ep.number,
+                color = Color.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 8.dp, bottom = 8.dp)
+            )
         }
-        Spacer(modifier = Modifier.height(5.dp))
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ViewsEye(Color(0xFF9A9A9A), 13.dp)
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = shortViews(ep.totalViews) + " views",
+                color = Color(0xFF9A9A9A),
+                fontSize = 11.sp,
+                maxLines = 1
+            )
+        }
+        Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = ep.anime.title,
             color = Color.White,
-            fontSize = if (compact) 10.sp else 12.sp,
+            fontSize = 13.sp,
+            lineHeight = 16.sp,
+            fontWeight = FontWeight.Medium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
     }
 }
 
-// Satu baris grid New Update Anime (3 atau 4 kolom), dipakai langsung di LazyColumn.
+// Satu baris grid New Update Anime, dipakai langsung di LazyColumn.
 @Composable
 internal fun NewEpisodeRow(
     rowItems: List<LatestEpisode>,
     columns: Int,
     onOpen: (String) -> Unit
 ) {
-    val gap = if (columns >= 4) 8.dp else 10.dp
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(gap)
+            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         rowItems.forEach { ep ->
-            NewUpdateCard(ep, columns >= 4, Modifier.weight(1f), onOpen)
+            NewUpdateCard(ep, Modifier.weight(1f), onOpen)
         }
         repeat(columns - rowItems.size) {
             Spacer(modifier = Modifier.weight(1f))

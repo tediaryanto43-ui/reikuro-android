@@ -33,6 +33,7 @@ data class AnimeSummary(
     val status: String,
     val releaseYear: Int? = null,
     val isFeatured: Boolean = false,
+    val rating: Double? = null,
     val genres: List<Genre> = emptyList(),
 )
 
@@ -63,6 +64,9 @@ data class AnimeDetail(
     val releaseYear: Int? = null,
     val episodeCount: Int = 0,
     val bookmarkCount: Int = 0,
+    val rating: Double? = null,
+    val type: String? = null,
+    val studio: String? = null,
     val genres: List<Genre> = emptyList(),
     val schedule: List<ScheduleItem> = emptyList(),
 )
@@ -132,6 +136,7 @@ data class LatestAnime(
     val title: String,
     val slug: String,
     val posterUrl: String? = null,
+    val rating: Double? = null,
 )
 
 // Satu episode terbaru (satu per anime) untuk bagian New Episode.
@@ -144,6 +149,7 @@ data class LatestEpisode(
     val durationSeconds: Int? = null,
     val publishedAt: String,
     val viewCount: Long = 0,
+    val totalViews: Long = 0,
     val anime: LatestAnime,
 )
 

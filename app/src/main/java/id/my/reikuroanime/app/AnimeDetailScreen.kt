@@ -388,8 +388,14 @@ private fun DetailContent(
                         .padding(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    val rate = detail.rating
+                    if (rate != null) RatingChip(rate)
+                    val studioName = detail.studio
+                    if (!studioName.isNullOrBlank()) InfoChip(studioName)
                     val year = detail.releaseYear
                     if (year != null) InfoChip(year.toString())
+                    val typeName = detail.type
+                    if (!typeName.isNullOrBlank()) InfoChip(typeName)
                     InfoChip(statusLabel(detail.status))
                     if (totalViews > 0) InfoChip(fmtCount(totalViews) + " tonton")
                 }
@@ -698,6 +704,45 @@ private fun ScheduleCard(line1: String, line2: String?) {
                 Text(text = line2, color = OnbGold, fontSize = 15.sp)
             }
         }
+    }
+}
+
+@Composable
+private fun DetailStar(color: Color) {
+    Canvas(modifier = Modifier.size(14.dp)) {
+        val cx = size.width / 2f
+        val cy = size.height * 0.53f
+        val r = size.width / 2f
+        val p = androidx.compose.ui.graphics.Path()
+        for (i in 0 until 10) {
+            val rad = if (i % 2 == 0) r else r * 0.42f
+            val ang = -Math.PI / 2.0 + i * Math.PI / 5.0
+            val x = cx + (rad * Math.cos(ang)).toFloat()
+            val y = cy + (rad * Math.sin(ang)).toFloat()
+            if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+        }
+        p.close()
+        drawPath(p, color)
+    }
+}
+
+@Composable
+private fun RatingChip(rating: Double) {
+    val shape = RoundedCornerShape(percent = 50)
+    Row(
+        modifier = Modifier
+            .clip(shape)
+            .background(ChipBg)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        DetailStar(Color(0xFFFFB300))
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = String.format(java.util.Locale.US, "%.1f", rating),
+            color = Color(0xFFE6B450),
+            fontSize = 14.sp
+        )
     }
 }
 
