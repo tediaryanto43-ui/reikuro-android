@@ -1,6 +1,13 @@
 package id.my.reikuroanime.app
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import coil3.request.ImageRequest
+import coil3.size.Precision
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -175,13 +182,13 @@ private fun HeaderIconButton(kind: Int, onClick: () -> Unit) {
     }
 }
 
-// Tanda centang emas untuk akun yang emailnya sudah terverifikasi.
+// Centang biru: hanya untuk akun Premium aktif.
 @Composable
-private fun VerifiedBadge() {
+private fun PremiumBadge() {
     Canvas(modifier = Modifier.size(16.dp)) {
         val w = size.width
         val h = size.height
-        drawCircle(color = HomeGold)
+        drawCircle(color = Color(0xFF2196F3))
         val p = Path().apply {
             moveTo(w * 0.28f, h * 0.52f)
             lineTo(w * 0.44f, h * 0.68f)
@@ -189,7 +196,7 @@ private fun VerifiedBadge() {
         }
         drawPath(
             p,
-            HomeInk,
+            Color.White,
             style = Stroke(width = w * 0.12f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
     }
@@ -198,17 +205,15 @@ private fun VerifiedBadge() {
 @Composable
 internal fun HomeHeader(
     name: String,
-    verified: Boolean,
+    premium: Boolean,
     avatarUrl: String?,
     onSearch: () -> Unit,
     onBell: () -> Unit,
-    bellDot: Boolean = false
+    unread: Int = 0
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(HomeBg)
-            .statusBarsPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -219,6 +224,12 @@ internal fun HomeHeader(
                 .background(HomeGold),
             contentAlignment = Alignment.Center
         ) {
+            Text(
+                text = name.take(1).uppercase(),
+                color = HomeInk,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
             if (avatarUrl != null) {
                 AsyncImage(
                     model = avatarUrl,
@@ -226,18 +237,11 @@ internal fun HomeHeader(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
-            } else {
-                Text(
-                    text = name.take(1).uppercase(),
-                    color = HomeInk,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
-                )
             }
         }
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = homeGreeting(), color = HomeDim, fontSize = 12.sp)
+            Text(text = homeGreeting(), color = Color(0xCCFFFFFF), fontSize = 12.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = name,
@@ -248,9 +252,9 @@ internal fun HomeHeader(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                if (verified) {
+                if (premium) {
                     Spacer(modifier = Modifier.width(6.dp))
-                    VerifiedBadge()
+                    PremiumBadge()
                 }
             }
         }
@@ -258,21 +262,30 @@ internal fun HomeHeader(
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(24.dp))
-                .background(HomeCard)
+                .background(Color(0x801A1A1A))
+                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(24.dp))
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box {
                 HeaderIconButton(1, onBell)
-                if (bellDot) {
+                if (unread > 0) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(top = 8.dp, end = 9.dp)
-                            .size(9.dp)
+                            .padding(top = 3.dp)
                             .clip(CircleShape)
                             .background(HomeGold)
-                    )
+                            .padding(horizontal = 4.dp)
+                    ) {
+                        Text(
+                            text = if (unread > 99) "99+" else unread.toString(),
+                            color = HomeInk,
+                            fontSize = 9.sp,
+                            lineHeight = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
             HeaderIconButton(0, onSearch)
@@ -340,8 +353,11 @@ private fun WatchNowButton(onClick: () -> Unit) {
 
 // Banner: kartu membulat pendek (gambar lebar) yang bisa digeser, titik indikator di bawahnya.
 @Composable
-internal fun FeaturedBanner(items: List<AnimeSummary>, onOpen: (String) -> Unit) {
-    val pagerState = rememberPagerState(pageCount = { items.size })
+internal fun FeaturedBanner(
+    items: List<AnimeSummary>,
+    pagerState: PagerState,
+    onOpen: (String) -> Unit
+) {
     Column(modifier = Modifier.fillMaxWidth()) {
         HorizontalPager(
             state = pagerState,
@@ -429,7 +445,7 @@ internal fun FeaturedBanner(items: List<AnimeSummary>, onOpen: (String) -> Unit)
 }
 
 @Composable
-internal fun SectionTitle(title: String, onSeeAll: (() -> Unit)? = null) {
+internal fun SectionTitle(title: String, onSeeAll: (() -> Unit)? = null, pillLabel: String? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -451,7 +467,22 @@ internal fun SectionTitle(title: String, onSeeAll: (() -> Unit)? = null) {
             fontWeight = FontWeight.Bold
         )
         Spacer(modifier = Modifier.weight(1f))
-        if (onSeeAll != null) {
+        if (onSeeAll != null && pillLabel != null) {
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .border(1.dp, HomeGold, CircleShape)
+                    .clickable(onClick = onSeeAll)
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = pillLabel,
+                    color = HomeGold,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        } else if (onSeeAll != null) {
             Text(
                 text = "See All",
                 color = HomeGold,
@@ -660,6 +691,131 @@ internal fun NewEpisodeGrid(list: List<LatestEpisode>, onOpen: (String) -> Unit)
                     Spacer(modifier = Modifier.weight(1f))
                 }
             }
+        }
+    }
+}
+
+// Ikon mata kecil (digambar Canvas) untuk jumlah views.
+@Composable
+private fun ViewsEye(color: Color, iconSize: androidx.compose.ui.unit.Dp) {
+    Canvas(modifier = Modifier.size(iconSize)) {
+        val w = size.width
+        val h = size.height
+        drawOval(
+            color = color,
+            topLeft = Offset(0f, h * 0.2f),
+            size = Size(w, h * 0.6f),
+            style = Stroke(width = w * 0.12f)
+        )
+        drawCircle(color = color, radius = w * 0.16f, center = Offset(w / 2f, h / 2f))
+    }
+}
+
+// Kartu New Update Anime. compact = true untuk grid 4 kolom (huruf lebih kecil).
+@Composable
+private fun NewUpdateCard(
+    ep: LatestEpisode,
+    compact: Boolean,
+    modifier: Modifier,
+    onOpen: (String) -> Unit
+) {
+    val fresh = (homeAgeSeconds(ep.publishedAt) ?: Long.MAX_VALUE) < 86400L
+    val pad = if (compact) 5.dp else 8.dp
+    val views = java.text.NumberFormat.getInstance(Locale("id", "ID")).format(ep.viewCount)
+    Column(modifier = modifier.clickable { onOpen(ep.anime.slug) }) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(if (compact) 8.dp else 12.dp))
+                .background(HomeCard)
+        ) {
+            RemoteImage(ep.anime.posterUrl ?: ep.thumbnailUrl, Modifier.fillMaxSize())
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color(0xE6000000))
+                        )
+                    )
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(pad)
+            ) {
+                if (fresh) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(HomeGold)
+                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                    ) {
+                        Text(
+                            text = "Updated!",
+                            color = HomeInk,
+                            fontSize = if (compact) 8.sp else 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(3.dp))
+                }
+                Text(
+                    text = "Ep " + ep.number,
+                    color = Color.White,
+                    fontSize = if (compact) 12.sp else 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = homeTimeAgo(ep.publishedAt),
+                    color = Color(0xFFCCCCCC),
+                    fontSize = if (compact) 8.sp else 10.sp,
+                    maxLines = 1
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ViewsEye(Color(0xFFCCCCCC), if (compact) 9.dp else 11.dp)
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text(
+                        text = views,
+                        color = Color(0xFFCCCCCC),
+                        fontSize = if (compact) 8.sp else 10.sp,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(5.dp))
+        Text(
+            text = ep.anime.title,
+            color = Color.White,
+            fontSize = if (compact) 10.sp else 12.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+// Satu baris grid New Update Anime (3 atau 4 kolom), dipakai langsung di LazyColumn.
+@Composable
+internal fun NewEpisodeRow(
+    rowItems: List<LatestEpisode>,
+    columns: Int,
+    onOpen: (String) -> Unit
+) {
+    val gap = if (columns >= 4) 8.dp else 10.dp
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(gap)
+    ) {
+        rowItems.forEach { ep ->
+            NewUpdateCard(ep, columns >= 4, Modifier.weight(1f), onOpen)
+        }
+        repeat(columns - rowItems.size) {
+            Spacer(modifier = Modifier.weight(1f))
         }
     }
 }
@@ -957,6 +1113,59 @@ internal fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                 ) {
                     NavIcon(index, if (active) HomeGold else Color(0xFF8A8A8A))
                 }
+            }
+        }
+    }
+}
+
+// Blok atas Beranda: latar buram mengikuti slide aktif, lalu header dan banner.
+@Composable
+internal fun HomeHero(
+    items: List<AnimeSummary>,
+    onOpen: (String) -> Unit,
+    header: @Composable () -> Unit
+) {
+    val pagerState = rememberPagerState(pageCount = { items.size })
+    val active = items.getOrNull(pagerState.currentPage)
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Box(modifier = Modifier.matchParentSize()) {
+            Crossfade(
+                targetState = active?.let { it.bannerUrl ?: it.posterUrl },
+                animationSpec = tween(500),
+                label = "latar"
+            ) { url ->
+                if (url != null) {
+                    val context = LocalContext.current
+                    val request = remember(url) {
+                        ImageRequest.Builder(context)
+                            .data(url)
+                            .size(32, 32)
+                            .precision(Precision.EXACT)
+                            .memoryCacheKey("bg:" + url)
+                            .build()
+                    }
+                    AsyncImage(
+                        model = request,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0x990C0C0C), Color(0x800C0C0C), HomeBg)
+                        )
+                    )
+            )
+        }
+        Column(modifier = Modifier.fillMaxWidth().statusBarsPadding()) {
+            header()
+            if (items.isNotEmpty()) {
+                FeaturedBanner(items, pagerState, onOpen)
             }
         }
     }

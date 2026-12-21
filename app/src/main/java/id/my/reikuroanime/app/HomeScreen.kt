@@ -1,5 +1,6 @@
 package id.my.reikuroanime.app
 
+import androidx.compose.foundation.layout.statusBarsPadding
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +16,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,7 +56,7 @@ private sealed interface HomeState {
 private suspend fun loadHome(authGate: AuthGate): HomeData = coroutineScope {
     val popular = async { AnimeApi.getAnimeList(limit = 20) }
     val newest = async { AnimeApi.getAnimeList(limit = 12, sort = "newest") }
-    val latest = async { AnimeApi.getLatestEpisodes(12) }
+    val latest = async { AnimeApi.getLatestEpisodes(72) }
     val resume = async {
         try {
             authGate.call { token -> AnimeApi.getContinueWatching(token) }
@@ -89,6 +93,18 @@ fun HomeScreen(
     var reloadKey by remember { mutableStateOf(0) }
     var state by remember { mutableStateOf<HomeState>(HomeState.Loading) }
     var account by remember { mutableStateOf<Account?>(null) }
+    var premium by remember { mutableStateOf(false) }
+
+    // Status Premium untuk centang biru di header.
+    LaunchedEffect(reloadKey) {
+        try {
+            premium = authGate.call { token -> AnimeApi.getAccess(token) }.premiumActive
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Gagal dimuat: centang tidak ditampilkan.
+        }
+    }
 
     LaunchedEffect(reloadKey) {
         state = HomeState.Loading
@@ -117,7 +133,7 @@ fun HomeScreen(
     val name = acc?.displayName?.takeIf { it.isNotBlank() }
         ?: acc?.email?.substringBefore("@")
         ?: "Pengguna"
-    val verified = acc?.emailVerified == true
+    
 
     Box(
         modifier = Modifier
@@ -141,7 +157,8 @@ fun HomeScreen(
             HomeContent(
                 state = state,
                 name = name,
-                verified = verified,
+                premium = premium,
+                avatarUrl = acc?.avatarUrl,
                 unreadCount = unreadCount,
                 onRetry = { reloadKey += 1 },
                 onOpenAnime = onOpenAnime,
@@ -164,7 +181,8 @@ fun HomeScreen(
 private fun HomeContent(
     state: HomeState,
     name: String,
-    verified: Boolean,
+    premium: Boolean,
+    avatarUrl: String?,
     unreadCount: Int,
     onRetry: () -> Unit,
     onOpenAnime: (String) -> Unit,
@@ -172,14 +190,19 @@ private fun HomeContent(
     onSoon: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        HomeHeader(
-            name = name,
-            verified = verified,
-            avatarUrl = null,
-            onSearch = onSoon,
-            onBell = onOpenNotifications,
-            bellDot = unreadCount > 0
-        )
+        val header: @Composable () -> Unit = {
+            HomeHeader(
+                name = name,
+                premium = premium,
+                avatarUrl = avatarUrl,
+                onSearch = onSoon,
+                onBell = onOpenNotifications,
+                unread = unreadCount
+            )
+        }
+        if (state !is HomeState.Ready) {
+            Box(modifier = Modifier.statusBarsPadding()) { header() }
+        }
         when (state) {
             is HomeState.Loading -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -212,7 +235,7 @@ private fun HomeContent(
                     }
                 }
             }
-            is HomeState.Ready -> HomeList(state.data, onOpenAnime, onSoon)
+            is HomeState.Ready -> HomeList(state.data, header, onOpenAnime, onSoon)
         }
     }
 }
@@ -220,11 +243,14 @@ private fun HomeContent(
 @Composable
 private fun HomeList(
     data: HomeData,
+    header: @Composable () -> Unit,
     onOpenAnime: (String) -> Unit,
     onSoon: () -> Unit
 ) {
+    var showAll by rememberSaveable { mutableStateOf(false) }
     val empty = data.featured.isEmpty() && data.latest.isEmpty() && data.newest.isEmpty()
     if (empty) {
+        Box(modifier = Modifier.statusBarsPadding()) { header() }
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(text = "Belum ada anime.", color = Color(0xFF9A9A9A), fontSize = 14.sp)
         }
@@ -232,18 +258,34 @@ private fun HomeList(
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 4.dp, bottom = 112.dp)
+        contentPadding = PaddingValues(bottom = 112.dp)
     ) {
-        if (data.featured.isNotEmpty()) {
-            item { FeaturedBanner(data.featured, onOpenAnime) }
-        }
+        item { HomeHero(data.featured, onOpenAnime, header) }
         if (data.resume.isNotEmpty()) {
             item { SectionTitle("Continue Watching") }
             item { ContinueRow(data.resume, onOpenAnime) }
         }
         if (data.latest.isNotEmpty()) {
-            item { SectionTitle("New Episode", onSoon) }
-            item { NewEpisodeGrid(data.latest, onOpenAnime) }
+            val cols = if (showAll) 3 else 4
+            val shown = if (showAll) data.latest else data.latest.take(12)
+            item { SectionTitle("New Update Anime", onSoon, "Lihat Jadwal") }
+            items(shown.chunked(cols)) { rowItems ->
+                NewEpisodeRow(rowItems, cols, onOpenAnime)
+            }
+            if (data.latest.size > 12) {
+                item {
+                    OutlinedButton(
+                        onClick = { showAll = !showAll },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, HomeGold),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = HomeGold)
+                    ) {
+                        Text(if (showAll) "Tampilkan Sedikit" else "Tampilkan Semua")
+                    }
+                }
+            }
         }
         if (data.popular.isNotEmpty()) {
             item { SectionTitle("Popular Now", onSoon) }
