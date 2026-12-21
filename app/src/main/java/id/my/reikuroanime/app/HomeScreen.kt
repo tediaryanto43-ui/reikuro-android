@@ -262,7 +262,7 @@ private fun HomeList(
     ) {
         item { HomeHero(data.featured, onOpenAnime, header) }
         if (data.resume.isNotEmpty()) {
-            item { SectionTitle("Continue Watching") }
+            item { SectionTitle("Continue Watching", onSoon, "Lihat Lainnya") }
             item { ContinueRow(data.resume, onOpenAnime) }
         }
         if (data.latest.isNotEmpty()) {
