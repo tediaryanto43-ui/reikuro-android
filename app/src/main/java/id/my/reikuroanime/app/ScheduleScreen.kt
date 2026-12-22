@@ -141,7 +141,7 @@ private fun SchDayChip(day: SchDay, count: Int, selected: Boolean, today: Boolea
         Text(day.label, color = if (selected) ink else SchGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         Text(day.dom.toString(), color = ink, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
         Spacer(modifier = Modifier.height(4.dp))
-        Box(modifier = Modifier.height(18.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.height(24.dp), contentAlignment = Alignment.Center) {
             if (today) {
                 Box(
                     modifier = Modifier
@@ -149,12 +149,12 @@ private fun SchDayChip(day: SchDay, count: Int, selected: Boolean, today: Boolea
                         .background(if (selected) Color(0x331A1200) else Color(0x33FFB300))
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
-                    Text("Hari ini", color = if (selected) ink else SchGold, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("Hari ini", color = if (selected) ink else SchGold, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             } else {
                 Text(
                     text = count.toString() + " anime",
-                    color = SchSoft,
+                    color = if (selected) ink else SchSoft,
                     fontSize = 10.sp,
                     maxLines = 1
                 )
