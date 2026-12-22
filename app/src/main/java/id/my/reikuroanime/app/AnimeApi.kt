@@ -95,6 +95,27 @@ data class EpisodeListResponse(
     val items: List<Episode> = emptyList(),
 )
 
+// Satu anime di Perpustakaan (dari GET /me/bookmarks).
+@Serializable
+data class BookmarkEntry(
+    val id: String,
+    val title: String,
+    val slug: String,
+    val posterUrl: String? = null,
+    val status: String = "",
+    val rating: Double? = null,
+    val totalEpisodes: Int? = null,
+    val latestEpisode: Int? = null,
+    val airing: Boolean = false,
+)
+
+@Serializable
+data class BookmarkListResponse(
+    val status: String = "",
+    val total: Int = 0,
+    val items: List<BookmarkEntry> = emptyList(),
+)
+
 @Serializable
 data class BookmarkResponse(
     val status: String = "",
@@ -309,6 +330,15 @@ object AnimeApi {
         }
         authCheck(response)
         return response.body<BookmarkResponse>().bookmarked
+    }
+
+    suspend fun getBookmarks(accessToken: String): List<BookmarkEntry> {
+        val response = client.get("$BASE_URL/me/bookmarks") {
+            parameter("limit", 50)
+            header(HttpHeaders.Authorization, "Bearer $accessToken")
+        }
+        authCheck(response)
+        return response.body<BookmarkListResponse>().items
     }
 
     // Saldo token dan status premium akun yang sedang masuk.
