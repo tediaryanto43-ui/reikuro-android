@@ -129,6 +129,24 @@ data class AnimeProgressResponse(
     val items: List<EpisodeProgressItem> = emptyList(),
 )
 
+// Satu entri jadwal tayang (dari GET /schedules). dayOfWeek: 1 = Senin sampai 7 = Minggu.
+@Serializable
+data class ScheduleEntry(
+    val dayOfWeek: Int,
+    val airTime: String,
+    val delayMinutes: Int? = null,
+    val animeId: String = "",
+    val title: String,
+    val slug: String,
+    val posterUrl: String? = null,
+)
+
+@Serializable
+data class ScheduleResponse(
+    val status: String = "",
+    val items: List<ScheduleEntry> = emptyList(),
+)
+
 // Anime induk pada daftar episode terbaru.
 @Serializable
 data class LatestAnime(
@@ -231,6 +249,12 @@ object AnimeApi {
         }
         checkOk(response, "Daftar anime tidak ditemukan.")
         return response.body()
+    }
+
+    suspend fun getSchedules(): List<ScheduleEntry> {
+        val response = client.get("$BASE_URL/schedules")
+        checkOk(response, "Jadwal tidak ditemukan.")
+        return response.body<ScheduleResponse>().items
     }
 
     suspend fun getAnime(slug: String): AnimeDetail {

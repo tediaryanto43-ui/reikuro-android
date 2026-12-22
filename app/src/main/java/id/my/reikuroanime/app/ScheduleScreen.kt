@@ -1,0 +1,347 @@
+package id.my.reikuroanime.app
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
+import kotlinx.coroutines.CancellationException
+
+private val SchBg = Color(0xFF0C0C0C)
+private val SchGold = Color(0xFFFFB300)
+private val SchCard = Color(0xFF1A1A1A)
+private val SchSoft = Color(0xFF9A9A9A)
+private val SchLine = Color(0xFF333A46)
+private val SchGreen = Color(0xFF4CAF50)
+private val SchRed = Color(0xFFE53935)
+
+private class SchDay(val iso: Int, val dom: Int, val label: String)
+
+private val SchNames = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min")
+
+private fun schWib(): Calendar = Calendar.getInstance(TimeZone.getTimeZone("Asia/Jakarta"))
+
+private fun schDays(): List<SchDay> {
+    val base = schWib()
+    return (0 until 7).map { i ->
+        val c = base.clone() as Calendar
+        c.add(Calendar.DAY_OF_MONTH, i)
+        val dow = c.get(Calendar.DAY_OF_WEEK)
+        val iso = if (dow == Calendar.SUNDAY) 7 else dow - 1
+        SchDay(iso, c.get(Calendar.DAY_OF_MONTH), SchNames[iso - 1])
+    }
+}
+
+private fun schMinutes(hhmm: String): Int? {
+    val p = hhmm.split(":")
+    if (p.size != 2) return null
+    val h = p[0].toIntOrNull() ?: return null
+    val m = p[1].toIntOrNull() ?: return null
+    return h * 60 + m
+}
+
+private fun schShowTime(airTime: String, delay: Int): String {
+    val base = schMinutes(airTime) ?: return ""
+    val total = (base + delay) % 1440
+    return String.format(Locale.US, "%02d:%02d", total / 60, total % 60)
+}
+
+@Composable
+private fun SchClock(color: Color, iconSize: androidx.compose.ui.unit.Dp) {
+    Canvas(modifier = Modifier.size(iconSize)) {
+        val w = size.width
+        val c = Offset(w / 2f, size.height / 2f)
+        val sw = w * 0.11f
+        drawCircle(color = color, radius = w / 2f - sw, center = c, style = Stroke(width = sw))
+        drawLine(color, c, Offset(c.x, c.y - w * 0.28f), strokeWidth = sw, cap = StrokeCap.Round)
+        drawLine(color, c, Offset(c.x + w * 0.2f, c.y), strokeWidth = sw, cap = StrokeCap.Round)
+    }
+}
+
+@Composable
+private fun SchDayChip(day: SchDay, count: Int, selected: Boolean, today: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    var m = Modifier
+        .width(66.dp)
+        .clip(shape)
+    m = if (selected) {
+        m.background(SchGold)
+    } else if (today) {
+        m.border(1.5.dp, SchGold, shape)
+    } else {
+        m.border(1.dp, SchLine, shape)
+    }
+    val ink = if (selected) Color(0xFF1A1200) else Color.White
+    Column(
+        modifier = m.clickable(onClick = onClick).padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(day.label, color = if (selected) ink else SchGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(day.dom.toString(), color = ink, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+        Text(
+            text = count.toString() + " anime",
+            color = if (selected) ink else SchSoft,
+            fontSize = 10.sp,
+            maxLines = 1
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        if (today) {
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (selected) Color(0x331A1200) else Color(0x33FFB300))
+                    .padding(horizontal = 6.dp, vertical = 1.dp)
+            ) {
+                Text("Hari ini", color = if (selected) ink else SchGold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+        } else {
+            Spacer(modifier = Modifier.height(15.dp))
+        }
+    }
+}
+
+@Composable
+private fun SchRow(entry: ScheduleEntry, aired: Boolean, onOpen: (String) -> Unit) {
+    val badgeColor = if (aired) SchGreen else SchRed
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .padding(start = 12.dp, end = 16.dp)
+    ) {
+        Column(modifier = Modifier.width(54.dp).padding(top = 12.dp)) {
+            Text(entry.airTime, color = SchGold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text("WIB", color = SchGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
+        Canvas(modifier = Modifier.width(20.dp).fillMaxHeight()) {
+            val x = size.width / 2f
+            drawLine(SchGold, Offset(x, 0f), Offset(x, size.height), strokeWidth = 3f)
+            drawCircle(SchGold, radius = 6.dp.toPx(), center = Offset(x, 22.dp.toPx()))
+        }
+        Box(modifier = Modifier.weight(1f).padding(start = 6.dp, bottom = 14.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(SchCard)
+                    .clickable { onOpen(entry.slug) }
+                    .padding(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(66.dp)
+                        .aspectRatio(2f / 3f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(SchLine)
+                ) {
+                    RemoteImage(entry.posterUrl, Modifier.fillMaxSize())
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(badgeColor.copy(alpha = 0.18f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(badgeColor))
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = if (aired) "Sudah tayang" else "Belum tayang",
+                            color = badgeColor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = entry.title,
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val delay = entry.delayMinutes
+                    if (delay != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(Color(0x33FFB300))
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SchClock(SchGold, 13.dp)
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "~ " + schShowTime(entry.airTime, delay),
+                                color = SchGold,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ScheduleScreen(onOpenAnime: (String) -> Unit) {
+    var items by remember { mutableStateOf<List<ScheduleEntry>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var reload by remember { mutableIntStateOf(0) }
+    var selected by rememberSaveable { mutableIntStateOf(0) }
+
+    LaunchedEffect(reload) {
+        items = null
+        error = null
+        try {
+            items = AnimeApi.getSchedules()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e.message ?: "Gagal memuat jadwal."
+        }
+    }
+
+    val days = remember { schDays() }
+    val now = schWib()
+    val nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+
+    Column(modifier = Modifier.fillMaxSize().background(SchBg).statusBarsPadding()) {
+        Text(
+            text = "JADWAL ANIME",
+            color = Color.White,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.ExtraBold,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp)
+        )
+        val list = items
+        when {
+            error != null -> {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(error ?: "", color = SchSoft, fontSize = 14.sp, textAlign = TextAlign.Center)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = { reload += 1 },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SchGold,
+                            contentColor = Color(0xFF1A1200)
+                        )
+                    ) { Text("Coba lagi") }
+                }
+            }
+            list == null -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = SchGold)
+                }
+            }
+            else -> {
+                val day = days[selected.coerceIn(0, 6)]
+                val shown = list
+                    .filter { it.dayOfWeek == day.iso }
+                    .sortedWith(compareBy({ it.airTime }, { it.title }))
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 130.dp)
+                ) {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            days.forEachIndexed { i, d ->
+                                SchDayChip(
+                                    day = d,
+                                    count = list.count { it.dayOfWeek == d.iso },
+                                    selected = i == selected,
+                                    today = i == 0,
+                                    onClick = { selected = i }
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(SchGold))
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+                    if (shown.isEmpty()) {
+                        item {
+                            Text(
+                                text = "Belum ada jadwal di hari ini.",
+                                color = SchSoft,
+                                fontSize = 14.sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(top = 40.dp)
+                            )
+                        }
+                    } else {
+                        items(shown) { entry ->
+                            val t = schMinutes(entry.airTime)
+                            val aired = selected == 0 && t != null && nowMin >= t
+                            SchRow(entry, aired, onOpenAnime)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -140,7 +140,11 @@ fun HomeScreen(
             .fillMaxSize()
             .background(HomeBg)
     ) {
-        if (tab == 4) {
+        if (tab == 1) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                ScheduleScreen(onOpenAnime = onOpenAnime)
+            }
+        } else if (tab == 4) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -163,14 +167,15 @@ fun HomeScreen(
                 onRetry = { reloadKey += 1 },
                 onOpenAnime = onOpenAnime,
                 onOpenNotifications = onOpenNotifications,
-                onSoon = soon
+                onSoon = soon,
+                onOpenSchedule = { tab = 1 }
             )
         }
         Box(modifier = Modifier.align(Alignment.BottomCenter)) {
             HomeBottomBar(
                 selected = tab,
                 onSelect = { index ->
-                    if (index == 0 || index == 4) tab = index else soon()
+                    if (index == 0 || index == 1 || index == 4) tab = index else soon()
                 }
             )
         }
@@ -187,7 +192,8 @@ private fun HomeContent(
     onRetry: () -> Unit,
     onOpenAnime: (String) -> Unit,
     onOpenNotifications: () -> Unit,
-    onSoon: () -> Unit
+    onSoon: () -> Unit,
+    onOpenSchedule: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         val header: @Composable () -> Unit = {
@@ -235,7 +241,7 @@ private fun HomeContent(
                     }
                 }
             }
-            is HomeState.Ready -> HomeList(state.data, header, onOpenAnime, onSoon)
+            is HomeState.Ready -> HomeList(state.data, header, onOpenAnime, onSoon, onOpenSchedule)
         }
     }
 }
@@ -245,7 +251,8 @@ private fun HomeList(
     data: HomeData,
     header: @Composable () -> Unit,
     onOpenAnime: (String) -> Unit,
-    onSoon: () -> Unit
+    onSoon: () -> Unit,
+    onOpenSchedule: () -> Unit
 ) {
     var showAll by rememberSaveable { mutableStateOf(false) }
     val empty = data.featured.isEmpty() && data.latest.isEmpty() && data.newest.isEmpty()
@@ -268,7 +275,7 @@ private fun HomeList(
         if (data.latest.isNotEmpty()) {
             val cols = 3
             val shown = if (showAll) data.latest else data.latest.take(12)
-            item { SectionTitle("New Update Anime", onSoon, "Lihat Jadwal") }
+            item { SectionTitle("New Update Anime", onOpenSchedule, "Lihat Jadwal") }
             items(shown.chunked(cols)) { rowItems ->
                 NewEpisodeRow(rowItems, cols, onOpenAnime)
             }
