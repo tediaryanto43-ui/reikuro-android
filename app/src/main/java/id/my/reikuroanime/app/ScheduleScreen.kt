@@ -106,6 +106,21 @@ private fun SchClock(color: Color, iconSize: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
+private fun SchPlusMinus(color: Color, iconSize: androidx.compose.ui.unit.Dp) {
+    Canvas(modifier = Modifier.size(iconSize)) {
+        val w = size.width
+        val h = size.height
+        val sw = w * 0.16f
+        val cx = w / 2f
+        val arm = w * 0.32f
+        val py = h * 0.36f
+        drawLine(color, Offset(cx - arm, py), Offset(cx + arm, py), strokeWidth = sw, cap = StrokeCap.Butt)
+        drawLine(color, Offset(cx, py - arm), Offset(cx, py + arm), strokeWidth = sw, cap = StrokeCap.Butt)
+        drawLine(color, Offset(cx - arm, h * 0.9f), Offset(cx + arm, h * 0.9f), strokeWidth = sw, cap = StrokeCap.Butt)
+    }
+}
+
+@Composable
 private fun SchDayChip(day: SchDay, count: Int, selected: Boolean, today: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(18.dp)
     var m = Modifier
@@ -125,24 +140,25 @@ private fun SchDayChip(day: SchDay, count: Int, selected: Boolean, today: Boolea
     ) {
         Text(day.label, color = if (selected) ink else SchGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         Text(day.dom.toString(), color = ink, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
-        Text(
-            text = count.toString() + " anime",
-            color = if (selected) ink else SchSoft,
-            fontSize = 10.sp,
-            maxLines = 1
-        )
         Spacer(modifier = Modifier.height(4.dp))
-        if (today) {
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(if (selected) Color(0x331A1200) else Color(0x33FFB300))
-                    .padding(horizontal = 6.dp, vertical = 1.dp)
-            ) {
-                Text("Hari ini", color = if (selected) ink else SchGold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Box(modifier = Modifier.height(18.dp), contentAlignment = Alignment.Center) {
+            if (today) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(if (selected) Color(0x331A1200) else Color(0x33FFB300))
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                ) {
+                    Text("Hari ini", color = if (selected) ink else SchGold, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+            } else {
+                Text(
+                    text = count.toString() + " anime",
+                    color = SchSoft,
+                    fontSize = 10.sp,
+                    maxLines = 1
+                )
             }
-        } else {
-            Spacer(modifier = Modifier.height(15.dp))
         }
     }
 }
@@ -223,8 +239,10 @@ private fun SchRow(entry: ScheduleEntry, aired: Boolean, onOpen: (String) -> Uni
                         ) {
                             SchClock(SchGold, 13.dp)
                             Spacer(modifier = Modifier.width(5.dp))
+                            SchPlusMinus(SchGold, 16.dp)
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "~ " + schShowTime(entry.airTime, delay),
+                                text = schShowTime(entry.airTime, delay),
                                 color = SchGold,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
