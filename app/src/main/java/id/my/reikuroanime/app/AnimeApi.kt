@@ -232,6 +232,15 @@ data class ContinueResponse(
     val items: List<WatchItem> = emptyList(),
 )
 
+@Serializable
+data class HistoryResponse(
+    val status: String = "",
+    val page: Int = 1,
+    val limit: Int = 20,
+    val total: Int = 0,
+    val items: List<WatchItem> = emptyList(),
+)
+
 object AnimeApi {
     private val client = HttpClient(OkHttp) {
         install(ContentNegotiation) {
@@ -339,6 +348,16 @@ object AnimeApi {
         }
         authCheck(response)
         return response.body<BookmarkListResponse>().items
+    }
+
+    // Riwayat tonton, terbaru dulu, per halaman.
+    suspend fun getHistory(accessToken: String, page: Int): HistoryResponse {
+        val response = client.get("$BASE_URL/me/history") {
+            parameter("page", page)
+            header(HttpHeaders.Authorization, "Bearer $accessToken")
+        }
+        authCheck(response)
+        return response.body()
     }
 
     // Saldo token dan status premium akun yang sedang masuk.

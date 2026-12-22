@@ -90,6 +90,7 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     var tab by rememberSaveable { mutableStateOf(0) }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
     var reloadKey by remember { mutableStateOf(0) }
     var state by remember { mutableStateOf<HomeState>(HomeState.Loading) }
     var account by remember { mutableStateOf<Account?>(null) }
@@ -140,7 +141,9 @@ fun HomeScreen(
             .fillMaxSize()
             .background(HomeBg)
     ) {
-        if (tab == 3) {
+        if (showHistory) {
+            HistoryScreen(authGate = authGate, onOpenAnime = onOpenAnime, onBack = { showHistory = false })
+        } else if (tab == 3) {
             Box(modifier = Modifier.fillMaxSize()) {
                 LibraryScreen(authGate = authGate, onOpenAnime = onOpenAnime)
             }
@@ -172,10 +175,11 @@ fun HomeScreen(
                 onOpenAnime = onOpenAnime,
                 onOpenNotifications = onOpenNotifications,
                 onSoon = soon,
-                onOpenSchedule = { tab = 1 }
+                onOpenSchedule = { tab = 1 },
+                onOpenHistory = { showHistory = true }
             )
         }
-        Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+        if (!showHistory) Box(modifier = Modifier.align(Alignment.BottomCenter)) {
             HomeBottomBar(
                 selected = tab,
                 onSelect = { index ->
@@ -197,7 +201,8 @@ private fun HomeContent(
     onOpenAnime: (String) -> Unit,
     onOpenNotifications: () -> Unit,
     onSoon: () -> Unit,
-    onOpenSchedule: () -> Unit
+    onOpenSchedule: () -> Unit,
+    onOpenHistory: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         val header: @Composable () -> Unit = {
@@ -245,7 +250,7 @@ private fun HomeContent(
                     }
                 }
             }
-            is HomeState.Ready -> HomeList(state.data, header, onOpenAnime, onSoon, onOpenSchedule)
+            is HomeState.Ready -> HomeList(state.data, header, onOpenAnime, onSoon, onOpenSchedule, onOpenHistory)
         }
     }
 }
@@ -256,7 +261,8 @@ private fun HomeList(
     header: @Composable () -> Unit,
     onOpenAnime: (String) -> Unit,
     onSoon: () -> Unit,
-    onOpenSchedule: () -> Unit
+    onOpenSchedule: () -> Unit,
+    onOpenHistory: () -> Unit
 ) {
     var showAll by rememberSaveable { mutableStateOf(false) }
     val empty = data.featured.isEmpty() && data.latest.isEmpty() && data.newest.isEmpty()
@@ -273,7 +279,7 @@ private fun HomeList(
     ) {
         item { HomeHero(data.featured, onOpenAnime, header) }
         if (data.resume.isNotEmpty()) {
-            item { SectionTitle("Continue Watching", onSoon, "Lihat Lainnya") }
+            item { SectionTitle("Continue Watching", onOpenHistory, "Lihat Lainnya") }
             item { ContinueRow(data.resume, onOpenAnime) }
         }
         if (data.latest.isNotEmpty()) {
