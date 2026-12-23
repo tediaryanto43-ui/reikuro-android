@@ -39,7 +39,7 @@ import kotlinx.coroutines.coroutineScope
 
 private class HomeData(
     val featured: List<AnimeSummary>,
-    val popular: List<AnimeSummary>,
+    val popular: List<PopularAnime>,
     val trending: List<AnimeSummary>,
     val newest: List<AnimeSummary>,
     val latest: List<LatestEpisode>,
@@ -57,6 +57,15 @@ private suspend fun loadHome(authGate: AuthGate): HomeData = coroutineScope {
     val popular = async { AnimeApi.getAnimeList(limit = 20) }
     val newest = async { AnimeApi.getAnimeList(limit = 12, sort = "newest") }
     val latest = async { AnimeApi.getLatestEpisodes(72) }
+    val popularNow = async {
+        try {
+            PopularApi.getPopular()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList<PopularAnime>()
+        }
+    }
     val resume = async {
         try {
             authGate.call { token -> AnimeApi.getContinueWatching(token) }
@@ -70,7 +79,7 @@ private suspend fun loadHome(authGate: AuthGate): HomeData = coroutineScope {
     val featured = items.filter { it.isFeatured }.ifEmpty { items }.take(5)
     HomeData(
         featured = featured,
-        popular = items.take(10),
+        popular = popularNow.await(),
         trending = items.take(5),
         newest = newest.await().items,
         latest = latest.await(),
@@ -312,8 +321,7 @@ private fun HomeList(
             }
         }
         if (data.popular.isNotEmpty()) {
-            item { SectionTitle("Popular Now", onSoon) }
-            item { PopularRow(data.popular, onOpenAnime) }
+            item { PopularSection(data.popular, onOpenAnime) }
         }
         if (data.trending.isNotEmpty()) {
             item { SectionTitle("Trending This Week", onSoon) }
