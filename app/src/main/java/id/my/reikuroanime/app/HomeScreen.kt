@@ -91,6 +91,7 @@ fun HomeScreen(
     val context = LocalContext.current
     var tab by rememberSaveable { mutableStateOf(0) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
+    var showSearch by rememberSaveable { mutableStateOf(false) }
     var reloadKey by remember { mutableStateOf(0) }
     var state by remember { mutableStateOf<HomeState>(HomeState.Loading) }
     var account by remember { mutableStateOf<Account?>(null) }
@@ -141,7 +142,9 @@ fun HomeScreen(
             .fillMaxSize()
             .background(HomeBg)
     ) {
-        if (showHistory) {
+        if (showSearch) {
+            SearchScreen(authGate = authGate, onOpenAnime = onOpenAnime, onBack = { showSearch = false })
+        } else if (showHistory) {
             HistoryScreen(authGate = authGate, onOpenAnime = onOpenAnime, onBack = { showHistory = false })
         } else if (tab == 3) {
             Box(modifier = Modifier.fillMaxSize()) {
@@ -176,10 +179,11 @@ fun HomeScreen(
                 onOpenNotifications = onOpenNotifications,
                 onSoon = soon,
                 onOpenSchedule = { tab = 1 },
-                onOpenHistory = { showHistory = true }
+                onOpenHistory = { showHistory = true },
+                onOpenSearch = { showSearch = true }
             )
         }
-        if (!showHistory) Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+        if (!showHistory && !showSearch) Box(modifier = Modifier.align(Alignment.BottomCenter)) {
             HomeBottomBar(
                 selected = tab,
                 onSelect = { index ->
@@ -201,6 +205,7 @@ private fun HomeContent(
     onOpenAnime: (String) -> Unit,
     onOpenNotifications: () -> Unit,
     onSoon: () -> Unit,
+    onOpenSearch: () -> Unit,
     onOpenSchedule: () -> Unit,
     onOpenHistory: () -> Unit
 ) {
@@ -210,7 +215,7 @@ private fun HomeContent(
                 name = name,
                 premium = premium,
                 avatarUrl = avatarUrl,
-                onSearch = onSoon,
+                onSearch = onOpenSearch,
                 onBell = onOpenNotifications,
                 unread = unreadCount
             )

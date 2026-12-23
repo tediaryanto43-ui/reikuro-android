@@ -25,6 +25,7 @@ data class Genre(
 
 @Serializable
 data class AnimeSummary(
+    val totalEpisodes: Int? = null,
     val id: String,
     val title: String,
     val slug: String,
@@ -241,6 +242,20 @@ data class HistoryResponse(
     val items: List<WatchItem> = emptyList(),
 )
 
+@Serializable
+data class UserResult(
+    val publicId: Int,
+    val displayName: String? = null,
+    val avatarUrl: String? = null,
+    val level: Int = 1,
+)
+
+@Serializable
+data class UserSearchResponse(
+    val status: String = "",
+    val items: List<UserResult> = emptyList(),
+)
+
 object AnimeApi {
     private val client = HttpClient(OkHttp) {
         install(ContentNegotiation) {
@@ -358,6 +373,24 @@ object AnimeApi {
         }
         authCheck(response)
         return response.body()
+    }
+
+    suspend fun searchAnime(q: String): AnimeListResponse {
+        val response = client.get("$BASE_URL/anime") {
+            parameter("q", q)
+            parameter("limit", 50)
+        }
+        checkOk(response, "Anime tidak ditemukan.")
+        return response.body()
+    }
+
+    suspend fun searchUsers(accessToken: String, q: String): List<UserResult> {
+        val response = client.get("$BASE_URL/users/search") {
+            parameter("q", q)
+            header(HttpHeaders.Authorization, "Bearer $accessToken")
+        }
+        authCheck(response)
+        return response.body<UserSearchResponse>().items
     }
 
     // Saldo token dan status premium akun yang sedang masuk.
