@@ -150,6 +150,8 @@ fun HomeScreen(
             Box(modifier = Modifier.fillMaxSize()) {
                 LibraryScreen(authGate = authGate, onOpenAnime = onOpenAnime)
             }
+        } else if (tab == 2) {
+            ExploreScreen(onOpenAnime = onOpenAnime)
         } else if (tab == 1) {
             Box(modifier = Modifier.fillMaxSize()) {
                 ScheduleScreen(onOpenAnime = onOpenAnime)
@@ -187,7 +189,7 @@ fun HomeScreen(
             HomeBottomBar(
                 selected = tab,
                 onSelect = { index ->
-                    if (index == 0 || index == 1 || index == 3 || index == 4) tab = index else soon()
+                    if (index in 0..4) tab = index else soon()
                 }
             )
         }
