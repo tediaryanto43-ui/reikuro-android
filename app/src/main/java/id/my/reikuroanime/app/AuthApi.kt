@@ -95,9 +95,6 @@ object AuthApi {
         return response.body()
     }
 
-    suspend fun register(email: String, password: String): SessionResponse =
-        authCall("/auth/register", email, password)
-
     suspend fun login(email: String, password: String): SessionResponse =
         authCall("/auth/login", email, password)
 
