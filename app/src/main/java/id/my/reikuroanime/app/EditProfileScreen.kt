@@ -1,25 +1,37 @@
 package id.my.reikuroanime.app
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,22 +39,36 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
-// Halaman Edit Profil (versi awal): hanya mengganti Gelar.
-// Nama, foto, dan bio belum ada di server, jadi belum ditampilkan.
+private val EpNameRule = Regex("^[A-Za-z0-9 ]{2,50}$")
+private val EpUserRule = Regex("^[a-z0-9._]{3,20}$")
+
 @Composable
 fun EditProfileScreen(
     authGate: AuthGate,
@@ -50,133 +76,442 @@ fun EditProfileScreen(
     onChanged: () -> Unit
 ) {
     val context = LocalContext.current
-    val animate = remember { SettingsStore(context).isNametagAnimOn() }
+    val scope = rememberCoroutineScope()
     var reloadKey by remember { mutableStateOf(0) }
-    var loading by remember { mutableStateOf(true) }
+    var profile by remember { mutableStateOf<EditProfile?>(null) }
     var failed by remember { mutableStateOf(false) }
-    var exp by remember { mutableStateOf<ProfileExpResponse?>(null) }
-    var showTitles by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf("") }
+    var bio by remember { mutableStateOf("") }
+    var hideOnline by remember { mutableStateOf(false) }
+    var showEmail by remember { mutableStateOf(false) }
+    var sheet by remember { mutableStateOf("") }
 
-    BackHandler(enabled = !showTitles) { onBack() }
+    fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+    fun fill(p: EditProfile) {
+        profile = p
+        name = p.displayName ?: ""
+        username = p.username ?: ""
+        bio = p.bio ?: ""
+        hideOnline = p.hideOnline
+    }
+
+    BackHandler { onBack() }
 
     LaunchedEffect(reloadKey) {
-        loading = true
         failed = false
         try {
-            exp = authGate.call { token -> ProfileApi.getExp(token) }
+            fill(authGate.call { token -> EditProfileApi.get(token) })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             failed = true
         }
-        loading = false
+    }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null && !busy) {
+            busy = true
+            scope.launch {
+                try {
+                    val jpeg = EditProfileApi.shrinkPhoto(context, uri)
+                    if (jpeg == null) {
+                        toast("Foto tidak bisa dibaca.")
+                    } else {
+                        profile = authGate.call { token -> EditProfileApi.uploadAvatar(token, jpeg) }
+                        onChanged()
+                        toast("Foto diganti")
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    toast(if (e is ApiException) e.message ?: "Gagal" else "Gagal mengunggah. Periksa koneksi.")
+                }
+                busy = false
+            }
+        }
+    }
+
+    fun save() {
+        val old = profile ?: return
+        if (busy) return
+        if (name.isBlank()) {
+            toast("Kolom nama wajib di isi")
+            return
+        }
+        val changes = EditProfilePatch(
+            displayName = name.takeIf { it != (old.displayName ?: "") },
+            username = username.takeIf { it != (old.username ?: "") },
+            bio = bio.takeIf { it != (old.bio ?: "") },
+            hideOnline = hideOnline.takeIf { it != old.hideOnline }
+        )
+        if (changes == EditProfilePatch()) {
+            toast("Tidak ada perubahan")
+            return
+        }
+        busy = true
+        scope.launch {
+            try {
+                fill(authGate.call { token -> EditProfileApi.save(token, changes) })
+                onChanged()
+                toast("Profil disimpan")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast(if (e is ApiException) e.message ?: "Gagal" else "Gagal menyimpan. Periksa koneksi.")
+            }
+            busy = false
+        }
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(HomeBg)
+            .background(BlueTheme.Bg)
             .pointerInput(Unit) { detectTapGestures { } }
-            .statusBarsPadding()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        val p = profile
+        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onBack),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(BlueTheme.Royal, BlueTheme.Panel, BlueTheme.Bg)))
+                    .statusBarsPadding()
             ) {
-                Canvas(modifier = Modifier.size(22.dp)) {
-                    val w = size.width
-                    val h = size.height
-                    val sw = 2.5.dp.toPx()
-                    drawLine(Color.White, Offset(w * 0.85f, h * 0.5f), Offset(w * 0.15f, h * 0.5f), sw, StrokeCap.Round)
-                    drawLine(Color.White, Offset(w * 0.15f, h * 0.5f), Offset(w * 0.45f, h * 0.2f), sw, StrokeCap.Round)
-                    drawLine(Color.White, Offset(w * 0.15f, h * 0.5f), Offset(w * 0.45f, h * 0.8f), sw, StrokeCap.Round)
-                }
-            }
-            Text(
-                text = "Edit Profil",
-                color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            if (loading && exp == null) {
-                Box(modifier = Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = HomeGold)
-                }
-            } else if (failed && exp == null) {
-                Text(text = "Gagal memuat gelar.", color = HomeDim, fontSize = 14.sp)
-                TextButton(
-                    onClick = { reloadKey += 1 },
-                    colors = ButtonDefaults.textButtonColors(contentColor = HomeGold)
-                ) { Text("Coba lagi") }
-            } else {
-                val title = exp?.activeTitle
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(HomeCard)
-                        .border(1.dp, Color(0xFF163A5F), RoundedCornerShape(16.dp))
-                        .clickable { showTitles = true }
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = "Gelar", color = HomeDim, fontSize = 12.sp)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (title != null && title.name.isNotBlank()) {
-                            TitleNametag(
-                                titleId = title.id,
-                                name = title.name,
-                                animate = animate,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                        } else {
-                            Text(
-                                text = "Pilih Gelar",
-                                color = HomeGold,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                    Box(
+                        modifier = Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onBack),
+                        contentAlignment = Alignment.Center
+                    ) { EpBackIcon() }
+                    Text("Edit Profil", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    EpCameraButton { toast("Segera hadir") }
+                    Spacer(Modifier.width(8.dp))
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 64.dp, bottom = 20.dp)
+                        .size(112.dp)
+                ) {
+                    RemoteImage(
+                        url = p?.avatarUrl,
+                        modifier = Modifier.fillMaxSize().clip(CircleShape).border(2.dp, BlueTheme.Cyan, CircleShape)
+                    )
+                    Box(modifier = Modifier.align(Alignment.BottomEnd)) {
+                        EpCameraButton {
+                            if (p != null && !busy) {
+                                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            }
                         }
-                        TitleChevron(HomeGold, Modifier.size(width = 12.dp, height = 12.dp))
                     }
                 }
-                Text(
-                    text = "Ketuk untuk memilih gelar yang sudah terbuka.",
-                    color = HomeDim,
-                    fontSize = 12.sp
-                )
+            }
+
+            if (p == null) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (failed) {
+                        Text("Gagal memuat profil.", color = BlueTheme.Soft, fontSize = 14.sp)
+                        TextButton(onClick = { reloadKey += 1 }) { Text("Coba lagi", color = BlueTheme.Cyan) }
+                    } else {
+                        CircularProgressIndicator(color = BlueTheme.Cyan)
+                    }
+                }
+            } else {
+                EpSection("Identitas") {
+                    EpRow("Nama", name.ifBlank { "Belum diisi" }) { sheet = "name" }
+                    EpLine()
+                    EpRow("Username", "@$username") { sheet = "username" }
+                    EpLine()
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Email", color = Color.White, fontSize = 15.sp)
+                        Text(
+                            text = if (showEmail) p.email else "********",
+                            color = BlueTheme.Soft,
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(1f).padding(start = 12.dp)
+                        )
+                        Box(
+                            modifier = Modifier.size(40.dp).clip(CircleShape).clickable { showEmail = !showEmail },
+                            contentAlignment = Alignment.Center
+                        ) { EpEyeIcon(showEmail) }
+                    }
+                    EpLine()
+                    EpRow("Bio", bio.ifBlank { "Belum diisi" }) { sheet = "bio" }
+                }
+                EpSection("Privasi") {
+                    EpRow("Nonaktifkan Status online", if (hideOnline) "Aktif" else "Nonaktif") { sheet = "online" }
+                }
+                EpSection("Edit lainnya") {
+                    EpRow("Plat Level Custom", "Segera hadir") { toast("Segera hadir") }
+                    EpLine()
+                    EpRow("Plat gelar custom", "Segera hadir") { toast("Segera hadir") }
+                    EpLine()
+                    EpRow("Dekorasi Profil dll", "Segera hadir") { toast("Segera hadir") }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+
+        if (p != null) {
+            val source = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .height(48.dp)
+                    .bluePress(source)
+                    .blueGlossy()
+                    .clickable(interactionSource = source, indication = null, enabled = !busy) { save() },
+                contentAlignment = Alignment.Center
+            ) {
+                if (busy) {
+                    CircularProgressIndicator(color = Color.White, modifier = Modifier.size(22.dp))
+                } else {
+                    Text("SIMPAN", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }
 
-    if (showTitles) {
-        TitlePickerDialog(
-            authGate = authGate,
-            onClose = { showTitles = false },
-            onChanged = {
-                showTitles = false
-                reloadKey += 1
-                onChanged()
+    val current = profile
+    if (sheet.isNotEmpty() && current != null) {
+        val kind = sheet
+        var draft by remember(kind) {
+            mutableStateOf(if (kind == "name") name else if (kind == "username") username else bio)
+        }
+        val locked = kind == "username" && current.usernameNextChangeAt != null
+
+        fun done() {
+            if (kind == "name") {
+                val value = draft.trim()
+                if (value.isEmpty()) {
+                    toast("Kolom nama wajib di isi")
+                    return
+                }
+                if (value != current.displayName && !EpNameRule.matches(value)) {
+                    toast("Nama 2-50 karakter: huruf biasa, angka, dan spasi.")
+                    return
+                }
+                name = value
+            } else if (kind == "username" && !locked) {
+                if (draft.isNotEmpty() && draft != current.username && !EpUserRule.matches(draft)) {
+                    toast("Username 3-20 karakter: huruf kecil, angka, titik, garis bawah.")
+                    return
+                }
+                username = draft
+            } else if (kind == "bio") {
+                bio = draft.trim()
             }
+            sheet = ""
+        }
+
+        Dialog(
+            onDismissRequest = { sheet = "" },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { sheet = "" } },
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .blueGlass()
+                        .pointerInput(Unit) { detectTapGestures { } }
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { sheet = "" }) { Text("X", color = Color.White, fontSize = 16.sp) }
+                        Text(
+                            text = when (kind) {
+                                "name" -> "Edit nama"
+                                "username" -> "Edit Username"
+                                "bio" -> "Edit bio"
+                                else -> "Status online"
+                            },
+                            color = Color.White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (kind != "online") {
+                            TextButton(onClick = { done() }) { Text("Selesai", color = BlueTheme.Cyan, fontSize = 15.sp) }
+                        }
+                    }
+                    if (kind == "online") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().blueSolid(color = BlueTheme.Panel).padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text("Nonaktifkan Status online!", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text("Orang lain tidak melihat kamu sedang online maupun kapan terakhir aktif", color = BlueTheme.Ice, fontSize = 12.sp)
+                            }
+                            Switch(
+                                checked = hideOnline,
+                                onCheckedChange = { hideOnline = it },
+                                colors = SwitchDefaults.colors(checkedTrackColor = BlueTheme.Electric, checkedThumbColor = Color.White)
+                            )
+                        }
+                        Text("Tekan SIMPAN agar tersimpan.", color = BlueTheme.Soft, fontSize = 12.sp)
+                    } else {
+                        OutlinedTextField(
+                            value = draft,
+                            onValueChange = { text ->
+                                draft = when (kind) {
+                                    "username" -> text.lowercase().replace("@", "").take(20)
+                                    "bio" -> text.take(150)
+                                    else -> text.take(50)
+                                }
+                            },
+                            enabled = !locked,
+                            singleLine = kind != "bio",
+                            leadingIcon = if (kind == "username") {
+                                { Text("@", color = BlueTheme.Cyan, fontSize = 16.sp) }
+                            } else null,
+                            placeholder = {
+                                Text(
+                                    text = when (kind) {
+                                        "name" -> "Masukan namamu....."
+                                        "username" -> "Ketik....."
+                                        else -> "Masukan bio singkat......"
+                                    },
+                                    color = BlueTheme.Soft
+                                )
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                disabledTextColor = BlueTheme.Soft,
+                                focusedBorderColor = BlueTheme.Cyan,
+                                unfocusedBorderColor = BlueTheme.Deep,
+                                cursorColor = BlueTheme.Cyan
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = when {
+                                locked -> "Username bisa diganti lagi mulai " + epDate(current.usernameNextChangeAt) + "."
+                                kind == "name" -> "Pakai huruf biasa. Huruf khusus tidak bisa disimpan, hias namamu di dekorasi!"
+                                kind == "username" -> "Perhatikan! Username bisa diganti lagi setelah 7 hari. Gunakan huruf kecil, angka, titik, atau garis bawah."
+                                else -> "${draft.length}/150"
+                            },
+                            color = BlueTheme.Ice,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun epDate(iso: String?): String {
+    return try {
+        val input = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
+        input.timeZone = TimeZone.getTimeZone("UTC")
+        val date = input.parse((iso ?: "").take(19))!!
+        SimpleDateFormat("d MMMM yyyy HH:mm", Locale.forLanguageTag("id-ID")).format(date)
+    } catch (e: Exception) {
+        "7 hari lagi"
+    }
+}
+
+@Composable
+private fun EpSection(title: String, content: @Composable () -> Unit) {
+    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(title, color = BlueTheme.Cyan, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(8.dp))
+        Column(modifier = Modifier.fillMaxWidth().blueSolid()) { content() }
+    }
+}
+
+@Composable
+private fun EpRow(label: String, value: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = Color.White, fontSize = 15.sp)
+        Text(
+            text = value,
+            color = BlueTheme.Soft,
+            fontSize = 13.sp,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(horizontal = 10.dp)
         )
+        Canvas(modifier = Modifier.size(width = 8.dp, height = 14.dp)) {
+            val sw = 2.dp.toPx()
+            drawLine(BlueTheme.Ice, Offset(0f, 0f), Offset(size.width, size.height / 2), sw, StrokeCap.Round)
+            drawLine(BlueTheme.Ice, Offset(size.width, size.height / 2), Offset(0f, size.height), sw, StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
+private fun EpLine() {
+    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(1.dp).background(BlueTheme.Deep))
+}
+
+@Composable
+private fun EpBackIcon() {
+    Canvas(modifier = Modifier.size(22.dp)) {
+        val w = size.width
+        val h = size.height
+        val sw = 2.5.dp.toPx()
+        drawLine(Color.White, Offset(w * 0.85f, h * 0.5f), Offset(w * 0.15f, h * 0.5f), sw, StrokeCap.Round)
+        drawLine(Color.White, Offset(w * 0.15f, h * 0.5f), Offset(w * 0.45f, h * 0.2f), sw, StrokeCap.Round)
+        drawLine(Color.White, Offset(w * 0.15f, h * 0.5f), Offset(w * 0.45f, h * 0.8f), sw, StrokeCap.Round)
+    }
+}
+
+@Composable
+private fun EpCameraButton(onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(BlueTheme.Electric)
+            .border(2.dp, Color.White, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(18.dp)) {
+            val w = size.width
+            val h = size.height
+            drawRoundRect(Color.White, Offset(0f, h * 0.25f), Size(w, h * 0.65f), CornerRadius(w * 0.12f))
+            drawRoundRect(Color.White, Offset(w * 0.3f, h * 0.1f), Size(w * 0.4f, h * 0.25f), CornerRadius(w * 0.08f))
+            drawCircle(BlueTheme.Electric, radius = w * 0.18f, center = Offset(w * 0.5f, h * 0.57f))
+        }
+    }
+}
+
+@Composable
+private fun EpEyeIcon(open: Boolean) {
+    Canvas(modifier = Modifier.size(22.dp)) {
+        val w = size.width
+        val h = size.height
+        val sw = 1.8.dp.toPx()
+        drawOval(BlueTheme.Ice, Offset(0f, h * 0.22f), Size(w, h * 0.56f), style = Stroke(sw))
+        drawCircle(BlueTheme.Ice, radius = w * 0.14f, center = Offset(w * 0.5f, h * 0.5f))
+        if (!open) {
+            drawLine(BlueTheme.Ice, Offset(w * 0.12f, h * 0.88f), Offset(w * 0.88f, h * 0.12f), sw, StrokeCap.Round)
+        }
     }
 }
