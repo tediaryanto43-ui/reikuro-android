@@ -137,7 +137,8 @@ fun ProfileScreen(
     session: SessionResponse,
     authGate: AuthGate,
     onLogout: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenHistory: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -233,6 +234,7 @@ fun ProfileScreen(
                     data = s.data,
                     checkingIn = checkingIn,
                     onSoon = soon,
+                    onOpenHistory = onOpenHistory,
                     onCheckin = doCheckin,
                     onOpenDialog = { dialog = it },
                     onMenu = { menuOpen = true }
@@ -347,6 +349,7 @@ private fun PfContent(
     data: PfData,
     checkingIn: Boolean,
     onSoon: () -> Unit,
+    onOpenHistory: () -> Unit,
     onCheckin: () -> Unit,
     onOpenDialog: (String) -> Unit,
     onMenu: () -> Unit
@@ -359,7 +362,7 @@ private fun PfContent(
             PfExpCard(data.exp)
             PfPremiumBar(data.access, onSoon)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PfMenuCard(Modifier.weight(1f), 0, "Riwayat", false, onSoon)
+                PfMenuCard(Modifier.weight(1f), 0, "Riwayat", false, onOpenHistory)
                 PfMenuCard(Modifier.weight(1f), 6, "Event", true, onSoon)
                 PfMenuCard(Modifier.weight(1f), 2, if (checkingIn) "Memproses..." else "Check-In", false, onCheckin)
             }

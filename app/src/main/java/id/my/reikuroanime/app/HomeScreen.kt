@@ -175,7 +175,8 @@ fun HomeScreen(
                     session = session,
                     authGate = authGate,
                     onLogout = onLogout,
-                    onOpenSettings = onOpenSettings
+                    onOpenSettings = onOpenSettings,
+                    onOpenHistory = { showHistory = true }
                 )
             }
         } else {
@@ -259,7 +260,7 @@ private fun HomeContent(
                         onClick = onRetry,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = HomeGold,
-                            contentColor = Color(0xFF1A1200)
+                            contentColor = BlueTheme.Text
                         )
                     ) {
                         Text("Coba lagi")
@@ -285,7 +286,7 @@ private fun HomeList(
     if (empty) {
         Box(modifier = Modifier.statusBarsPadding()) { header() }
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(text = "Belum ada anime.", color = Color(0xFF9A9A9A), fontSize = 14.sp)
+            Text(text = "Belum ada anime.", color = BlueTheme.Soft, fontSize = 14.sp)
         }
         return
     }

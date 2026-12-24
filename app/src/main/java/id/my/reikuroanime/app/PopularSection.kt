@@ -40,7 +40,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val PopCard = Color(0xFF1A1A1A)
+private val PopCard = BlueTheme.BgAlt
 
 // Popular Now: #1 kartu besar tetap, peringkat 2-10 digeser ke samping.
 @Composable

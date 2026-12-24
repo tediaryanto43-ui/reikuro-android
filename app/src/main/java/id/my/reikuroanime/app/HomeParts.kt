@@ -58,19 +58,19 @@ import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 
-internal val HomeBg = Color(0xFF0C0C0C)
-internal val HomeGold = Color(0xFFFFB300)
-internal val HomeCard = Color(0xFF1A1A1A)
-internal val HomeDim = Color(0xFF9A9A9A)
+internal val HomeBg = BlueTheme.Bg
+internal val HomeGold = BlueTheme.Electric
+internal val HomeCard = BlueTheme.BgAlt
+internal val HomeDim = BlueTheme.Soft
 private val HomeGreen = Color(0xFF3DDC84)
-private val HomeInk = Color(0xFF1A1200)
+private val HomeInk = BlueTheme.Text
 
 // Gambar dari alamat web; kalau kosong atau belum selesai dimuat tampil latar emas gelap.
 @Composable
 internal fun RemoteImage(url: String?, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier.background(
-            Brush.linearGradient(listOf(Color(0xFF2A2110), Color(0xFF14110A)))
+            Brush.linearGradient(listOf(BlueTheme.Panel, BlueTheme.BgAlt))
         )
     ) {
         if (url != null) {
@@ -262,7 +262,7 @@ internal fun HomeHeader(
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0x801A1A1A))
+                .background(Color(0x99071B38))
                 .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(24.dp))
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -381,9 +381,9 @@ internal fun FeaturedBanner(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color(0x000C0C0C),
-                                    Color(0x330C0C0C),
-                                    Color(0xF20C0C0C)
+                                    Color(0x00050B16),
+                                    Color(0x33050B16),
+                                    Color(0xF2050B16)
                                 )
                             )
                         )
@@ -817,11 +817,11 @@ private fun NewUpdateCard(
         }
         Spacer(modifier = Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            ViewsEye(Color(0xFF9A9A9A), 13.dp)
+            ViewsEye(BlueTheme.Soft, 13.dp)
             Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = shortViews(ep.totalViews) + " views",
-                color = Color(0xFF9A9A9A),
+                color = BlueTheme.Soft,
                 fontSize = 11.sp,
                 maxLines = 1
             )
@@ -1127,7 +1127,7 @@ internal fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                Brush.verticalGradient(listOf(Color.Transparent, Color(0xF00C0C0C)))
+                Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0050B16)))
             )
             .navigationBarsPadding()
             .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp)
@@ -1135,9 +1135,7 @@ internal fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(32.dp))
-                .background(Color(0xFF1A1A1A))
-                .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(32.dp))
+                .blueGlass(32.dp)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -1148,11 +1146,11 @@ internal fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(if (active) Color(0x33FFB300) else Color.Transparent)
+                        .background(if (active) Color(0x33087BFF) else Color.Transparent)
                         .clickable { onSelect(index) },
                     contentAlignment = Alignment.Center
                 ) {
-                    NavIcon(index, if (active) HomeGold else Color(0xFF8A8A8A))
+                    NavIcon(index, if (active) HomeGold else BlueTheme.Soft)
                 }
             }
         }
@@ -1198,7 +1196,7 @@ internal fun HomeHero(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color(0x990C0C0C), Color(0x800C0C0C), HomeBg)
+                            listOf(Color(0x99050B16), Color(0x80050B16), HomeBg)
                         )
                     )
             )
