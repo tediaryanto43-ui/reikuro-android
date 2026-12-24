@@ -175,6 +175,17 @@ fun EditProfileScreen(
         }
     }
 
+    var showBackground by remember { mutableStateOf(false) }
+    if (showBackground) {
+        EditBackgroundScreen(
+            authGate = authGate,
+            avatarUrl = profile?.avatarUrl,
+            onBack = { showBackground = false },
+            onChanged = onChanged
+        )
+        return
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -199,7 +210,7 @@ fun EditProfileScreen(
                     ) { EpBackIcon() }
                     Text("Edit Profil", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
-                    EpCameraButton { toast("Segera hadir") }
+                    EpCameraButton { showBackground = true }
                     Spacer(Modifier.width(8.dp))
                 }
                 Box(
