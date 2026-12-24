@@ -49,6 +49,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -97,7 +98,16 @@ fun EditProfileScreen(
         hideOnline = p.hideOnline
     }
 
-    BackHandler { onBack() }
+    val dirty = profile?.let {
+        name != (it.displayName ?: "") || username != (it.username ?: "") ||
+            bio != (it.bio ?: "") || hideOnline != it.hideOnline
+    } ?: false
+    var askLeave by remember { mutableStateOf(false) }
+    fun leave() {
+        if (dirty) askLeave = true else onBack()
+    }
+
+    BackHandler { leave() }
 
     LaunchedEffect(reloadKey) {
         failed = false
@@ -184,7 +194,7 @@ fun EditProfileScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
-                        modifier = Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onBack),
+                        modifier = Modifier.size(48.dp).clip(CircleShape).clickable { leave() },
                         contentAlignment = Alignment.Center
                     ) { EpBackIcon() }
                     Text("Edit Profil", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -260,11 +270,7 @@ fun EditProfileScreen(
                     EpLine()
                     EpRow("Dekorasi Profil dll", "Segera hadir") { toast("Segera hadir") }
                 }
-                Spacer(Modifier.height(16.dp))
-            }
-        }
-
-        if (p != null) {
+                Spacer(Modifier.height(8.dp))
             val source = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
@@ -272,14 +278,72 @@ fun EditProfileScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .height(48.dp)
                     .bluePress(source)
-                    .blueGlossy()
+                    .then(if (dirty) Modifier.blueGlossy() else Modifier.blueSolid(radius = 14.dp, color = BlueTheme.Panel))
                     .clickable(interactionSource = source, indication = null, enabled = !busy) { save() },
                 contentAlignment = Alignment.Center
             ) {
                 if (busy) {
                     CircularProgressIndicator(color = Color.White, modifier = Modifier.size(22.dp))
                 } else {
-                    Text("SIMPAN", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("SIMPAN", color = if (dirty) Color.White else BlueTheme.Soft, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+    }
+
+    if (askLeave) {
+        Dialog(onDismissRequest = { askLeave = false }) {
+            Box(contentAlignment = Alignment.TopCenter) {
+                Column(
+                    modifier = Modifier
+                        .padding(top = 40.dp)
+                        .fillMaxWidth()
+                        .blueGlass()
+                        .padding(start = 16.dp, end = 16.dp, top = 52.dp, bottom = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Perubahan belum disimpan", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text("Kalau keluar sekarang, perubahan pada profil akan hilang.", color = BlueTheme.Ice, fontSize = 13.sp, textAlign = TextAlign.Center)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                                .clip(CircleShape)
+                                .border(2.dp, Color.White, CircleShape)
+                                .clickable { askLeave = false },
+                            contentAlignment = Alignment.Center
+                        ) { Text("Tetap edit", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(44.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFFF4444))
+                                .clickable { askLeave = false; onBack() },
+                            contentAlignment = Alignment.Center
+                        ) { Text("Keluar", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                    }
+                }
+                Box(
+                    modifier = Modifier.size(80.dp).clip(CircleShape).background(Color(0x80E53935)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.size(44.dp)) {
+                        val w = size.width
+                        val h = size.height
+                        val triangle = Path().apply {
+                            moveTo(w * 0.5f, 0f)
+                            lineTo(w, h * 0.9f)
+                            lineTo(0f, h * 0.9f)
+                            close()
+                        }
+                        drawPath(triangle, Color(0xFFE8003A))
+                        drawLine(Color.Black, Offset(w * 0.5f, h * 0.38f), Offset(w * 0.5f, h * 0.62f), w * 0.1f, StrokeCap.Round)
+                        drawCircle(Color.Black, radius = w * 0.06f, center = Offset(w * 0.5f, h * 0.76f))
+                    }
                 }
             }
         }

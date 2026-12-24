@@ -1,5 +1,6 @@
 package id.my.reikuroanime.app
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -134,6 +135,7 @@ private fun pfNum(v: Long): String = v.toString().reversed().chunked(3).joinToSt
 
 @Composable
 fun ProfileScreen(
+    onEditOpen: (Boolean) -> Unit = {},
     session: SessionResponse,
     authGate: AuthGate,
     onLogout: () -> Unit,
@@ -149,6 +151,7 @@ fun ProfileScreen(
     var loggingOut by remember { mutableStateOf(false) }
     var checkingIn by remember { mutableStateOf(false) }
     var showEdit by remember { mutableStateOf(false) }
+    LaunchedEffect(showEdit) { onEditOpen(showEdit) }
 
     LaunchedEffect(reloadKey) {
         state = PfState.Loading
@@ -279,7 +282,7 @@ fun ProfileScreen(
             }
         }
         if (showEdit) {
-            Box(modifier = Modifier.fillMaxSize().background(HomeBg).padding(bottom = 104.dp)) {
+            Box(modifier = Modifier.fillMaxSize().background(HomeBg).navigationBarsPadding()) {
                 EditProfileScreen(authGate = authGate, onBack = { showEdit = false }, onChanged = { reloadKey += 1 })
             }
         }

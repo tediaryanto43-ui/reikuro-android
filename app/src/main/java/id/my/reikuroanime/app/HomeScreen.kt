@@ -101,6 +101,7 @@ fun HomeScreen(
     var tab by rememberSaveable { mutableStateOf(0) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
+    var editOpen by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableStateOf(0) }
     var state by remember { mutableStateOf<HomeState>(HomeState.Loading) }
     var account by remember { mutableStateOf<Account?>(null) }
@@ -171,6 +172,7 @@ fun HomeScreen(
                     .fillMaxSize()
             ) {
                 ProfileScreen(
+                    onEditOpen = { editOpen = it },
                     session = session,
                     authGate = authGate,
                     onLogout = onLogout,
@@ -194,7 +196,7 @@ fun HomeScreen(
                 onOpenSearch = { showSearch = true }
             )
         }
-        if (!showHistory && !showSearch) Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+        if (!showHistory && !showSearch && !(tab == 4 && editOpen)) Box(modifier = Modifier.align(Alignment.BottomCenter)) {
             HomeBottomBar(
                 selected = tab,
                 onSelect = { index ->
