@@ -130,9 +130,9 @@ fun HomeScreen(
     }
 
     // Nama untuk sapaan di header. Kalau gagal dimuat, header memakai nama bawaan.
-    LaunchedEffect(session.accessToken) {
+    LaunchedEffect(reloadKey, tab) {
         try {
-            account = AuthApi.me(session.accessToken)
+            if (tab == 0) account = authGate.call { token -> AuthApi.me(token) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
