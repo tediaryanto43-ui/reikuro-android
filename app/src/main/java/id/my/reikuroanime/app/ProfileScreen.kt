@@ -1,5 +1,6 @@
 package id.my.reikuroanime.app
 
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.navigationBarsPadding
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -120,6 +121,9 @@ private fun pfDate(iso: String?): String? {
 }
 
 
+private data class PfBanner(val item: ProfileBackground?, val play: Boolean)
+private val LocalPfBanner = androidx.compose.runtime.compositionLocalOf { PfBanner(null, false) }
+
 private val PfNavy = Color(0xFF06101F)
 private val PfBlue = Color(0xFF2F8CFF)
 private val PfCyan = Color(0xFF3FE0FF)
@@ -233,7 +237,8 @@ fun ProfileScreen(
             when (val s = state) {
                 is PfState.Loading -> CircularProgressIndicator(color = PfCyan, modifier = Modifier.align(Alignment.Center))
                 is PfState.Failure -> PfFailure(s.message, onRetry = { reloadKey += 1 }, onLogout = { confirmLogout = true })
-                is PfState.Ready -> PfContent(
+                is PfState.Ready -> androidx.compose.runtime.CompositionLocalProvider(LocalPfBanner provides PfBanner(rememberSelectedBackground(authGate, showEdit), !showEdit)) {
+PfContent(
                     data = s.data,
                     checkingIn = checkingIn,
                     onSoon = soon,
@@ -242,6 +247,7 @@ fun ProfileScreen(
                     onOpenDialog = { dialog = it },
                     onMenu = { menuOpen = true }
                 )
+}
             }
         }
         AnimatedVisibility(visible = menuOpen, enter = fadeIn(), exit = fadeOut()) {
@@ -395,28 +401,24 @@ private fun PfHeader(
 ) {
     val context = LocalContext.current
     Box(modifier = Modifier.fillMaxWidth()) {
-        if (!avatarUrl.isNullOrBlank()) {
-            // Gambar sangat kecil yang diperbesar tampak buram di semua versi Android.
-            val small = remember(avatarUrl) {
-                ImageRequest.Builder(context).data(avatarUrl).memoryCacheKey("pfblur:$avatarUrl").size(24).build()
-            }
-            AsyncImage(model = small, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(190.dp))
-        }
-        Box(modifier = Modifier.fillMaxWidth().height(191.dp).background(Brush.verticalGradient(listOf(Color(0x3306101F), PfNavy))))
+        val banner = LocalPfBanner.current
         Column(
-            modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(top = 36.dp, bottom = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(
-                modifier = Modifier.size(128.dp).border(3.dp, PfCyan, CircleShape).padding(7.dp)
-                    .border(2.dp, PfBlue, CircleShape).padding(2.dp).clip(CircleShape).background(PfBlue),
-                contentAlignment = Alignment.Center
-            ) {
-                if (!avatarUrl.isNullOrBlank()) {
-                    AsyncImage(model = avatarUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                } else {
-                    Text(name.take(1).uppercase(), color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Bold)
+            Box(contentAlignment = Alignment.BottomCenter) {
+                BackgroundView(banner.item, Modifier.padding(bottom = 64.dp).fillMaxWidth().aspectRatio(16f / 9f), banner.play)
+                Box(
+                    modifier = Modifier.size(128.dp).background(PfNavy, CircleShape).border(3.dp, PfCyan, CircleShape).padding(7.dp)
+                        .border(2.dp, PfBlue, CircleShape).padding(2.dp).clip(CircleShape).background(PfBlue),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (!avatarUrl.isNullOrBlank()) {
+                        AsyncImage(model = avatarUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    } else {
+                        Text(name.take(1).uppercase(), color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
             Text(name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp))

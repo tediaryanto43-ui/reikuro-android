@@ -241,7 +241,7 @@ private fun EbTile(
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
                     .clip(shape),
-                play = false
+                play = true
             )
             Box(
                 modifier = Modifier

@@ -1,5 +1,6 @@
 package id.my.reikuroanime.app
 
+import androidx.compose.foundation.layout.aspectRatio
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -194,14 +195,31 @@ fun EditProfileScreen(
     ) {
         val p = profile
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(BlueTheme.Royal, BlueTheme.Panel, BlueTheme.Bg)))
-                    .statusBarsPadding()
-            ) {
+            val chosen = rememberSelectedBackground(authGate)
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    BackgroundView(chosen, Modifier.padding(bottom = 56.dp).fillMaxWidth().aspectRatio(16f / 9f))
+                    Box(modifier = Modifier.size(112.dp)) {
+                        RemoteImage(
+                            url = p?.avatarUrl,
+                            modifier = Modifier.fillMaxSize().clip(CircleShape).border(2.dp, BlueTheme.Cyan, CircleShape)
+                        )
+                        Box(modifier = Modifier.align(Alignment.BottomEnd)) {
+                            EpCameraButton {
+                                if (p != null && !busy) {
+                                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                }
+                            }
+                        }
+                    }
+                }
+                // Bayangan supaya judul tetap terbaca di atas background terang.
+                Box(modifier = Modifier.fillMaxWidth().height(96.dp).background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent))))
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
@@ -212,24 +230,6 @@ fun EditProfileScreen(
                     Spacer(Modifier.weight(1f))
                     EpCameraButton { showBackground = true }
                     Spacer(Modifier.width(8.dp))
-                }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 64.dp, bottom = 20.dp)
-                        .size(112.dp)
-                ) {
-                    RemoteImage(
-                        url = p?.avatarUrl,
-                        modifier = Modifier.fillMaxSize().clip(CircleShape).border(2.dp, BlueTheme.Cyan, CircleShape)
-                    )
-                    Box(modifier = Modifier.align(Alignment.BottomEnd)) {
-                        EpCameraButton {
-                            if (p != null && !busy) {
-                                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            }
-                        }
-                    }
                 }
             }
 

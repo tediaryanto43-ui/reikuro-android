@@ -163,3 +163,19 @@ private fun BackgroundVideo(item: ProfileBackground) {
         contentScale = ContentScale.Crop
     )
 }
+
+// null berarti Original (juga kalau Premium habis atau gagal memuat).
+@Composable
+internal fun rememberSelectedBackground(authGate: AuthGate, refresh: Any? = null): ProfileBackground? {
+    val item by produceState<ProfileBackground?>(null, refresh) {
+        try {
+            val list = authGate.call { token -> BackgroundApi.list(token) }
+            value = list.backgrounds.firstOrNull { it.id == list.selectedId && (!it.locked || list.premium) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Gagal memuat: tampilan sebelumnya tetap dipakai.
+        }
+    }
+    return item
+}
