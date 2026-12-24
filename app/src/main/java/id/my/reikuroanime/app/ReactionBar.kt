@@ -32,9 +32,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val RbCard = Color(0xFF1A1E26)
-private val RbSoft = Color(0xFFB0B0B0)
-private val RbLine = Color(0xFF3A3F4A)
+private val RbCard = Color(0xFF0A2E63)
+private val RbSoft = Color(0xFF9AAAC0)
+private val RbLine = Color(0xFF163A5F)
 
 // Jumlah ringkas: 999 tetap, 5400 jadi 5,4K, 1200000 jadi 1,2M.
 fun reactionCountText(n: Int): String {

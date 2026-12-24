@@ -33,10 +33,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val QsCard = Color(0xFF1A1E26)
-private val QsSheet = Color(0xFF141414)
-private val QsSoft = Color(0xFFB0B0B0)
-private val QsLine = Color(0xFF3A3F4A)
+private val QsCard = Color(0xFF0A2E63)
+private val QsSheet = Color(0xFF071B38)
+private val QsSoft = Color(0xFF9AAAC0)
+private val QsLine = Color(0xFF163A5F)
 
 // Tulisan resolusi: null = "Auto", selain itu misalnya "480p".
 fun qualityLabel(resolution: Int?): String {

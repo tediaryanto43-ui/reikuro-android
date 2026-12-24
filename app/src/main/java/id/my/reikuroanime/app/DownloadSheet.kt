@@ -34,11 +34,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val DlSheet = Color(0xFF141414)
-private val DlCard = Color(0xFF1A1E26)
-private val DlLine = Color(0xFF333A46)
-private val DlSoft = Color(0xFFB0B0B0)
-private val DlGold = Color(0xFFFFB300)
+private val DlSheet = Color(0xFF071B38)
+private val DlCard = Color(0xFF0A2E63)
+private val DlLine = Color(0xFF163A5F)
+private val DlSoft = Color(0xFF9AAAC0)
+private val DlGold = Color(0xFF00D9FF)
 
 private fun dlTitle(q: Int): String = when (q) {
     1080 -> "1080p (Terbaik)"
@@ -120,7 +120,7 @@ private fun DownloadRow(q: Int, onClick: () -> Unit) {
             modifier = Modifier
                 .size(48.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF2A2412)),
+                .background(Color(0xFF0A2A52)),
             contentAlignment = Alignment.Center
         ) {
             DownloadIcon(color = DlGold, size = 24)
@@ -136,7 +136,7 @@ private fun DownloadRow(q: Int, onClick: () -> Unit) {
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF2A303B))
+                .background(Color(0xFF163A5F))
                 .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 8.dp)
         ) {
             Text(

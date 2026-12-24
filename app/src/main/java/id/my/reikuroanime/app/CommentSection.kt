@@ -85,11 +85,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.input.pointer.pointerInput
 
-private val CsCard = Color(0xFF1A1A1A)
-private val CsSoft = Color(0xFF9A9A9A)
-private val CsGold = Color(0xFFFFB300)
-private val CsLine = Color(0xFF333A46)
-private val CsSheet = Color(0xFF141414)
+private val CsCard = Color(0xFF0A2E63)
+private val CsSoft = Color(0xFF9AAAC0)
+private val CsGold = Color(0xFF00D9FF)
+private val CsLine = Color(0xFF163A5F)
+private val CsSheet = Color(0xFF071B38)
 
 private const val CS_MAX_LENGTH = 1000
 private const val CS_MAX_DEPTH = 7
@@ -284,7 +284,7 @@ private fun CsCommentRow(
             )
             Text(
                 text = item.body,
-                color = Color(0xFFE6E6E6),
+                color = Color(0xFFB9E5FF),
                 fontSize = 14.sp,
                 lineHeight = 20.sp
             )
@@ -953,7 +953,7 @@ fun CommentSection(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(Color(0xFF0C0C0C))
+                                .background(Color(0xFF050B16))
                                 .pointerInput(pid) {
                                     var acc = 0f
                                     detectHorizontalDragGestures(
@@ -1320,7 +1320,7 @@ fun CommentSection(
                     onClick = { deleteTarget = null },
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = CsSoft,
-                        disabledContentColor = Color(0xFF666666)
+                        disabledContentColor = Color(0xFF5F7391)
                     )
                 ) { Text("Batal") }
             }

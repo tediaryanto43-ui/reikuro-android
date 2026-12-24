@@ -131,7 +131,7 @@ fun EditProfileScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(HomeCard)
-                        .border(1.dp, Color(0xFF262626), RoundedCornerShape(16.dp))
+                        .border(1.dp, Color(0xFF163A5F), RoundedCornerShape(16.dp))
                         .clickable { showTitles = true }
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)

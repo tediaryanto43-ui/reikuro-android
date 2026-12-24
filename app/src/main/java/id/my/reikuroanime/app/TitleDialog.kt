@@ -103,14 +103,14 @@ fun TitleChevron(color: Color, modifier: Modifier) {
 @Composable
 private fun TitleRow(entry: TitleEntry, enabled: Boolean, animate: Boolean, onPick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
-    val border = if (entry.selected) BorderStroke(1.5.dp, HomeGold) else BorderStroke(1.dp, Color(0xFF262626))
+    val border = if (entry.selected) BorderStroke(1.5.dp, HomeGold) else BorderStroke(1.dp, Color(0xFF163A5F))
     val canPick = entry.unlocked && !entry.selected && enabled
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (entry.unlocked) 1f else 0.5f)
             .clip(shape)
-            .background(if (entry.selected) Color(0xFF241C06) else Color(0xFF141414))
+            .background(if (entry.selected) Color(0xFF0A2A52) else Color(0xFF071B38))
             .border(border, shape)
             .clickable(enabled = canPick, onClick = onPick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -134,8 +134,8 @@ private fun TitleRow(entry: TitleEntry, enabled: Boolean, animate: Boolean, onPi
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0x33FFB300))
-                    .border(1.dp, Color(0x99FFB300), RoundedCornerShape(6.dp))
+                    .background(Color(0x3300D9FF))
+                    .border(1.dp, Color(0x9900D9FF), RoundedCornerShape(6.dp))
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
                 Text(text = "SELECTED", color = HomeGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -200,7 +200,7 @@ fun TitlePickerDialog(authGate: AuthGate, onClose: () -> Unit, onChanged: () -> 
                 .heightIn(max = 600.dp)
                 .clip(shape)
                 .background(HomeCard)
-                .border(1.dp, Color(0xFF262626), shape)
+                .border(1.dp, Color(0xFF163A5F), shape)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -238,8 +238,8 @@ fun TitlePickerDialog(authGate: AuthGate, onClose: () -> Unit, onChanged: () -> 
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(frame)
-                            .background(Color(0xFF0F0F0F))
-                            .border(1.dp, Color(0xFF262626), frame)
+                            .background(Color(0xFF050B16))
+                            .border(1.dp, Color(0xFF163A5F), frame)
                             .padding(vertical = 16.dp),
                         contentAlignment = Alignment.Center
                     ) {

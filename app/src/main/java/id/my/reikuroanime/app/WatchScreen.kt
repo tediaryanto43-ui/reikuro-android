@@ -83,13 +83,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val WsBg = Color(0xFF0F1115)
-private val WsCard = Color(0xFF1A1E26)
-private val WsSoft = Color(0xFFB0B0B0)
+private val WsBg = Color(0xFF050B16)
+private val WsCard = Color(0xFF0A2E63)
+private val WsSoft = Color(0xFF9AAAC0)
 private val WsDark = Color(0xFF111111)
-private val WsLockGray = Color(0xFF8A8F99)
-private val WsLockedBorder = Color(0xFF2A2F3A)
-private val WsBarTrack = Color(0xFF3A404C)
+private val WsLockGray = Color(0xFF5F7391)
+private val WsLockedBorder = Color(0xFF163A5F)
+private val WsBarTrack = Color(0xFF163A5F)
 
 private sealed interface WsPlay {
     data object Idle : WsPlay

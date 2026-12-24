@@ -75,13 +75,13 @@ import kotlin.math.sin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-private val DetailBg = Color(0xFF0F1115)
-private val CardBg = Color(0xFF1A1E26)
-private val ChipBg = Color(0xFF262A33)
-private val SoftText = Color(0xFFB0B0B0)
-private val GoldBorder = Color(0xFF6B4E1E)
-private val DarkInk = Color(0xFF1A1208)
-private val LockGray = Color(0xFF8A8F99)
+private val DetailBg = Color(0xFF050B16)
+private val CardBg = Color(0xFF0A2E63)
+private val ChipBg = Color(0xFF163A5F)
+private val SoftText = Color(0xFF9AAAC0)
+private val GoldBorder = Color(0xFF0756B8)
+private val DarkInk = Color(0xFF050B16)
+private val LockGray = Color(0xFF5F7391)
 
 private val DAY_NAMES = listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
 private val ISO_PATTERNS = listOf("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", "yyyy-MM-dd'T'HH:mm:ss'Z'")
@@ -341,7 +341,7 @@ private fun DetailContent(
                                 .fillMaxSize()
                                 .background(
                                     Brush.verticalGradient(
-                                        listOf(Color(0xFF2A2110), Color(0xFF15110C))
+                                        listOf(Color(0xFF0A2A52), Color(0xFF0A2E63))
                                     )
                                 )
                         )
@@ -649,7 +649,7 @@ private fun ScheduleCard(line1: String, line2: String?) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Color(0xFF211A0B))
+            .background(Color(0xFF0A2A52))
             .border(1.dp, GoldBorder, shape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -658,7 +658,7 @@ private fun ScheduleCard(line1: String, line2: String?) {
             modifier = Modifier
                 .size(44.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF3A2C10)),
+                .background(Color(0xFF0B3A78)),
             contentAlignment = Alignment.Center
         ) {
             Canvas(modifier = Modifier.size(22.dp)) {
@@ -736,11 +736,11 @@ private fun RatingChip(rating: Double) {
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        DetailStar(Color(0xFFFFB300))
+        DetailStar(Color(0xFF00D9FF))
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = String.format(java.util.Locale.US, "%.1f", rating),
-            color = Color(0xFFE6B450),
+            color = Color(0xFF00D9FF),
             fontSize = 14.sp
         )
     }
@@ -758,7 +758,7 @@ private fun InfoChip(text: String, outlined: Boolean = false) {
     Box(modifier = styled.padding(horizontal = 14.dp, vertical = 8.dp)) {
         Text(
             text = text,
-            color = if (outlined) Color(0xFFE6B450) else Color(0xFFD0D0D0),
+            color = if (outlined) Color(0xFF00D9FF) else Color(0xFFB9E5FF),
             fontSize = 14.sp
         )
     }
@@ -809,7 +809,7 @@ private fun SubscribeButton(
     val tint = if (isOn) OnbGold else Color.White
     val surface = if (isOn) {
         Modifier
-            .background(Color(0xFF2B2210))
+            .background(Color(0xFF0A2A52))
             .border(1.dp, GoldBorder, shape)
     } else {
         Modifier.background(ChipBg)
@@ -980,7 +980,7 @@ private fun TokenCounter(access: AccessResponse, modifier: Modifier = Modifier) 
     Row(
         modifier = modifier
             .clip(shape)
-            .background(Color(0xEE1C1F26))
+            .background(Color(0xEE071B38))
             .border(1.dp, GoldBorder, shape)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically

@@ -39,9 +39,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val RpCard = Color(0xFF1A1E26)
-private val RpSoft = Color(0xFFB0B0B0)
-private val RpGold = Color(0xFFFFB300)
+private val RpCard = Color(0xFF0A2E63)
+private val RpSoft = Color(0xFF9AAAC0)
+private val RpGold = Color(0xFF00D9FF)
 
 private const val DMCA_EMAIL = "admin@reikuroanime.my.id"
 
@@ -128,7 +128,7 @@ fun ReportDialog(
                             .clip(RoundedCornerShape(12.dp))
                             .border(
                                 1.dp,
-                                if (selected == index) RpGold else Color(0xFF333A46),
+                                if (selected == index) RpGold else Color(0xFF163A5F),
                                 RoundedCornerShape(12.dp)
                             )
                             .clickable(enabled = !sending) { selected = index }
@@ -182,7 +182,7 @@ fun ReportDialog(
                 onClick = onCancel,
                 colors = ButtonDefaults.textButtonColors(
                     contentColor = RpSoft,
-                    disabledContentColor = Color(0xFF666666)
+                    disabledContentColor = Color(0xFF5F7391)
                 )
             ) { Text("Batal") }
         }
@@ -215,7 +215,7 @@ fun ReportCommentDialog(
                             .clip(RoundedCornerShape(12.dp))
                             .border(
                                 1.dp,
-                                if (selected == index) RpGold else Color(0xFF333A46),
+                                if (selected == index) RpGold else Color(0xFF163A5F),
                                 RoundedCornerShape(12.dp)
                             )
                             .clickable(enabled = !sending) { selected = index }
@@ -253,7 +253,7 @@ fun ReportCommentDialog(
                 onClick = onCancel,
                 colors = ButtonDefaults.textButtonColors(
                     contentColor = RpSoft,
-                    disabledContentColor = Color(0xFF666666)
+                    disabledContentColor = Color(0xFF5F7391)
                 )
             ) { Text("Batal") }
         }

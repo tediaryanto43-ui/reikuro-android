@@ -68,7 +68,7 @@ import java.util.Locale
 
 private const val ADMIN_EMAIL = "admin@reikuroanime.my.id"
 private val SettingRed = Color(0xFFE53935)
-private val SettingIconBg = Color(0xFF2A2A2A)
+private val SettingIconBg = Color(0xFF163A5F)
 private val SettingDangerBg = Color(0xFF3A1717)
 
 // Total ukuran semua file di folder cache aplikasi (termasuk cache gambar).
@@ -253,9 +253,9 @@ fun SettingsScreen(
     if (showNotif) {
         AlertDialog(
             onDismissRequest = { showNotif = false },
-            containerColor = Color(0xFF1E1E1E),
+            containerColor = Color(0xFF0A2E63),
             titleContentColor = Color.White,
-            textContentColor = Color(0xFFCCCCCC),
+            textContentColor = Color(0xFFB9E5FF),
             title = { Text("Pengaturan Notifikasi", fontWeight = FontWeight.Bold) },
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -281,12 +281,12 @@ fun SettingsScreen(
                             onNotifChanged(it)
                         },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color(0xFF1A1200),
+                            checkedThumbColor = Color(0xFF050B16),
                             checkedTrackColor = HomeGold,
                             checkedBorderColor = HomeGold,
-                            uncheckedThumbColor = Color(0xFF9A9A9A),
-                            uncheckedTrackColor = Color(0xFF2A2A2A),
-                            uncheckedBorderColor = Color(0xFF444444)
+                            uncheckedThumbColor = Color(0xFF9AAAC0),
+                            uncheckedTrackColor = Color(0xFF163A5F),
+                            uncheckedBorderColor = Color(0xFF5F7391)
                         )
                     )
                 }
@@ -450,7 +450,7 @@ private fun LinkedAccountScreen(authGate: AuthGate, onBack: () -> Unit) {
                     onClick = { reloadKey += 1 },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = HomeGold,
-                        contentColor = Color(0xFF1A1200)
+                        contentColor = Color(0xFF050B16)
                     )
                 ) {
                     Text("Coba lagi")
@@ -525,9 +525,9 @@ private fun SettingsDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF1E1E1E),
+        containerColor = Color(0xFF0A2E63),
         titleContentColor = Color.White,
-        textContentColor = Color(0xFFCCCCCC),
+        textContentColor = Color(0xFFB9E5FF),
         title = { Text(title, fontWeight = FontWeight.Bold) },
         text = { Text(text) },
         confirmButton = {
@@ -576,7 +576,7 @@ private fun RowDivider() {
             .fillMaxWidth()
             .padding(start = 72.dp)
             .height(1.dp)
-            .background(Color(0xFF2A2A2A))
+            .background(Color(0xFF163A5F))
     )
 }
 
@@ -601,7 +601,7 @@ private fun SettingRow(
                 .background(if (danger) SettingDangerBg else SettingIconBg),
             contentAlignment = Alignment.Center
         ) {
-            SettingIcon(kind, if (danger) SettingRed else Color(0xFFCCCCCC))
+            SettingIcon(kind, if (danger) SettingRed else Color(0xFFB9E5FF))
         }
         Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -627,7 +627,7 @@ private fun SettingRow(
                 }
                 drawPath(
                     p,
-                    Color(0xFF8A8A8A),
+                    Color(0xFF9AAAC0),
                     style = Stroke(width = w * 0.12f, cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
             }
