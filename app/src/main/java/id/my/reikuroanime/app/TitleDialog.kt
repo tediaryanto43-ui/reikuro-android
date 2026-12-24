@@ -134,8 +134,8 @@ private fun TitleRow(entry: TitleEntry, enabled: Boolean, animate: Boolean, onPi
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0x3300D9FF))
-                    .border(1.dp, Color(0x9900D9FF), RoundedCornerShape(6.dp))
+                    .background(Color(0x33087BFF))
+                    .border(1.dp, Color(0x99087BFF), RoundedCornerShape(6.dp))
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
                 Text(text = "SELECTED", color = HomeGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)

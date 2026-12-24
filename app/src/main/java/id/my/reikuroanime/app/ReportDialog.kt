@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.sp
 
 private val RpCard = Color(0xFF0A2E63)
 private val RpSoft = Color(0xFF9AAAC0)
-private val RpGold = Color(0xFF00D9FF)
+private val RpGold = Color(0xFF087BFF)
 
 private const val DMCA_EMAIL = "admin@reikuroanime.my.id"
 

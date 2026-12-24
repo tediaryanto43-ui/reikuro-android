@@ -81,8 +81,8 @@ object ShareApi {
     }
 }
 
-private val ShareCard = Color(0xFF1A1E26)
-private val ShareSoft = Color(0xFFB0B0B0)
+private val ShareCard = Color(0xFF0A2E63)
+private val ShareSoft = Color(0xFF9AAAC0)
 
 // Pil "Share" di bawah video. Gaya sama dengan QualityPill.
 @Composable

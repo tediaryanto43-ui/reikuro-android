@@ -69,7 +69,7 @@ fun LevelLabel(level: Int, modifier: Modifier = Modifier) {
             .background(Brush.verticalGradient(listOf(Color(0xFF2A2108), Color(0xFF141006))))
             .border(
                 1.5.dp,
-                Brush.linearGradient(listOf(HomeGold, Color(0xFF7A5600), HomeGold)),
+                Brush.linearGradient(listOf(HomeGold, Color(0xFF0756B8), HomeGold)),
                 shape
             )
             .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -135,7 +135,7 @@ fun ExpLabel(exp: ProfileExpResponse, modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .fillMaxWidth(fraction)
                     .fillMaxHeight()
-                    .background(Brush.horizontalGradient(listOf(Color(0xFFB37700), HomeGold)))
+                    .background(Brush.horizontalGradient(listOf(Color(0xFF0756B8), HomeGold)))
             )
         }
         Row(

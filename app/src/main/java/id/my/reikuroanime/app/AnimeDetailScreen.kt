@@ -736,11 +736,11 @@ private fun RatingChip(rating: Double) {
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        DetailStar(Color(0xFF00D9FF))
+        DetailStar(Color(0xFF087BFF))
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = String.format(java.util.Locale.US, "%.1f", rating),
-            color = Color(0xFF00D9FF),
+            color = Color(0xFF087BFF),
             fontSize = 14.sp
         )
     }
@@ -758,7 +758,7 @@ private fun InfoChip(text: String, outlined: Boolean = false) {
     Box(modifier = styled.padding(horizontal = 14.dp, vertical = 8.dp)) {
         Text(
             text = text,
-            color = if (outlined) Color(0xFF00D9FF) else Color(0xFFB9E5FF),
+            color = if (outlined) Color(0xFF087BFF) else Color(0xFFB9E5FF),
             fontSize = 14.sp
         )
     }

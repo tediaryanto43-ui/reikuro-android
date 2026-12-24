@@ -136,7 +136,7 @@ private fun LibCard(entry: BookmarkEntry, modifier: Modifier, onOpen: (String) -
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = if (entry.airing) "Ongoin" else "Tamat",
+                text = if (entry.airing) "Ongoing" else "Tamat",
                 color = if (entry.airing) Color.White else Color.White,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
@@ -202,7 +202,7 @@ fun LibraryScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit) {
         ) {
             LibTab("Semua", tab == 0, Modifier.weight(1f)) { tab = 0 }
             LibTab("Tamat", tab == 1, Modifier.weight(1f)) { tab = 1 }
-            LibTab("Ongoin", tab == 2, Modifier.weight(1f)) { tab = 2 }
+            LibTab("Ongoing", tab == 2, Modifier.weight(1f)) { tab = 2 }
         }
         Spacer(modifier = Modifier.height(14.dp))
         val list = items

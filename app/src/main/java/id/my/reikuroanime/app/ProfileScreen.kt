@@ -279,7 +279,7 @@ fun ProfileScreen(
             }
         }
         if (showEdit) {
-            Box(modifier = Modifier.fillMaxSize().background(PfNavy).padding(bottom = 104.dp)) {
+            Box(modifier = Modifier.fillMaxSize().background(HomeBg).padding(bottom = 104.dp)) {
                 EditProfileScreen(authGate = authGate, onBack = { showEdit = false }, onChanged = { reloadKey += 1 })
             }
         }

@@ -87,7 +87,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 
 private val CsCard = Color(0xFF0A2E63)
 private val CsSoft = Color(0xFF9AAAC0)
-private val CsGold = Color(0xFF00D9FF)
+private val CsGold = Color(0xFF087BFF)
 private val CsLine = Color(0xFF163A5F)
 private val CsSheet = Color(0xFF071B38)
 
