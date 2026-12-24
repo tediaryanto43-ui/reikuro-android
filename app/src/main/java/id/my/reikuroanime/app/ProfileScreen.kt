@@ -1,6 +1,24 @@
 package id.my.reikuroanime.app
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -60,6 +78,7 @@ import androidx.compose.ui.unit.sp
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -99,10 +118,19 @@ private fun pfDate(iso: String?): String? {
     return "$day ${names[month - 1]} ${iso.substring(0, 4)}"
 }
 
-private fun Modifier.pfCard(): Modifier = this
-    .clip(RoundedCornerShape(16.dp))
-    .background(HomeCard)
-    .border(1.dp, Color(0xFF262626), RoundedCornerShape(16.dp))
+
+private val PfNavy = Color(0xFF06101F)
+private val PfBlue = Color(0xFF2F8CFF)
+private val PfCyan = Color(0xFF3FE0FF)
+private val PfDim = Color(0xFF9FB6D6)
+
+// Kaca tiruan: isi tembus pandang dan garis tepi terang.
+private fun Modifier.pfGlass(radius: Dp = 18.dp): Modifier = this
+    .clip(RoundedCornerShape(radius))
+    .background(Brush.verticalGradient(listOf(Color(0x333F8CFF), Color(0x141E5AB4))))
+    .border(1.dp, Brush.linearGradient(listOf(Color(0x99BFE4FF), Color(0x222F8CFF), Color(0x553FE0FF))), RoundedCornerShape(radius))
+
+private fun pfNum(v: Long): String = v.toString().reversed().chunked(3).joinToString(".").reversed()
 
 @Composable
 fun ProfileScreen(
@@ -184,36 +212,80 @@ fun ProfileScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(HomeBg)) {
-        when (val s = state) {
-            is PfState.Loading -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = HomeGold)
+
+    var menuOpen by remember { mutableStateOf(false) }
+    var showBadges by remember { mutableStateOf(false) }
+    val blur by animateDpAsState(if (menuOpen) 14.dp else 0.dp, label = "pfBlur")
+    BackHandler(enabled = menuOpen) { menuOpen = false }
+
+    Box(modifier = Modifier.fillMaxSize().background(PfNavy)) {
+        // Cahaya latar supaya efek kaca terlihat.
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            listOf(Offset(0f, size.height * 0.45f) to PfBlue, Offset(size.width, size.height * 0.75f) to PfCyan).forEach { (c, col) ->
+                drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.28f), Color.Transparent), center = c, radius = size.width * 0.8f), radius = size.width * 0.8f, center = c)
+            }
+        }
+        Box(modifier = if (blur > 0.dp) Modifier.fillMaxSize().blur(blur) else Modifier.fillMaxSize()) {
+            when (val s = state) {
+                is PfState.Loading -> CircularProgressIndicator(color = PfCyan, modifier = Modifier.align(Alignment.Center))
+                is PfState.Failure -> PfFailure(s.message, onRetry = { reloadKey += 1 }, onLogout = { confirmLogout = true })
+                is PfState.Ready -> PfContent(
+                    data = s.data,
+                    checkingIn = checkingIn,
+                    onSoon = soon,
+                    onCheckin = doCheckin,
+                    onOpenDialog = { dialog = it },
+                    onMenu = { menuOpen = true }
+                )
+            }
+        }
+        AnimatedVisibility(visible = menuOpen, enter = fadeIn(), exit = fadeOut()) {
+            Box(modifier = Modifier.fillMaxSize().background(Color(0x80000814)).clickable { menuOpen = false })
+        }
+        AnimatedVisibility(
+            visible = menuOpen,
+            modifier = Modifier.align(Alignment.CenterEnd),
+            enter = slideInHorizontally { it },
+            exit = slideOutHorizontally { it }
+        ) {
+            val shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)
+            val solid = if (android.os.Build.VERSION.SDK_INT >= 31) 0.72f else 0.95f
+            Column(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(270.dp)
+                    .clip(shape)
+                    .background(Color(0xFF0D2348).copy(alpha = solid))
+                    .border(1.dp, Brush.verticalGradient(listOf(Color(0x99BFE4FF), Color(0x333FE0FF))), shape)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .statusBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Menu", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                val go: (() -> Unit) -> Unit = { action -> menuOpen = false; action() }
+                PfDrawerItem("Edit Profil") { go { showEdit = true } }
+                PfDrawerItem("Pengaturan") { go(onOpenSettings) }
+                PfDrawerItem("Keamanan Akun") { go(soon) }
+                PfDrawerItem("Favorit") { go(soon) }
+                PfDrawerItem("Achievement") { go { showBadges = true } }
+                PfDrawerItem(if (loggingOut) "Keluar..." else "Keluar", Color(0xFFFF7B7B)) {
+                    if (!loggingOut) go { confirmLogout = true }
                 }
             }
-            is PfState.Failure -> PfFailure(
-                message = s.message,
-                onRetry = { reloadKey += 1 },
-                onLogout = { confirmLogout = true }
-            )
-            is PfState.Ready -> PfContent(
-                data = s.data,
-                checkingIn = checkingIn,
-                loggingOut = loggingOut,
-                onSoon = soon,
-                onOpenSettings = onOpenSettings,
-                onCheckin = doCheckin,
-                onOpenDialog = { dialog = it },
-                onOpenEdit = { showEdit = true },
-                onLogoutClick = { confirmLogout = true }
-            )
         }
         if (showEdit) {
-            EditProfileScreen(
-                authGate = authGate,
-                onBack = { showEdit = false },
-                onChanged = { reloadKey += 1 }
-            )
+            EditProfileScreen(authGate = authGate, onBack = { showEdit = false }, onChanged = { reloadKey += 1 })
+        }
+    }
+
+    val ready = state as? PfState.Ready
+    if (showBadges && ready != null) {
+        Dialog(onDismissRequest = { showBadges = false }) {
+            Box(modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(PfNavy)) {
+                PfAchievements(ready.data.exp)
+            }
         }
     }
 
@@ -232,9 +304,9 @@ fun ProfileScreen(
     if (confirmLogout) {
         AlertDialog(
             onDismissRequest = { confirmLogout = false },
-            containerColor = HomeCard,
+            containerColor = Color(0xFF0E1E38),
             titleContentColor = Color.White,
-            textContentColor = HomeDim,
+            textContentColor = PfDim,
             title = { Text("Keluar dari akun?") },
             text = { Text("Kamu perlu masuk lagi dengan Google untuk memakai aplikasi.") },
             confirmButton = {
@@ -249,7 +321,7 @@ fun ProfileScreen(
             dismissButton = {
                 TextButton(
                     onClick = { confirmLogout = false },
-                    colors = ButtonDefaults.textButtonColors(contentColor = HomeGold)
+                    colors = ButtonDefaults.textButtonColors(contentColor = PfCyan)
                 ) { Text("Batal") }
             }
         )
@@ -263,25 +335,10 @@ private fun PfFailure(message: String, onRetry: () -> Unit, onLogout: () -> Unit
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = "Gagal memuat profil: " + message,
-            color = Color.White,
-            fontSize = 14.sp,
-            textAlign = TextAlign.Center
-        )
+        Text("Gagal memuat profil: $message", color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center)
         Spacer(modifier = Modifier.height(16.dp))
-        Button(
-            onClick = onRetry,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = HomeGold,
-                contentColor = Color(0xFF1A1200)
-            )
-        ) { Text("Coba lagi") }
-        Spacer(modifier = Modifier.height(8.dp))
-        TextButton(
-            onClick = onLogout,
-            colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFFF6B6B))
-        ) { Text("Keluar") }
+        Button(onClick = onRetry, colors = ButtonDefaults.buttonColors(containerColor = PfBlue)) { Text("Coba lagi") }
+        TextButton(onClick = onLogout, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFFF6B6B))) { Text("Keluar") }
     }
 }
 
@@ -289,160 +346,254 @@ private fun PfFailure(message: String, onRetry: () -> Unit, onLogout: () -> Unit
 private fun PfContent(
     data: PfData,
     checkingIn: Boolean,
-    loggingOut: Boolean,
     onSoon: () -> Unit,
-    onOpenSettings: () -> Unit,
     onCheckin: () -> Unit,
     onOpenDialog: (String) -> Unit,
-    onLogoutClick: () -> Unit,
-    onOpenEdit: () -> Unit
+    onMenu: () -> Unit
 ) {
     val acc = data.account
     val name = acc.displayName?.takeIf { it.isNotBlank() } ?: acc.email.substringBefore("@")
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(bottom = 16.dp)
-    ) {
-        PfBanner(name = name, publicId = acc.publicId, premium = data.access.premiumActive, avatarUrl = acc.avatarUrl, onSettings = onOpenSettings)
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        PfHeader(name, acc.publicId, acc.avatarUrl, data.exp, data.access, onMenu)
+        Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            PfExpCard(data.exp)
+            PfPremiumBar(data.access, onSoon)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PfMenuCard(Modifier.weight(1f), 0, "Riwayat", false, onSoon)
+                PfMenuCard(Modifier.weight(1f), 6, "Event", true, onSoon)
+                PfMenuCard(Modifier.weight(1f), 2, if (checkingIn) "Memproses..." else "Check-In", false, onCheckin)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PfMenuCard(Modifier.weight(1f), 7, "Mini Game", true, onSoon)
+                PfMenuCard(Modifier.weight(1f), 8, "Marga", true, onSoon)
+                PfMenuCard(Modifier.weight(1f), 5, "Shop", true, onSoon)
+            }
+            PfWideRow("Pusat Bantuan") { onOpenDialog("help") }
+            PfWideRow("Kebijakan Privasi") { onOpenDialog("privacy") }
+            PfWideRow("Tentang Reikuro Anime") { onOpenDialog("about") }
+        }
+    }
+}
+
+@Composable
+private fun PfHeader(
+    name: String,
+    publicId: Int,
+    avatarUrl: String?,
+    exp: ProfileExpResponse,
+    access: ProfileAccessResponse,
+    onMenu: () -> Unit
+) {
+    val context = LocalContext.current
+    Box(modifier = Modifier.fillMaxWidth()) {
+        if (!avatarUrl.isNullOrBlank()) {
+            // Gambar sangat kecil yang diperbesar tampak buram di semua versi Android.
+            val small = remember(avatarUrl) {
+                ImageRequest.Builder(context).data(avatarUrl).memoryCacheKey("pfblur:$avatarUrl").size(24).build()
+            }
+            AsyncImage(model = small, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(190.dp))
+        }
+        Box(modifier = Modifier.fillMaxWidth().height(191.dp).background(Brush.verticalGradient(listOf(Color(0x3306101F), PfNavy))))
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(top = 36.dp, bottom = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            PfIdentity(exp = data.exp, access = data.access)
-            PfPremiumCard(access = data.access, onSoon = onSoon)
-            PfAchievements(exp = data.exp, onSoon = onSoon)
-            PfMenuGrid(checkingIn = checkingIn, onSoon = onSoon, onCheckin = onCheckin, onEdit = onOpenEdit)
-            PfInfoRow(kind = 0, title = "Pusat Bantuan", onClick = { onOpenDialog("help") })
-            PfInfoRow(kind = 1, title = "Kebijakan Privasi", onClick = { onOpenDialog("privacy") })
-            PfInfoRow(kind = 2, title = "Tentang Reikuro Anime", onClick = { onOpenDialog("about") })
-            Button(
-                onClick = onLogoutClick,
-                enabled = !loggingOut,
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, Color(0xFFB3261E)),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF2B0E0E),
-                    contentColor = Color(0xFFFF6B6B),
-                    disabledContainerColor = Color(0xFF2B0E0E),
-                    disabledContentColor = Color(0x99FF6B6B)
-                )
+            Box(
+                modifier = Modifier.size(128.dp).border(3.dp, PfCyan, CircleShape).padding(7.dp)
+                    .border(2.dp, PfBlue, CircleShape).padding(2.dp).clip(CircleShape).background(PfBlue),
+                contentAlignment = Alignment.Center
             ) {
-                Text(text = if (loggingOut) "Keluar..." else "Keluar", fontWeight = FontWeight.Bold)
+                if (!avatarUrl.isNullOrBlank()) {
+                    AsyncImage(model = avatarUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                } else {
+                    Text(name.take(1).uppercase(), color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Text(name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (publicId > 0) {
+                    PfPill(Modifier.clickable {
+                        val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("ID Profil", publicId.toString()))
+                        Toast.makeText(context, "ID disalin", Toast.LENGTH_SHORT).show()
+                    }) {
+                        Text("ID $publicId", color = Color.White, fontSize = 12.sp)
+                        PfCopyIcon(PfDim, Modifier.size(12.dp))
+                    }
+                }
+                val title = exp.activeTitle?.name
+                if (!title.isNullOrBlank()) {
+                    PfPill { Text(title, color = PfCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                }
+                PfPill {
+                    Image(painterResource(R.drawable.token), contentDescription = null, modifier = Modifier.size(14.dp))
+                    if (access.premiumActive) {
+                        PfInfinity(PfCyan, Modifier.size(width = 20.dp, height = 11.dp))
+                    } else {
+                        Text(access.tokenBalance.toString(), color = Color.White, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        Box(
+            modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp)
+                .size(42.dp).pfGlass(14.dp).clickable(onClick = onMenu),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.size(20.dp)) {
+                listOf(0.2f, 0.5f, 0.8f).forEach { y ->
+                    drawLine(Color.White, Offset(0f, size.height * y), Offset(size.width, size.height * y), strokeWidth = size.height * 0.11f, cap = StrokeCap.Round)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun PfBanner(
-    name: String,
-    publicId: Int,
-    premium: Boolean,
-    avatarUrl: String?,
-    onSettings: () -> Unit
-) {
-    val context = LocalContext.current
-    Box(modifier = Modifier.fillMaxWidth().height(206.dp)) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(150.dp)
-                .background(
-                    Brush.linearGradient(
-                        listOf(Color(0xFF4A3500), Color(0xFF1A1405), Color(0xFF0C0C0C))
-                    )
+private fun PfPill(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier.pfGlass(50.dp).then(modifier).padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) { content() }
+}
+
+@Composable
+private fun PfExpCard(exp: ProfileExpResponse) {
+    val maxed = exp.isMaxLevel || exp.expToNext == null
+    val toNext = exp.expToNext ?: 0L
+    val span = exp.currentLevelExp + toNext
+    val target = if (maxed) 1f else if (span > 0L) exp.currentLevelExp.toFloat() / span.toFloat() else 0f
+    val fill = remember { Animatable(0f) }
+    var shownLevel by remember { mutableStateOf(exp.level) }
+    LaunchedEffect(exp.level, target) {
+        // Naik level: isi sampai penuh, lalu mulai lagi dari nol.
+        if (exp.level > shownLevel) {
+            fill.animateTo(1f, tween(700))
+            fill.snapTo(0f)
+        }
+        shownLevel = exp.level
+        fill.animateTo(target.coerceIn(0f, 1f), tween(1100))
+    }
+    val shine by rememberInfiniteTransition(label = "pfShine").animateFloat(
+        initialValue = -0.3f,
+        targetValue = 1.3f,
+        animationSpec = infiniteRepeatable(tween(1800, easing = LinearEasing)),
+        label = "pfShineX"
+    )
+    Column(modifier = Modifier.fillMaxWidth().pfGlass().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = if (maxed) pfNum(exp.totalExp) else pfNum(exp.currentLevelExp),
+                color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                text = if (maxed) " EXP" else " / " + pfNum(span),
+                color = PfDim, fontSize = 15.sp, modifier = Modifier.weight(1f)
+            )
+            PfPill { Text("LV." + pfNum(exp.level.toLong()), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+        }
+        Canvas(modifier = Modifier.fillMaxWidth().height(12.dp)) {
+            val r = CornerRadius(size.height / 2f, size.height / 2f)
+            val w = size.width * fill.value
+            drawRoundRect(Color(0x55000A1E), cornerRadius = r)
+            drawRoundRect(Brush.horizontalGradient(listOf(PfBlue, PfCyan)), size = Size(w, size.height), cornerRadius = r)
+            clipRect(right = w) {
+                val x = size.width * shine
+                drawRect(
+                    Brush.horizontalGradient(listOf(Color.Transparent, Color(0xAAFFFFFF), Color.Transparent), startX = x - 60f, endX = x + 60f)
                 )
+            }
+        }
+        Text(
+            text = if (maxed) "MAX LEVEL" else pfNum(toNext) + " EXP untuk naik level " + pfNum(exp.level + 1L),
+            color = PfDim, fontSize = 12.sp
         )
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .statusBarsPadding()
-                .padding(12.dp)
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(Color(0x66000000))
-                .clickable(onClick = onSettings),
-            contentAlignment = Alignment.Center
-        ) {
-            PfGear(Color.White, Modifier.size(22.dp))
+    }
+}
+
+@Composable
+private fun PfPremiumBar(access: ProfileAccessResponse, onSoon: () -> Unit) {
+    val until = pfDate(access.premiumExpiresAt)
+    Row(
+        modifier = Modifier.fillMaxWidth().pfGlass().clickable(onClick = onSoon).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        PfDiamond(Modifier.size(34.dp))
+        Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text("Premium", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+            if (access.premiumActive && until != null) Text("Sampai $until", color = PfDim, fontSize = 11.sp)
         }
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 16.dp)
-                .size(88.dp)
-                .border(3.dp, HomeGold, CircleShape)
-                .padding(3.dp)
-                .clip(CircleShape)
-                .background(HomeGold),
-            contentAlignment = Alignment.Center
-        ) {
-            if (!avatarUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = avatarUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                Text(
-                    text = name.take(1).uppercase(),
-                    color = Color(0xFF1A1200),
-                    fontSize = 34.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+        Box(modifier = Modifier.clip(RoundedCornerShape(50)).background(PfBlue).padding(horizontal = 14.dp, vertical = 8.dp)) {
+            Text(if (access.premiumActive) "Kelola" else "Bergabung", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 118.dp, end = 16.dp, bottom = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = name,
-                    color = Color.White,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                if (premium) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0x33FFB300))
-                            .border(1.dp, Color(0x99FFB300), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                    ) {
-                        Text(text = "PREMIUM", color = HomeGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-            if (publicId > 0) {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable {
-                            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                            cm.setPrimaryClip(android.content.ClipData.newPlainText("ID Profil", publicId.toString()))
-                            Toast.makeText(context, "ID disalin", Toast.LENGTH_SHORT).show()
-                        }
-                        .padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(text = "ID " + publicId, color = HomeDim, fontSize = 13.sp)
-                    PfCopyIcon(HomeDim, Modifier.size(14.dp))
-                }
+    }
+}
+
+@Composable
+private fun PfDiamond(modifier: Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val p = Path()
+        p.moveTo(w * 0.25f, h * 0.15f)
+        p.lineTo(w * 0.75f, h * 0.15f)
+        p.lineTo(w * 0.98f, h * 0.4f)
+        p.lineTo(w * 0.5f, h * 0.9f)
+        p.lineTo(w * 0.02f, h * 0.4f)
+        p.close()
+        drawPath(p, Brush.verticalGradient(listOf(Color.White, PfCyan, PfBlue)))
+    }
+}
+
+@Composable
+private fun PfMenuCard(modifier: Modifier, kind: Int, label: String, soon: Boolean, onClick: () -> Unit) {
+    Column(
+        modifier = modifier.height(90.dp).pfGlass(16.dp).clickable(onClick = onClick).padding(horizontal = 4.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        PfMenuIcon(kind, Color.White, 26.dp)
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        if (soon) Text("Segera hadir", color = PfDim, fontSize = 9.sp)
+    }
+}
+
+@Composable
+private fun PfWideRow(title: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.fillMaxWidth().pfGlass(16.dp).clickable(onClick = onClick).padding(vertical = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun PfDrawerItem(label: String, color: Color = Color.White, onClick: () -> Unit) {
+    Text(
+        text = label,
+        color = color,
+        fontSize = 15.sp,
+        modifier = Modifier.fillMaxWidth().pfGlass(14.dp).clickable(onClick = onClick).padding(16.dp)
+    )
+}
+
+@Composable
+private fun PfAchievements(exp: ProfileExpResponse) {
+    val owned = exp.badges.takeLast(3)
+    val next = exp.nextBadge
+    Column(modifier = Modifier.fillMaxWidth().pfGlass().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Achievement", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text("Lencana level dimiliki: " + exp.badges.size, color = PfDim, fontSize = 12.sp)
+        if (owned.isEmpty() && next == null) {
+            Text("Belum ada lencana.", color = PfDim, fontSize = 13.sp)
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                owned.forEach { PfBadgeCard(Modifier.weight(1f), it) }
+                if (next != null) PfLockedCard(Modifier.weight(1f), next, exp.level)
             }
         }
     }
@@ -472,169 +623,14 @@ private fun PfCopyIcon(tint: Color, modifier: Modifier) {
     }
 }
 
-// Saklar Animasi Nametag; diperbarui otomatis saat nilainya diubah di Pengaturan.
-@Composable
-private fun pfNametagAnim(): Boolean {
-    val context = LocalContext.current
-    val store = remember { SettingsStore(context) }
-    var on by remember { mutableStateOf(store.isNametagAnimOn()) }
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        val prefs = context.getSharedPreferences("reikuro_prefs", android.content.Context.MODE_PRIVATE)
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-            on = store.isNametagAnimOn()
-        }
-        prefs.registerOnSharedPreferenceChangeListener(listener)
-        on = store.isNametagAnimOn()
-        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
-    return on
-}
-
-@Composable
-private fun PfIdentity(exp: ProfileExpResponse, access: ProfileAccessResponse) {
-    val animate = pfNametagAnim()
-    val title = exp.activeTitle
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (title != null && title.name.isNotBlank()) {
-            Row {
-                TitleNametag(
-                    titleId = title.id,
-                    name = title.name,
-                    animate = animate,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LevelLabel(level = exp.level)
-            PfChip {
-                Image(
-                    painter = painterResource(R.drawable.token),
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-                if (access.premiumActive) {
-                    PfInfinity(HomeGold, Modifier.size(width = 22.dp, height = 12.dp))
-                } else {
-                    Text(
-                        text = access.tokenBalance.toString(),
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
-        ExpLabel(exp = exp)
-    }
-}
-
-@Composable
-private fun PfPremiumCard(access: ProfileAccessResponse, onSoon: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
-    val until = pfDate(access.premiumExpiresAt)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.horizontalGradient(listOf(Color(0xFF3A2C00), Color(0xFF14110A))))
-            .border(1.dp, Color(0x80FFB300), shape)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PfCrown(Modifier.size(32.dp))
-            Column {
-                Text(
-                    text = if (access.premiumActive) "PREMIUM MEMBER" else "Belum Premium",
-                    color = HomeGold,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = if (access.premiumActive) {
-                        if (until != null) "Active - berlaku sampai $until" else "Active"
-                    } else {
-                        "Akun gratis memakai token untuk membuka episode"
-                    },
-                    color = HomeDim,
-                    fontSize = 12.sp
-                )
-            }
-        }
-        Text(
-            text = "Buka semua episode tanpa memakai token.",
-            color = Color.White,
-            fontSize = 13.sp
-        )
-        Button(
-            onClick = onSoon,
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = HomeGold,
-                contentColor = Color(0xFF1A1200)
-            )
-        ) {
-            Text(
-                text = if (access.premiumActive) "Kelola Premium" else "Lihat Premium",
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
-}
-
-@Composable
-private fun PfAchievements(exp: ProfileExpResponse, onSoon: () -> Unit) {
-    val owned = exp.badges.takeLast(3)
-    val next = exp.nextBadge
-    val filler = 4 - owned.size - (if (next != null) 1 else 0)
-    Column(
-        modifier = Modifier.fillMaxWidth().pfCard().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(text = "Achievement", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0x33FFB300))
-                    .clickable(onClick = onSoon)
-                    .padding(horizontal = 12.dp, vertical = 5.dp)
-            ) {
-                Text(text = "Lihat Semua", color = HomeGold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-        Text(text = "Lencana level dimiliki: " + exp.badges.size, color = HomeDim, fontSize = 12.sp)
-        if (owned.isEmpty() && next == null) {
-            Text(text = "Belum ada lencana.", color = HomeDim, fontSize = 13.sp)
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                owned.forEach { badge ->
-                    PfBadgeCard(Modifier.weight(1f), badge)
-                }
-                if (next != null) {
-                    PfLockedCard(Modifier.weight(1f), next, exp.level)
-                }
-                repeat(filler) {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun PfBadgeCard(modifier: Modifier, badge: ProfileBadge) {
     val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = modifier
             .clip(shape)
-            .background(Color(0xFF241C05))
-            .border(1.dp, Color(0x66FFB300), shape)
+            .background(Color(0xFF0E2447))
+            .border(1.dp, Color(0x663FE0FF), shape)
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -649,7 +645,7 @@ private fun PfBadgeCard(modifier: Modifier, badge: ProfileBadge) {
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
-        Text(text = "Level " + badge.levelRequired, color = HomeGold, fontSize = 10.sp)
+        Text(text = "Level " + badge.levelRequired, color = PfCyan, fontSize = 10.sp)
     }
 }
 
@@ -664,8 +660,8 @@ private fun PfLockedCard(modifier: Modifier, next: ProfileNextBadge, level: Int)
     Column(
         modifier = modifier
             .clip(shape)
-            .background(Color(0xFF181818))
-            .border(1.dp, Color(0xFF2E2E2E), shape)
+            .background(Color(0xFF0B172B))
+            .border(1.dp, Color(0xFF1E3357), shape)
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -673,14 +669,14 @@ private fun PfLockedCard(modifier: Modifier, next: ProfileNextBadge, level: Int)
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = next.name,
-            color = HomeDim,
+            color = PfDim,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
-        Text(text = "Level $level/" + next.levelRequired, color = HomeDim, fontSize = 10.sp)
+        Text(text = "Level $level/" + next.levelRequired, color = PfDim, fontSize = 10.sp)
         Spacer(modifier = Modifier.height(4.dp))
         PfBar(fraction = fraction, barHeight = 4.dp)
     }
@@ -697,107 +693,14 @@ private fun PfBadgeIcon(iconUrl: String?, letter: String, locked: Boolean) {
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            val tint = if (locked) Color(0xFF6A6A6A) else HomeGold
+            val tint = if (locked) Color(0xFF6A6A6A) else PfCyan
             Canvas(modifier = Modifier.fillMaxSize()) {
                 pfHexagon(tint, if (locked) 0.1f else 0.25f)
             }
             if (!locked) {
-                Text(text = letter, color = HomeGold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(text = letter, color = PfCyan, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
         }
-    }
-}
-
-@Composable
-private fun PfMenuGrid(checkingIn: Boolean, onSoon: () -> Unit, onCheckin: () -> Unit, onEdit: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PfMenuCard(Modifier.weight(1f), 0, "Riwayat Tonton", onSoon)
-            PfMenuCard(Modifier.weight(1f), 1, "Favorit", onSoon)
-            PfMenuCard(Modifier.weight(1f), 2, if (checkingIn) "Memproses..." else "Check-in Harian", onCheckin)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PfMenuCard(Modifier.weight(1f), 3, "Edit Profil", onEdit)
-            PfMenuCard(Modifier.weight(1f), 4, "Keamanan Akun", onSoon)
-            PfMenuCard(Modifier.weight(1f), 5, "Shop", onSoon)
-        }
-    }
-}
-
-@Composable
-private fun PfMenuCard(modifier: Modifier, kind: Int, label: String, onClick: () -> Unit) {
-    Column(
-        modifier = modifier
-            .height(84.dp)
-            .pfCard()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        PfMenuIcon(kind, HomeGold, 26.dp)
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = label,
-            color = Color.White,
-            fontSize = 12.sp,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun PfInfoRow(kind: Int, title: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .pfCard()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
-            if (kind == 1) {
-                PfMenuIcon(4, HomeGold, 22.dp)
-            } else {
-                Box(
-                    modifier = Modifier.size(22.dp).border(1.5.dp, HomeGold, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = if (kind == 0) "?" else "i",
-                        color = HomeGold,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(text = title, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Canvas(modifier = Modifier.size(10.dp, 14.dp)) {
-            val w = size.width
-            val h = size.height
-            drawLine(HomeDim, Offset(w * 0.2f, h * 0.1f), Offset(w * 0.8f, h * 0.5f), strokeWidth = 2.5f, cap = StrokeCap.Round)
-            drawLine(HomeDim, Offset(w * 0.8f, h * 0.5f), Offset(w * 0.2f, h * 0.9f), strokeWidth = 2.5f, cap = StrokeCap.Round)
-        }
-    }
-}
-
-@Composable
-private fun PfChip(content: @Composable () -> Unit) {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(Color(0xFF1F1F1F))
-            .border(1.dp, Color(0xFF333333), RoundedCornerShape(50))
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        content()
     }
 }
 
@@ -814,7 +717,7 @@ private fun PfBar(fraction: Float, barHeight: Dp) {
             modifier = Modifier
                 .fillMaxWidth(fraction.coerceIn(0f, 1f))
                 .height(barHeight)
-                .background(HomeGold)
+                .background(PfCyan)
         )
     }
 }
@@ -853,24 +756,6 @@ private fun PfGear(tint: Color, modifier: Modifier) {
                 cap = StrokeCap.Round
             )
         }
-    }
-}
-
-@Composable
-private fun PfCrown(modifier: Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val p = Path()
-        p.moveTo(w * 0.1f, h * 0.8f)
-        p.lineTo(w * 0.06f, h * 0.3f)
-        p.lineTo(w * 0.3f, h * 0.55f)
-        p.lineTo(w * 0.5f, h * 0.18f)
-        p.lineTo(w * 0.7f, h * 0.55f)
-        p.lineTo(w * 0.94f, h * 0.3f)
-        p.lineTo(w * 0.9f, h * 0.8f)
-        p.close()
-        drawPath(p, HomeGold)
     }
 }
 
@@ -929,6 +814,25 @@ private fun PfMenuIcon(kind: Int, tint: Color, iconSize: Dp) {
                 p.cubicTo(w * 0.85f, h * 0.75f, w * 0.65f, h * 0.9f, w * 0.5f, h * 0.95f)
                 p.cubicTo(w * 0.35f, h * 0.9f, w * 0.15f, h * 0.75f, w * 0.15f, h * 0.5f)
                 p.lineTo(w * 0.15f, h * 0.22f)
+                p.close()
+                drawPath(p, tint, style = stroke)
+            }
+            6 -> {
+                drawRoundRect(tint, Offset(w * 0.12f, h * 0.18f), Size(w * 0.76f, h * 0.7f), CornerRadius(w * 0.1f, w * 0.1f), style = stroke)
+                drawLine(tint, Offset(w * 0.12f, h * 0.38f), Offset(w * 0.88f, h * 0.38f), strokeWidth = sw)
+                drawCircle(tint, radius = w * 0.11f, center = Offset(w * 0.5f, h * 0.63f))
+            }
+            7 -> {
+                drawRoundRect(tint, Offset(w * 0.04f, h * 0.28f), Size(w * 0.92f, h * 0.48f), CornerRadius(w * 0.24f, w * 0.24f), style = stroke)
+                drawLine(tint, Offset(w * 0.2f, h * 0.52f), Offset(w * 0.4f, h * 0.52f), strokeWidth = sw, cap = StrokeCap.Round)
+                drawLine(tint, Offset(w * 0.3f, h * 0.42f), Offset(w * 0.3f, h * 0.62f), strokeWidth = sw, cap = StrokeCap.Round)
+                drawCircle(tint, radius = w * 0.07f, center = Offset(w * 0.72f, h * 0.52f))
+            }
+            8 -> {
+                val p = Path()
+                p.moveTo(w * 0.14f, h * 0.9f)
+                listOf(0.14f to 0.2f, 0.32f to 0.2f, 0.32f to 0.4f, 0.41f to 0.4f, 0.41f to 0.2f, 0.59f to 0.2f, 0.59f to 0.4f,
+                    0.68f to 0.4f, 0.68f to 0.2f, 0.86f to 0.2f, 0.86f to 0.9f).forEach { (x, y) -> p.lineTo(w * x, h * y) }
                 p.close()
                 drawPath(p, tint, style = stroke)
             }
