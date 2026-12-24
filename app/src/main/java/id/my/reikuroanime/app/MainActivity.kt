@@ -263,5 +263,8 @@ fun AppRoot() {
         )
         }
     }
+
+    // Popup peringatan dari admin, di atas semua layar.
+    if (current != null && !checking && !PipState.inPip) WarningDialog(authGate)
     }
 }
