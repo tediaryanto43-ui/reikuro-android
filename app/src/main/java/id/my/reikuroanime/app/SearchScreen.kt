@@ -35,10 +35,10 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-private val SBg = Color(0xFF0C0C0C)
-private val SCard = Color(0xFF1A1A1A)
-private val SGold = Color(0xFFFFB300)
-private val SSoft = Color(0xFF9A9A9A)
+private val SBg = BlueTheme.Bg
+private val SCard = BlueTheme.Panel
+private val SGold = BlueTheme.Electric
+private val SSoft = BlueTheme.Soft
 
 @Composable
 fun SearchScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit, onBack: () -> Unit) {
@@ -145,7 +145,7 @@ fun SearchScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit, onBack: () -
                 Box(
                     Modifier.clip(RoundedCornerShape(10.dp)).background(SGold).clickable { search() }.padding(horizontal = 14.dp, vertical = 8.dp)
                 ) {
-                    Text("Cari", color = Color(0xFF1A1200), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Cari", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -157,7 +157,7 @@ fun SearchScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit, onBack: () -
                     Modifier.weight(1f).clip(CircleShape).background(if (tab == index) SGold else Color.Transparent).clickable { pick(index) }.padding(vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(label, color = if (tab == index) Color(0xFF1A1200) else SSoft, fontWeight = FontWeight.Bold)
+                    Text(label, color = if (tab == index) Color.White else SSoft, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -233,7 +233,7 @@ private fun UserRow(u: UserResult) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SCard).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(52.dp).clip(CircleShape).background(Color(0xFF333333))) {
+        Box(Modifier.size(52.dp).clip(CircleShape).background(BlueTheme.Deep)) {
             if (u.avatarUrl != null) RemoteImage(u.avatarUrl, Modifier.fillMaxSize())
         }
         Spacer(Modifier.width(12.dp))

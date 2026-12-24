@@ -262,7 +262,8 @@ fun ProfileScreen(
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .statusBarsPadding()
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
+                    .padding(16.dp)
+                    .padding(bottom = 104.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Menu", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -278,7 +279,9 @@ fun ProfileScreen(
             }
         }
         if (showEdit) {
-            EditProfileScreen(authGate = authGate, onBack = { showEdit = false }, onChanged = { reloadKey += 1 })
+            Box(modifier = Modifier.fillMaxSize().background(PfNavy).padding(bottom = 104.dp)) {
+                EditProfileScreen(authGate = authGate, onBack = { showEdit = false }, onChanged = { reloadKey += 1 })
+            }
         }
     }
 
@@ -356,7 +359,7 @@ private fun PfContent(
 ) {
     val acc = data.account
     val name = acc.displayName?.takeIf { it.isNotBlank() } ?: acc.email.substringBefore("@")
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 120.dp)) {
         PfHeader(name, acc.publicId, acc.avatarUrl, data.exp, data.access, onMenu)
         Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PfExpCard(data.exp)

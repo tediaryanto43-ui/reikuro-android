@@ -58,12 +58,12 @@ import androidx.compose.ui.unit.sp
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 
-private val ExBg = Color(0xFF0C0C0C)
-private val ExCard = Color(0xFF1A1A1A)
-private val ExChip = Color(0xFF2A2A2A)
-private val ExGold = Color(0xFFFFB300)
-private val ExInk = Color(0xFF1A1200)
-private val ExSoft = Color(0xFF9A9A9A)
+private val ExBg = BlueTheme.Bg
+private val ExCard = BlueTheme.Panel
+private val ExChip = BlueTheme.Deep
+private val ExGold = BlueTheme.Electric
+private val ExInk = Color.White
+private val ExSoft = BlueTheme.Soft
 
 private fun exEps(a: ExploreAnime): Int? =
     if (a.ongoing) a.latestEpisode else (a.totalEpisodes ?: a.latestEpisode)
@@ -488,7 +488,7 @@ private fun ExSheet(
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color(0xFF141414)
+        containerColor = BlueTheme.BgAlt
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

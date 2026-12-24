@@ -169,7 +169,6 @@ fun HomeScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(bottom = 104.dp)
             ) {
                 ProfileScreen(
                     session = session,

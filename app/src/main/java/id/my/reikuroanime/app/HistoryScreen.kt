@@ -28,10 +28,10 @@ import java.util.Locale
 import java.util.TimeZone
 import kotlin.coroutines.cancellation.CancellationException
 
-private val HisBg = Color(0xFF0C0C0C)
-private val HisGold = Color(0xFFFFB300)
-private val HisBox = Color(0xFF2E2E2E)
-private val HisSoft = Color(0xFF9A9A9A)
+private val HisBg = BlueTheme.Bg
+private val HisGold = BlueTheme.Electric
+private val HisBox = BlueTheme.Panel
+private val HisSoft = BlueTheme.Soft
 private val MONTHS = listOf(
     "JAN", "FEB", "MAR", "APR", "MEI", "JUN",
     "JUL", "AGU", "SEP", "OKT", "NOV", "DES"
@@ -223,7 +223,7 @@ private fun HistoryCard(entry: WatchItem, onClick: () -> Unit) {
                         .fillMaxWidth()
                         .height(4.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(Color(0xFF555555))
+                        .background(BlueTheme.Deep)
                 ) {
                     Box(modifier = Modifier.fillMaxWidth(fraction).fillMaxHeight().background(HisGold))
                 }

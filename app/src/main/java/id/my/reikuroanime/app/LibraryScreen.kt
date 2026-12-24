@@ -48,10 +48,10 @@ import androidx.compose.ui.unit.sp
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 
-private val LibBg = Color(0xFF0C0C0C)
-private val LibGold = Color(0xFFFFB300)
-private val LibSoft = Color(0xFF9A9A9A)
-private val LibLine = Color(0xFF333A46)
+private val LibBg = BlueTheme.Bg
+private val LibGold = BlueTheme.Electric
+private val LibSoft = BlueTheme.Soft
+private val LibLine = BlueTheme.Deep
 private val LibBlue = Color(0xFF2196F3)
 
 @Composable
@@ -137,7 +137,7 @@ private fun LibCard(entry: BookmarkEntry, modifier: Modifier, onOpen: (String) -
         ) {
             Text(
                 text = if (entry.airing) "Ongoin" else "Tamat",
-                color = if (entry.airing) Color.White else Color(0xFF1A1200),
+                color = if (entry.airing) Color.White else Color.White,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
@@ -158,7 +158,7 @@ private fun LibTab(label: String, selected: Boolean, modifier: Modifier, onClick
     ) {
         Text(
             text = label,
-            color = if (selected) Color(0xFF1A1200) else Color.White,
+            color = if (selected) Color.White else Color.White,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold
         )
@@ -219,7 +219,7 @@ fun LibraryScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit) {
                         onClick = { reload += 1 },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = LibGold,
-                            contentColor = Color(0xFF1A1200)
+                            contentColor = Color.White
                         )
                     ) { Text("Coba lagi") }
                 }

@@ -54,11 +54,11 @@ import java.util.Locale
 import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
 
-private val SchBg = Color(0xFF0C0C0C)
-private val SchGold = Color(0xFFFFB300)
-private val SchCard = Color(0xFF1A1A1A)
-private val SchSoft = Color(0xFF9A9A9A)
-private val SchLine = Color(0xFF333A46)
+private val SchBg = BlueTheme.Bg
+private val SchGold = BlueTheme.Electric
+private val SchCard = BlueTheme.Panel
+private val SchSoft = BlueTheme.Soft
+private val SchLine = BlueTheme.Deep
 private val SchGreen = Color(0xFF4CAF50)
 private val SchRed = Color(0xFFE53935)
 
@@ -133,7 +133,7 @@ private fun SchDayChip(day: SchDay, count: Int, selected: Boolean, today: Boolea
     } else {
         m.border(1.dp, SchLine, shape)
     }
-    val ink = if (selected) Color(0xFF1A1200) else Color.White
+    val ink = if (selected) Color.White else Color.White
     Column(
         modifier = m.clickable(onClick = onClick).padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -146,7 +146,7 @@ private fun SchDayChip(day: SchDay, count: Int, selected: Boolean, today: Boolea
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(if (selected) Color(0x331A1200) else Color(0x33FFB300))
+                        .background(if (selected) Color(0x33FFFFFF) else Color(0x33087BFF))
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text("Hari ini", color = if (selected) ink else SchGold, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -233,7 +233,7 @@ private fun SchRow(entry: ScheduleEntry, aired: Boolean, onOpen: (String) -> Uni
                         Row(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(Color(0x33FFB300))
+                                .background(Color(0x33087BFF))
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -300,7 +300,7 @@ fun ScheduleScreen(onOpenAnime: (String) -> Unit) {
                         onClick = { reload += 1 },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = SchGold,
-                            contentColor = Color(0xFF1A1200)
+                            contentColor = Color.White
                         )
                     ) { Text("Coba lagi") }
                 }
