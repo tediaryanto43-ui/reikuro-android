@@ -259,6 +259,8 @@ private fun CsCommentRow(
     play: Boolean = true,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    var profileOpen by remember { mutableStateOf(false) }
+    if (profileOpen) CsPublicProfile(item.author) { profileOpen = false }
     val a = item.author
     val metaParts = ArrayList<String>()
     if (a.publicId != null) metaParts.add("ID " + a.publicId)
@@ -266,7 +268,7 @@ private fun CsCommentRow(
     val ago = CsTimeAgo(item.createdAt)
     if (ago.isNotEmpty()) metaParts.add(if (item.edited) ago + " (diedit)" else ago)
 
-    CsCommentCard(item.author.background, play) {
+    CsCommentCard(item.author.background, play && !profileOpen) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -285,11 +287,12 @@ private fun CsCommentRow(
             .padding(start = (minOf(indentDepth, 4) * 14).dp),
         verticalAlignment = Alignment.Top
     ) {
-        CsAvatar(name = a.displayName, url = a.avatarUrl)
+        Box(modifier = Modifier.clip(CircleShape).clickable { profileOpen = true }) { CsAvatar(name = a.displayName, url = a.avatarUrl) }
         Spacer(modifier = Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
                 text = a.displayName,
+                modifier = Modifier.clickable { profileOpen = true },
                 color = Color.White,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
@@ -400,6 +403,39 @@ private fun CsCommentRow(
             }
         }
     }
+    }
+}
+
+// Profil Publik sementara. Dibuka per ID; desain menunggu sketsa.
+@Composable
+private fun CsPublicProfile(author: CommentAuthor, onClose: () -> Unit) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().background(Color(0xFF050B16)).padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = "Kembali",
+                color = CsGold,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.fillMaxWidth().clickable { onClose() }.padding(vertical = 8.dp)
+            )
+            Spacer(modifier = Modifier.height(48.dp))
+            CsAvatar(name = author.displayName, url = author.avatarUrl)
+            Text(author.displayName, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            val id = author.publicId
+            Text(
+                text = (if (id != null) "ID " + id + " | " else "") + "Lv " + author.level,
+                color = CsSoft,
+                fontSize = 13.sp
+            )
+            Text("Coming Soon", color = CsGold, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }
 
