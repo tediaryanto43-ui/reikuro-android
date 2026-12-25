@@ -118,11 +118,7 @@ private fun TitleRow(entry: TitleEntry, enabled: Boolean, animate: Boolean, onPi
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            TitleNametag(
-                titleId = entry.id,
-                name = entry.name,
-                animate = animate && entry.unlocked
-            )
+            Text(text = entry.name, color = Color(0xFF3FE0FF), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
             val range = "Level " + tdNum(entry.levelMin) + " - " + tdNum(entry.levelMax)
             Text(
                 text = if (entry.unlocked) range else "Terbuka di Level " + tdNum(entry.levelMin),
@@ -243,11 +239,7 @@ fun TitlePickerDialog(authGate: AuthGate, onClose: () -> Unit, onChanged: () -> 
                             .padding(vertical = 16.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        TitleNametag(
-                            titleId = current.id,
-                            name = current.name,
-                            animate = animate
-                        )
+                        Text(text = current.name, color = Color(0xFF3FE0FF), fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     }
                 }
                 LazyColumn(

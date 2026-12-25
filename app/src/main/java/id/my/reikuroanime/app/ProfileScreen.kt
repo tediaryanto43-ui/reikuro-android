@@ -222,7 +222,6 @@ fun ProfileScreen(
 
 
     var menuOpen by remember { mutableStateOf(false) }
-    var showBadges by remember { mutableStateOf(false) }
     val blur by animateDpAsState(if (menuOpen) 14.dp else 0.dp, label = "pfBlur")
     BackHandler(enabled = menuOpen) { menuOpen = false }
 
@@ -281,7 +280,7 @@ PfContent(
                 PfDrawerItem("Pengaturan") { go(onOpenSettings) }
                 PfDrawerItem("Keamanan Akun") { go(soon) }
                 PfDrawerItem("Favorit") { go(soon) }
-                PfDrawerItem("Achievement") { go { showBadges = true } }
+                PfDrawerItem("Achievement (Coming Soon)") { go(soon) }
                 PfDrawerItem(if (loggingOut) "Keluar..." else "Keluar", Color(0xFFFF7B7B)) {
                     if (!loggingOut) go { confirmLogout = true }
                 }
@@ -295,14 +294,6 @@ PfContent(
     }
 
     val ready = state as? PfState.Ready
-    if (showBadges && ready != null) {
-        Dialog(onDismissRequest = { showBadges = false }) {
-            Box(modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(PfNavy)) {
-                PfAchievements(ready.data.exp)
-            }
-        }
-    }
-
     if (dialog == "help") {
         InfoDialog(title = "Pusat Bantuan", text = HELP_TEXT, onClose = { dialog = null })
     } else if (dialog == "privacy") {
@@ -593,24 +584,6 @@ private fun PfDrawerItem(label: String, color: Color = Color.White, onClick: () 
 }
 
 @Composable
-private fun PfAchievements(exp: ProfileExpResponse) {
-    val owned = exp.badges.takeLast(3)
-    val next = exp.nextBadge
-    Column(modifier = Modifier.fillMaxWidth().pfGlass().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Achievement", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        Text("Lencana level dimiliki: " + exp.badges.size, color = PfDim, fontSize = 12.sp)
-        if (owned.isEmpty() && next == null) {
-            Text("Belum ada lencana.", color = PfDim, fontSize = 13.sp)
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                owned.forEach { PfBadgeCard(Modifier.weight(1f), it) }
-                if (next != null) PfLockedCard(Modifier.weight(1f), next, exp.level)
-            }
-        }
-    }
-}
-
-@Composable
 private fun PfCopyIcon(tint: Color, modifier: Modifier) {
     Canvas(modifier = modifier) {
         val w = size.width
@@ -631,87 +604,6 @@ private fun PfCopyIcon(tint: Color, modifier: Modifier) {
             cornerRadius = r,
             style = Stroke(width = sw)
         )
-    }
-}
-
-@Composable
-private fun PfBadgeCard(modifier: Modifier, badge: ProfileBadge) {
-    val shape = RoundedCornerShape(12.dp)
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(Color(0xFF0E2447))
-            .border(1.dp, Color(0x663FE0FF), shape)
-            .padding(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        PfBadgeIcon(iconUrl = badge.iconUrl, letter = badge.name.take(1).uppercase(), locked = false)
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = badge.name,
-            color = Color.White,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(text = "Level " + badge.levelRequired, color = PfCyan, fontSize = 10.sp)
-    }
-}
-
-@Composable
-private fun PfLockedCard(modifier: Modifier, next: ProfileNextBadge, level: Int) {
-    val shape = RoundedCornerShape(12.dp)
-    val fraction = if (next.levelRequired > 0) {
-        (level.toFloat() / next.levelRequired.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(Color(0xFF0B172B))
-            .border(1.dp, Color(0xFF1E3357), shape)
-            .padding(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        PfBadgeIcon(iconUrl = null, letter = "", locked = true)
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = next.name,
-            color = PfDim,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(text = "Level $level/" + next.levelRequired, color = PfDim, fontSize = 10.sp)
-        Spacer(modifier = Modifier.height(4.dp))
-        PfBar(fraction = fraction, barHeight = 4.dp)
-    }
-}
-
-@Composable
-private fun PfBadgeIcon(iconUrl: String?, letter: String, locked: Boolean) {
-    Box(modifier = Modifier.size(52.dp), contentAlignment = Alignment.Center) {
-        if (!locked && !iconUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = iconUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            val tint = if (locked) Color(0xFF6A6A6A) else PfCyan
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                pfHexagon(tint, if (locked) 0.1f else 0.25f)
-            }
-            if (!locked) {
-                Text(text = letter, color = PfCyan, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            }
-        }
     }
 }
 

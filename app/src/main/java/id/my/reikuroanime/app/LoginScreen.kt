@@ -55,7 +55,7 @@ private const val WEB_CLIENT_ID =
 const val PRIVACY_TEXT =
     "Data yang kami simpan:\n" +
         "\u2022 Dari akun Google kamu: email, nama, dan foto profil. Dipakai untuk membuat akun dan menampilkan profilmu.\n" +
-        "\u2022 Aktivitasmu di aplikasi: token, progres tonton, bookmark, komentar, EXP, dan lencana.\n\n" +
+        "\u2022 Aktivitasmu di aplikasi: token, progres tonton, bookmark, komentar, dan EXP.\n\n" +
         "Kata sandi Google kamu tidak pernah sampai ke kami. Data disimpan di server Reikuro Anime.\n\n" +
         "Untuk meminta penghapusan akun dan data, hubungi admin@reikuroanime.my.id."
 
