@@ -96,11 +96,13 @@ internal fun BackgroundView(item: ProfileBackground?, modifier: Modifier = Modif
         )
     ) {
         if (item != null) {
-            key(item.id, play) {
+            key(item.id) {
                 when {
                     item.kind != "video" -> RemoteImage(item.url, Modifier.fillMaxSize())
-                    play -> BackgroundVideo(item)
-                    else -> BackgroundThumb(item)
+                    else -> {
+                        BackgroundThumb(item)
+                        if (play) BackgroundVideo(item)
+                    }
                 }
             }
         }
@@ -160,7 +162,8 @@ private fun BackgroundVideo(item: ProfileBackground) {
         player = player,
         modifier = Modifier.fillMaxSize(),
         surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
-        contentScale = ContentScale.Crop
+        contentScale = ContentScale.Crop,
+        shutter = {}
     )
 }
 

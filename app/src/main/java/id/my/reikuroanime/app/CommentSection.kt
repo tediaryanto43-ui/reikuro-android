@@ -1,5 +1,7 @@
 package id.my.reikuroanime.app
 
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -84,6 +86,26 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.input.pointer.pointerInput
+
+// Background penulis di belakang komentar. Video hanya jalan kalau kartunya terlihat.
+@Composable
+private fun CsCommentCard(background: ProfileBackground?, play: Boolean, content: @Composable () -> Unit) {
+    if (background == null) {
+        content()
+        return
+    }
+    var visible by remember { mutableStateOf(false) }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .onGloballyPositioned { visible = it.boundsInWindow().height > 0f }
+    ) {
+        BackgroundView(background, Modifier.matchParentSize(), play && visible)
+        Box(modifier = Modifier.matchParentSize().background(Color(0xA6050B16)))
+        Box(modifier = Modifier.padding(10.dp)) { content() }
+    }
+}
 
 private val CsCard = Color(0xFF0A2E63)
 private val CsSoft = Color(0xFF9AAAC0)
@@ -234,6 +256,7 @@ private fun CsCommentRow(
     onLike: () -> Unit,
     indentDepth: Int = item.depth,
     isPanelParent: Boolean = false,
+    play: Boolean = true,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val a = item.author
@@ -243,6 +266,7 @@ private fun CsCommentRow(
     val ago = CsTimeAgo(item.createdAt)
     if (ago.isNotEmpty()) metaParts.add(if (item.edited) ago + " (diedit)" else ago)
 
+    CsCommentCard(item.author.background, play) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -375,6 +399,7 @@ private fun CsCommentRow(
                 }
             }
         }
+    }
     }
 }
 
@@ -1013,7 +1038,8 @@ fun CommentSection(
                                     onDelete = { deleteTarget = parent },
                                     onLike = { toggleLike(parent) },
                                     indentDepth = 0,
-                                    isPanelParent = true
+                                    isPanelParent = true,
+                                    play = idx == panelStack.lastIndex
                                 )
                                 Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(CsLine))
                                 if (pid in repliesLoading && kids.isEmpty()) {
@@ -1037,7 +1063,8 @@ fun CommentSection(
                                             onEdit = { startEdit(c) },
                                             onDelete = { deleteTarget = c },
                                             onLike = { toggleLike(c) },
-                                            indentDepth = 0
+                                            indentDepth = 0,
+                                            play = idx == panelStack.lastIndex
                                         )
                                     }
                                 }
@@ -1210,7 +1237,8 @@ fun CommentSection(
                     onReport = { reportTarget = c },
                     onEdit = { startEdit(c) },
                     onDelete = { deleteTarget = c },
-                    onLike = { toggleLike(c) }
+                    onLike = { toggleLike(c) },
+                    play = panelStack.isEmpty()
                 )
             }
             if (items.size < total) {

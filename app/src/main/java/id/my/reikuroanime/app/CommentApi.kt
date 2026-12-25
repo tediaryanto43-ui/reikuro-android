@@ -32,6 +32,7 @@ data class CommentAuthor(
     val publicId: Int? = null,
     val titleId: Int? = null,
     val titleName: String? = null,
+    val background: ProfileBackground? = null,
 )
 
 // Satu penyuka komentar (server mengirim maksimal 3 yang terbaru).
