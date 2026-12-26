@@ -45,7 +45,9 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.request.put
 import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
 import io.ktor.serialization.kotlinx.json.json
@@ -75,7 +77,10 @@ data class UpStats(val followers: Int = 0, val following: Int = 0, val loves: In
 data class UpOverview(val likes: Int = 0, val dislikes: Int = 0, val comments: Int = 0)
 
 @Serializable
-data class UpData(val isMe: Boolean = false, val profile: UpInfo = UpInfo(), val stats: UpStats = UpStats(), val overview: UpOverview = UpOverview())
+data class UpSocial(val isFollowing: Boolean = false, val isLoved: Boolean = false, val followers: Int = 0, val following: Int = 0, val loves: Int = 0)
+
+@Serializable
+data class UpData(val isMe: Boolean = false, val isFollowing: Boolean = false, val isLoved: Boolean = false, val profile: UpInfo = UpInfo(), val stats: UpStats = UpStats(), val overview: UpOverview = UpOverview())
 
 @Serializable
 data class UpAnime(val id: String, val title: String = "", val synopsis: String? = null, val posterUrl: String? = null, val totalEpisodes: Int? = null, val rating: Double? = null)
@@ -102,6 +107,19 @@ private object UpApi {
         if (code == 401) throw ApiException("Sesi habis, silakan masuk lagi.", code)
         if (code !in 200..299) throw ApiException("Gagal memuat (kode " + code + ").", code)
         return response.body<T>()
+    }
+
+    // on = true: PUT (aktifkan), false: DELETE (batalkan).
+    suspend fun social(token: String, path: String, on: Boolean): UpSocial {
+        val url = "https://api.reikuroanime.my.id" + path
+        val auth = "Bearer " + token
+        val response = if (on) client.put(url) { header(HttpHeaders.Authorization, auth) }
+            else client.delete(url) { header(HttpHeaders.Authorization, auth) }
+        val code = response.status.value
+        if (code == 401) throw ApiException("Sesi habis, silakan masuk lagi.", code)
+        if (code == 429) throw ApiException("Terlalu sering. Coba lagi nanti.", code)
+        if (code !in 200..299) throw ApiException("Gagal menyimpan (kode " + code + ").", code)
+        return response.body<UpSocial>()
     }
 }
 
@@ -143,6 +161,28 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
         val manager = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
         manager.setPrimaryClip(android.content.ClipData.newPlainText(label, value))
         toast(label + " disalin")
+    }
+    var sending by remember { mutableStateOf(false) }
+    fun setSocial(name: String, on: Boolean) {
+        if (sending) return
+        sending = true
+        scope.launch {
+            try {
+                val r = authGate.call { token -> UpApi.social(token, base + "/" + name, on) }
+                data = data?.let {
+                    it.copy(
+                        isFollowing = r.isFollowing,
+                        isLoved = r.isLoved,
+                        stats = it.stats.copy(followers = r.followers, following = r.following, loves = r.loves)
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast((e as? ApiException)?.message ?: "Gagal. Periksa internet.")
+            }
+            sending = false
+        }
     }
     fun loadList() {
         if (busy || (tab != 0 && tab != 2)) return
@@ -249,8 +289,8 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                         }
                         if (!d.isMe) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                UpButton("IKUTI PENGGUNA", Color(0xFF1F7A55), Modifier.weight(1f), null, soon)
-                                UpButton("", BlueTheme.Panel, Modifier.width(60.dp), "heart", soon)
+                                UpButton(if (d.isFollowing) "MENGIKUTI" else "IKUTI PENGGUNA", if (d.isFollowing) Color(0xFF5A6478) else Color(0xFF1F7A55), Modifier.weight(1f), null) { setSocial("follow", !d.isFollowing) }
+                                UpButton("", BlueTheme.Panel, Modifier.width(60.dp), if (d.isLoved) "heartFull" else "heart") { setSocial("love", !d.isLoved) }
                                 UpButton("", BlueTheme.Panel, Modifier.width(60.dp), "plane", soon)
                             }
                         }
@@ -358,7 +398,7 @@ private fun RowScope.UpStat(value: String, label: String) {
 @Composable
 private fun UpButton(text: String, color: Color, modifier: Modifier, icon: String?, onClick: () -> Unit) {
     Box(modifier = modifier.height(40.dp).clip(RoundedCornerShape(50)).background(color).clickable { onClick() }, contentAlignment = Alignment.Center) {
-        if (icon != null) UpIcon(icon, Color.White, Modifier.size(20.dp))
+        if (icon != null) UpIcon(icon, if (icon == "heartFull") Color(0xFFFF5C9D) else Color.White, Modifier.size(20.dp))
         else Text(text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
@@ -410,6 +450,19 @@ private fun UpIcon(kind: String, color: Color, modifier: Modifier) {
             }
             "dots" -> listOf(0.15f, 0.5f, 0.85f).forEach { drawCircle(color, w * 0.11f, Offset(w * it, h * 0.5f)) }
             "heart" -> shape(0.5f, 0.88f, 0.1f, 0.48f, 0.1f, 0.25f, 0.3f, 0.12f, 0.5f, 0.3f, 0.7f, 0.12f, 0.9f, 0.25f, 0.9f, 0.48f)
+            "heartFull" -> {
+                val full = Path()
+                full.moveTo(w * 0.5f, h * 0.88f)
+                full.lineTo(w * 0.1f, h * 0.48f)
+                full.lineTo(w * 0.1f, h * 0.25f)
+                full.lineTo(w * 0.3f, h * 0.12f)
+                full.lineTo(w * 0.5f, h * 0.3f)
+                full.lineTo(w * 0.7f, h * 0.12f)
+                full.lineTo(w * 0.9f, h * 0.25f)
+                full.lineTo(w * 0.9f, h * 0.48f)
+                full.close()
+                drawPath(full, color)
+            }
             "plane" -> {
                 shape(0.95f, 0.08f, 0.05f, 0.42f, 0.4f, 0.6f, 0.58f, 0.92f)
                 seg(0.95f, 0.08f, 0.4f, 0.6f)
