@@ -98,6 +98,9 @@ fun AppRoot() {
     val scope = rememberCoroutineScope()
     var session by remember { mutableStateOf<SessionResponse?>(null) }
     var checking by remember { mutableStateOf(true) }
+    // Sesi tersimpan ada, tapi server tidak bisa dihubungi.
+    var offline by remember { mutableStateOf(false) }
+    var retry by remember { mutableStateOf(0) }
     var openSlug by rememberSaveable { mutableStateOf<String?>(null) }
     var watchEpisodeId by rememberSaveable { mutableStateOf<String?>(null) }
     var watchSlug by rememberSaveable { mutableStateOf<String?>(null) }
@@ -128,7 +131,8 @@ fun AppRoot() {
         )
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(retry) {
+        var gagalTerhubung = false
         val started = SystemClock.elapsedRealtime()
         val saved = store.load()
         if (saved != null) {
@@ -136,15 +140,20 @@ fun AppRoot() {
                 val fresh = AuthApi.refresh(saved)
                 store.save(fresh.refreshToken)
                 session = fresh
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: ApiException) {
-                // 401 = token ditolak server: hapus. Galat lain: biarkan token.
+                // 401 = token ditolak server: hapus. Server galat/sibuk: tawarkan Coba lagi.
                 if (e.code == 401) store.clear()
+                else if (e.code == 429 || e.code >= 500) gagalTerhubung = true
             } catch (e: Exception) {
-                // Jaringan putus dan sejenisnya: token dibiarkan untuk percobaan berikutnya.
+                // Jaringan putus dan sejenisnya: token dibiarkan, tawarkan Coba lagi.
+                gagalTerhubung = true
             }
         }
         val remaining = SPLASH_MIN_MS - (SystemClock.elapsedRealtime() - started)
         if (remaining > 0) delay(remaining)
+        offline = gagalTerhubung
         checking = false
     }
 
@@ -197,6 +206,8 @@ fun AppRoot() {
     Box(modifier = Modifier.fillMaxSize()) {
     if (checking) {
         SplashScreen()
+    } else if (current == null && offline) {
+        NoConnectionScreen(onRetry = { checking = true; retry++ })
     } else if (current == null) {
         // Pertama kali: mulai dari Welcome (0). Sudah pernah onboarding
         // (atau setelah Keluar): mulai dari Login (2), masih bisa swipe turun.
@@ -265,7 +276,7 @@ fun AppRoot() {
     }
 
     // Animasi saat mendapat gelar baru.
-    if (!checking && current == null) LaunchedEffect(Unit) { resetTitleUnlock(context) }
+    if (!checking && !offline && current == null) LaunchedEffect(Unit) { resetTitleUnlock(context) }
     if (current != null && !checking) {
         TitleUnlock(authGate, settingsStore, canShow = !PipState.inPip && (watchSlug == null || watchMini))
     }

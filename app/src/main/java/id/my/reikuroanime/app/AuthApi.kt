@@ -20,12 +20,6 @@ import kotlinx.serialization.json.Json
 private const val AUTH_BASE_URL = "https://api.reikuroanime.my.id"
 
 @Serializable
-data class Credentials(
-    val email: String,
-    val password: String,
-)
-
-@Serializable
 data class RefreshBody(
     val refreshToken: String,
 )
@@ -83,20 +77,6 @@ object AuthApi {
             "Galat server (" + response.status.value + ")"
         }
     }
-
-    private suspend fun authCall(path: String, email: String, password: String): SessionResponse {
-        val response = client.post(AUTH_BASE_URL + path) {
-            contentType(ContentType.Application.Json)
-            setBody(Credentials(email, password))
-        }
-        if (!response.status.isSuccess()) {
-            throw ApiException(errorMessage(response), response.status.value)
-        }
-        return response.body()
-    }
-
-    suspend fun login(email: String, password: String): SessionResponse =
-        authCall("/auth/login", email, password)
 
     suspend fun google(idToken: String): SessionResponse {
         val response = client.post(AUTH_BASE_URL + "/auth/google") {

@@ -109,8 +109,12 @@ fun LoginPage(onSession: (SessionResponse) -> Unit) {
                 error = "Gagal masuk dengan Google."
             } catch (e: GoogleIdTokenParsingException) {
                 error = "Gagal masuk dengan Google."
+            } catch (e: ApiException) {
+                error = e.message
+            } catch (e: java.io.IOException) {
+                error = "Tidak ada koneksi internet. Periksa jaringan, lalu coba lagi."
             } catch (e: Exception) {
-                error = e.message ?: "Terjadi galat."
+                error = "Terjadi galat. Silakan coba lagi."
             } finally {
                 loading = false
             }
