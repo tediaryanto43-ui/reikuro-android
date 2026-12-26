@@ -81,7 +81,7 @@ fun EditProfileScreen(
     val scope = rememberCoroutineScope()
     var reloadKey by remember { mutableStateOf(0) }
     var profile by remember { mutableStateOf<EditProfile?>(null) }
-    var failed by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
@@ -111,13 +111,13 @@ fun EditProfileScreen(
     BackHandler { leave() }
 
     LaunchedEffect(reloadKey) {
-        failed = false
+        failed = ""
         try {
             fill(authGate.call { token -> EditProfileApi.get(token) })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            failed = true
+            failed = pesanGalat(e)
         }
     }
 
@@ -137,7 +137,7 @@ fun EditProfileScreen(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    toast(if (e is ApiException) e.message ?: "Gagal" else "Gagal mengunggah. Periksa koneksi.")
+                    toast(pesanGalat(e))
                 }
                 busy = false
             }
@@ -170,7 +170,7 @@ fun EditProfileScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                toast(if (e is ApiException) e.message ?: "Gagal" else "Gagal menyimpan. Periksa koneksi.")
+                toast(pesanGalat(e))
             }
             busy = false
         }
@@ -238,8 +238,8 @@ fun EditProfileScreen(
                     modifier = Modifier.fillMaxWidth().padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    if (failed) {
-                        Text("Gagal memuat profil.", color = BlueTheme.Soft, fontSize = 14.sp)
+                    if (failed.isNotEmpty()) {
+                        Text(failed, color = BlueTheme.Soft, fontSize = 14.sp, textAlign = TextAlign.Center)
                         TextButton(onClick = { reloadKey += 1 }) { Text("Coba lagi", color = BlueTheme.Cyan) }
                     } else {
                         CircularProgressIndicator(color = BlueTheme.Cyan)
@@ -381,6 +381,10 @@ fun EditProfileScreen(
                 }
                 name = value
             } else if (kind == "username" && !locked) {
+                if (draft.isEmpty() && !current.username.isNullOrEmpty()) {
+                    toast("Username tidak boleh dikosongkan.")
+                    return
+                }
                 if (draft.isNotEmpty() && draft != current.username && !EpUserRule.matches(draft)) {
                     toast("Username 3-20 karakter: huruf kecil, angka, titik, garis bawah.")
                     return
