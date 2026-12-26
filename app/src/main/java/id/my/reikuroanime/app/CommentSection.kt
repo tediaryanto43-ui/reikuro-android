@@ -265,7 +265,6 @@ private fun CsCommentRow(
     val a = item.author
     val metaParts = ArrayList<String>()
     if (a.publicId != null) metaParts.add("ID " + a.publicId)
-    metaParts.add("Lv " + a.level)
     val ago = CsTimeAgo(item.createdAt)
     if (ago.isNotEmpty()) metaParts.add(if (item.edited) ago + " (diedit)" else ago)
 
@@ -302,8 +301,11 @@ private fun CsCommentRow(
             )
             val tid = a.titleId
             val tname = a.titleName
-            if (tid != null && tname != null) {
-                TitlePlate(tname, small = true)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                LevelPlate(a.level, small = true)
+                if (tid != null && tname != null) {
+                    TitlePlate(tname, small = true)
+                }
             }
             Text(
                 text = metaParts.joinToString(" | "),

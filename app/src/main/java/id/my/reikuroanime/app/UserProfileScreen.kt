@@ -345,7 +345,7 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                             RemoteImage(url = p.avatarUrl, modifier = Modifier.size(110.dp).clip(CircleShape).border(2.dp, BlueTheme.Cyan, CircleShape))
                             Text(p.displayName, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Lv " + p.level, color = Color.White, fontSize = 14.sp)
+                                LevelPlate(p.level)
                                 p.titleName?.let { TitlePlate(it) }
                             }
                             Text(p.bio?.ifBlank { null } ?: "Belum ada bio", color = BlueTheme.Ice, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))

@@ -241,6 +241,6 @@ private fun UserRow(u: UserResult) {
             Text(u.displayName ?: "Pengguna", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("ID ${u.publicId}", color = SSoft, fontSize = 13.sp)
         }
-        Text("Lv.${u.level}", color = SGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        LevelPlate(u.level, small = true)
     }
 }
