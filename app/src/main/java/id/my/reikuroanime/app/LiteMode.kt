@@ -67,9 +67,6 @@ object LiteMode {
     }
 }
 
-private val LiteCard = Color(0xFF444444)
-private val LiteCyan = Color(0xFF18E1E1)
-private val LiteDim = Color(0xFF9A9A9A)
 
 @Composable
 private fun LiteSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
@@ -77,12 +74,12 @@ private fun LiteSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
         checked = checked,
         onCheckedChange = onChange,
         colors = SwitchDefaults.colors(
-            checkedThumbColor = Color(0xFF5FB7D9),
-            checkedTrackColor = LiteCyan,
-            checkedBorderColor = LiteCyan,
-            uncheckedThumbColor = LiteCard,
-            uncheckedTrackColor = Color(0xFF888888),
-            uncheckedBorderColor = Color.White
+            checkedThumbColor = Color(0xFF050B16),
+            checkedTrackColor = HomeGold,
+            checkedBorderColor = HomeGold,
+            uncheckedThumbColor = Color(0xFF9AAAC0),
+            uncheckedTrackColor = Color(0xFF163A5F),
+            uncheckedBorderColor = Color(0xFF5F7391)
         )
     )
 }
@@ -96,8 +93,8 @@ private fun LiteRow(title: String, subtitle: String, checked: Boolean, onChange:
         Box(modifier = Modifier.size(44.dp)) { icon() }
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = Color.White, fontSize = 16.sp)
-            Text(subtitle, color = LiteDim, fontSize = 12.sp)
+            Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = HomeDim, fontSize = 12.sp)
         }
         Spacer(modifier = Modifier.width(8.dp))
         LiteSwitch(checked, onChange)
@@ -107,7 +104,7 @@ private fun LiteRow(title: String, subtitle: String, checked: Boolean, onChange:
 @Composable
 fun ModeLiteCard(store: SettingsStore, onLiteChanged: (Boolean) -> Unit) {
     var lite by remember { mutableStateOf(store.isLiteOn()) }
-    Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(LiteCard)) {
+    Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(HomeCard)) {
         LiteRow(
             title = "Mode Lite",
             subtitle = "Kurangi animasi dan efek",
@@ -118,7 +115,7 @@ fun ModeLiteCard(store: SettingsStore, onLiteChanged: (Boolean) -> Unit) {
                 onLiteChanged(it)
             }
         ) {
-            Canvas(modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(LiteCyan)) {
+            Canvas(modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(BlueTheme.Deep)) {
                 val w = size.width
                 val h = size.height
                 val bolt = Path().apply {
@@ -130,11 +127,11 @@ fun ModeLiteCard(store: SettingsStore, onLiteChanged: (Boolean) -> Unit) {
                     lineTo(w * 0.55f, h * 0.45f)
                     close()
                 }
-                drawPath(bolt, Color(0xFFF5B042))
+                drawPath(bolt, BlueTheme.Ice)
             }
         }
         if (lite) {
-            Box(Modifier.fillMaxWidth().padding(start = 70.dp, end = 14.dp).height(1.dp).background(Color.Black))
+            Box(Modifier.fillMaxWidth().padding(start = 70.dp, end = 14.dp).height(1.dp).background(BlueTheme.Deep))
             LiteRow(
                 title = "Komentar mode lite",
                 subtitle = "Tanpa animasi dan background diam",
@@ -164,18 +161,18 @@ fun RestartSheet(on: Boolean, onLater: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                .background(LiteCard)
+                .background(BlueTheme.Panel)
                 .pointerInput(Unit) { detectTapGestures { } }
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(Modifier.width(60.dp).height(8.dp).clip(CircleShape).background(Color(0xFFBDBDBD)))
+            Box(Modifier.width(60.dp).height(8.dp).clip(CircleShape).background(Color(0xFF5F7391)))
             Spacer(modifier = Modifier.height(12.dp))
-            Canvas(modifier = Modifier.size(68.dp).clip(CircleShape).background(LiteCyan)) {
+            Canvas(modifier = Modifier.size(68.dp).clip(CircleShape).background(BlueTheme.Deep)) {
                 val w = size.width
                 drawArc(
-                    color = Color(0xFF84939D),
+                    color = BlueTheme.Ice,
                     startAngle = -160f,
                     sweepAngle = 260f,
                     useCenter = false,
@@ -189,7 +186,7 @@ fun RestartSheet(on: Boolean, onLater: () -> Unit) {
                     lineTo(w * 0.15f, w * 0.63f)
                     close()
                 }
-                drawPath(head, Color(0xFF5FB7D9))
+                drawPath(head, BlueTheme.Ice)
             }
             Spacer(modifier = Modifier.height(10.dp))
             Text("Restart aplikasi", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -197,7 +194,7 @@ fun RestartSheet(on: Boolean, onLater: () -> Unit) {
             Text(
                 text = "Mode Lite akan " + (if (on) "aktif" else "nonaktif") +
                     " setelah aplikasi dimulai ulang. Mulai ulang sekarang untuk menerapkannya?",
-                color = Color(0xFFB0B0B0),
+                color = BlueTheme.Ice,
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
                 textAlign = TextAlign.Center
@@ -211,7 +208,7 @@ fun RestartSheet(on: Boolean, onLater: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .border(BorderStroke(1.5.dp, Color(0xFFBDBDBD)), CircleShape)
+                        .border(BorderStroke(1.5.dp, Color(0xFF5F7391)), CircleShape)
                         .clickable(onClick = onLater)
                         .padding(horizontal = 26.dp, vertical = 12.dp)
                 ) {
@@ -220,7 +217,7 @@ fun RestartSheet(on: Boolean, onLater: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(Color(0xFF40E0CC))
+                        .background(BlueTheme.Electric)
                         .clickable {
                             context.startActivity(
                                 Intent(context, MainActivity::class.java)
