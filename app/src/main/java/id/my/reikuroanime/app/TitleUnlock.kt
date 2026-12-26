@@ -95,7 +95,7 @@ fun TitleUnlock(authGate: AuthGate, settingsStore: SettingsStore, canShow: Boole
 
     val item = pending
     if (item != null && canShow) {
-        UnlockOverlay(item.name, settingsStore.isNametagAnimOn()) {
+        UnlockOverlay(item.name, true) {
             prefs.edit().putStringSet(UNLOCK_KEY, item.seen).apply()
             pending = null
         }

@@ -147,7 +147,7 @@ private fun TitleRow(entry: TitleEntry, enabled: Boolean, animate: Boolean, onPi
 fun TitlePickerDialog(authGate: AuthGate, onClose: () -> Unit, onChanged: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val animate = remember { SettingsStore(context).isNametagAnimOn() }
+    val animate = true
     var reloadKey by remember { mutableStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }

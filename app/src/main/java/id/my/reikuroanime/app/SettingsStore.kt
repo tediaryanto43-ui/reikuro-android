@@ -14,15 +14,8 @@ class SettingsStore(context: Context) {
         prefs.edit().putBoolean(KEY_NEW_EPISODE, on).apply()
     }
 
-    // Animasi Nametag Gelar. Bawaan: hidup. Kalau mati, nametag tampil diam.
-    fun isNametagAnimOn(): Boolean = true
-
-    fun setNametagAnimOn(on: Boolean) {
-        prefs.edit().putBoolean(KEY_NAMETAG_ANIM, on).apply()
-    }
 
     private companion object {
         const val KEY_NEW_EPISODE = "notif_new_episode"
-        const val KEY_NAMETAG_ANIM = "nametag_anim"
     }
 }
