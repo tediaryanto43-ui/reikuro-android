@@ -2,6 +2,7 @@ package id.my.reikuroanime.app
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
@@ -407,7 +408,7 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
             }
         }
 
-        Row(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.fillMaxWidth().drawBehind { if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 60) drawRect(BlueTheme.Bg) }.statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             UpIcon("back", Color.White, Modifier.clip(CircleShape).clickable { onClose() }.padding(10.dp).size(22.dp))
             Spacer(Modifier.width(6.dp))
             Text(if (data?.isMe == true) "My Profil" else "", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
