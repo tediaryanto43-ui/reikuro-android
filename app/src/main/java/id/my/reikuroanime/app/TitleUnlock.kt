@@ -95,7 +95,7 @@ fun TitleUnlock(authGate: AuthGate, settingsStore: SettingsStore, canShow: Boole
 
     val item = pending
     if (item != null && canShow) {
-        UnlockOverlay(item.name, true) {
+        UnlockOverlay(item.name, !LiteMode.on) {
             prefs.edit().putStringSet(UNLOCK_KEY, item.seen).apply()
             pending = null
         }
@@ -229,7 +229,7 @@ private fun UnlockOverlay(name: String, animate: Boolean, onClose: () -> Unit) {
             .pointerInput(Unit) { detectTapGestures { } },
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) { unlockEffects(t, glow, tier, top) }
+        if (!LiteMode.on) Canvas(modifier = Modifier.fillMaxSize()) { unlockEffects(t, glow, tier, top) }
 
         Text(
             text = "GELAR BARU!",

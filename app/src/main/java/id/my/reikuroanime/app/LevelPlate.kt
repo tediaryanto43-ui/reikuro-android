@@ -225,7 +225,7 @@ fun LevelPlate(level: Any?, modifier: Modifier = Modifier, small: Boolean = fals
 
     val context = LocalContext.current
     val motion = remember {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f && !LiteMode.on
     }
     var visible by remember { mutableStateOf(false) }
     val time: State<Float> = if (visible && motion) {
@@ -253,13 +253,13 @@ fun LevelPlate(level: Any?, modifier: Modifier = Modifier, small: Boolean = fals
                 val h = size.height
                 val corner = CornerRadius(h * 0.35f)
 
-                levelAura(p, false)
+                if (!LiteMode.on) levelAura(p, false)
                 drawRoundRect(brush = flow(p), cornerRadius = corner)
 
                 // Kilau melintas.
                 val s = lvFrac(p * 5f)
                 val x = h + (w - 2 * h) * s
-                drawLine(
+                if (!LiteMode.on) drawLine(
                     Color.White.copy(alpha = 0.35f * sin(s * PI.toFloat())),
                     Offset(x - h * 0.25f, h), Offset(x + h * 0.25f, 0f),
                     strokeWidth = h * 0.22f

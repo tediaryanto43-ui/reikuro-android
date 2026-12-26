@@ -128,6 +128,8 @@ fun SettingsScreen(
     // 0 = tanpa dialog, 1 = hapus cache, 2 = keluar, 3 = hapus akun, 4 = privasi, 5 = syarat
     var dialog by remember { mutableStateOf(0) }
     var loggingOut by remember { mutableStateOf(false) }
+    // null = tanpa popup; true/false = Mode Lite baru diaktifkan/dinonaktifkan.
+    var liteAsk by remember { mutableStateOf<Boolean?>(null) }
 
     LaunchedEffect(Unit) {
         cacheSize = withContext(Dispatchers.IO) { cacheBytes(context) }
@@ -153,6 +155,8 @@ fun SettingsScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
             ) {
+                SectionLabel("Mode aplikasi")
+                ModeLiteCard(settingsStore, onLiteChanged = { liteAsk = it })
                 SectionLabel("Pengaturan Aplikasi")
                 SettingCard {
                     SettingRow(
@@ -237,6 +241,8 @@ fun SettingsScreen(
             }
         }
     }
+
+    liteAsk?.let { on -> RestartSheet(on, onLater = { liteAsk = null }) }
 
     if (showNotif) {
         AlertDialog(

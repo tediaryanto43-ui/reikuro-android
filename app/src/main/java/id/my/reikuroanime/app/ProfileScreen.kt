@@ -480,12 +480,18 @@ private fun PfExpCard(exp: ProfileExpResponse) {
         shownLevel = exp.level
         fill.animateTo(target.coerceIn(0f, 1f), tween(1100))
     }
-    val shine by rememberInfiniteTransition(label = "pfShine").animateFloat(
-        initialValue = -0.3f,
-        targetValue = 1.3f,
-        animationSpec = infiniteRepeatable(tween(1800, easing = LinearEasing)),
-        label = "pfShineX"
-    )
+    // Mode Lite: tanpa kilau (-1 = di luar bar).
+    val shineState: androidx.compose.runtime.State<Float> = if (!LiteMode.on) {
+        rememberInfiniteTransition(label = "pfShine").animateFloat(
+            initialValue = -0.3f,
+            targetValue = 1.3f,
+            animationSpec = infiniteRepeatable(tween(1800, easing = LinearEasing)),
+            label = "pfShineX"
+        )
+    } else {
+        remember { androidx.compose.runtime.mutableStateOf(-1f) }
+    }
+    val shine by shineState
     Column(modifier = Modifier.fillMaxWidth().pfGlass().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -503,7 +509,7 @@ private fun PfExpCard(exp: ProfileExpResponse) {
             val w = size.width * fill.value
             drawRoundRect(Color(0x55000A1E), cornerRadius = r)
             drawRoundRect(Brush.horizontalGradient(listOf(PfBlue, PfCyan)), size = Size(w, size.height), cornerRadius = r)
-            clipRect(right = w) {
+            if (!LiteMode.on) clipRect(right = w) {
                 val x = size.width * shine
                 drawRect(
                     Brush.horizontalGradient(listOf(Color.Transparent, Color(0xAAFFFFFF), Color.Transparent), startX = x - 60f, endX = x + 60f)

@@ -39,6 +39,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Mode Lite hanya dibaca saat aplikasi dimulai (bukan saat layar diputar).
+        if (savedInstanceState == null || !LiteMode.loaded) LiteMode.load(SettingsStore(this))
         PipState.supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
         PipState.onArmedChanged = { updatePip() }

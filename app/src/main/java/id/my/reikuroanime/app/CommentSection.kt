@@ -101,7 +101,7 @@ private fun CsCommentCard(background: ProfileBackground?, play: Boolean, content
             .clip(RoundedCornerShape(14.dp))
             .onGloballyPositioned { visible = it.boundsInWindow().height > 0f }
     ) {
-        BackgroundView(background, Modifier.matchParentSize(), play && visible)
+        BackgroundView(background, Modifier.matchParentSize(), play && visible && !LiteMode.commentStill)
         Box(modifier = Modifier.matchParentSize().background(Color(0xA6050B16)))
         Box(modifier = Modifier.padding(10.dp)) { content() }
     }

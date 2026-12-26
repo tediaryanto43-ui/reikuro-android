@@ -15,6 +15,19 @@ class SettingsStore(context: Context) {
     }
 
 
+    // Mode Lite. commit() supaya pasti tersimpan sebelum aplikasi dimulai ulang.
+    fun isLiteOn(): Boolean = prefs.getBoolean("lite_mode", false)
+
+    fun setLiteOn(on: Boolean) {
+        prefs.edit().putBoolean("lite_mode", on).commit()
+    }
+
+    fun isLiteCommentOn(): Boolean = prefs.getBoolean("lite_comment", false)
+
+    fun setLiteCommentOn(on: Boolean) {
+        prefs.edit().putBoolean("lite_comment", on).apply()
+    }
+
     private companion object {
         const val KEY_NEW_EPISODE = "notif_new_episode"
     }
