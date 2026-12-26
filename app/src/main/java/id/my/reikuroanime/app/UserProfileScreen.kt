@@ -78,6 +78,7 @@ data class UpInfo(
     val background: ProfileBackground? = null,
     val joinedAt: String = "",
     val joinedDays: Int = 0,
+    val online: Boolean? = null,
 )
 
 @Serializable
@@ -346,6 +347,13 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                                 p.titleName?.let { Text(it.uppercase(), color = BlueTheme.Cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
                             }
                             Text(p.bio?.ifBlank { null } ?: "Belum ada bio", color = BlueTheme.Ice, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+                            if (!d.isMe) p.online?.let { on ->
+                                val warna = if (on) Color(0xFF22DD22) else BlueTheme.Soft
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(if (on) "Online" else "Offline", color = warna, fontSize = 14.sp)
+                                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(warna))
+                                }
+                            }
                             Text(p.joinedDays.toString() + " hari sejak bergabung", color = Color.White, fontSize = 13.sp)
                             Text(upDate(p.joinedAt), color = BlueTheme.Soft, fontSize = 13.sp)
                         }
