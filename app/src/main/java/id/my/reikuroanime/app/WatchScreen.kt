@@ -601,7 +601,7 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, mini: 
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiException) {
-                e.message ?: "Sesi habis, silakan masuk lagi."
+                pesanGalat(e)
             } catch (e: Exception) {
                 "Gagal menyimpan pilihan. Periksa koneksi."
             }
@@ -907,7 +907,7 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, mini: 
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            play = WsPlay.Failed(e.message ?: "Gagal memutar episode.", true)
+            play = WsPlay.Failed(pesanGalat(e), true)
         } finally {
             busy = false
         }
@@ -938,7 +938,7 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, mini: 
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            load = WsLoad.Failed(e.message ?: "Gagal memuat data.")
+            load = WsLoad.Failed(pesanGalat(e))
             return@LaunchedEffect
         }
         load = ready
@@ -1252,7 +1252,7 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, mini: 
                             is ReportResult.Failed -> r.message
                         }
                     } catch (e: ApiException) {
-                        e.message ?: "Gagal mengirim laporan."
+                        pesanGalat(e)
                     } catch (e: Exception) {
                         "Gagal mengirim laporan. Periksa koneksi."
                     }

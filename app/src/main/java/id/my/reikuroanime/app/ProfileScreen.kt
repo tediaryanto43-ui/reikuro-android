@@ -166,7 +166,7 @@ fun ProfileScreen(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PfState.Failure(e.message ?: e.javaClass.simpleName)
+            PfState.Failure(pesanGalat(e))
         }
     }
 
@@ -197,7 +197,7 @@ fun ProfileScreen(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Toast.makeText(context, e.message ?: "Gagal check-in", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, pesanGalat(e), Toast.LENGTH_SHORT).show()
                 }
                 checkingIn = false
             }
@@ -342,7 +342,7 @@ private fun PfFailure(message: String, onRetry: () -> Unit, onLogout: () -> Unit
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("Gagal memuat profil: $message", color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center)
+        Text(message, color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center)
         Spacer(modifier = Modifier.height(16.dp))
         Button(onClick = onRetry, colors = ButtonDefaults.buttonColors(containerColor = PfBlue)) { Text("Coba lagi") }
         TextButton(onClick = onLogout, colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFFF6B6B))) { Text("Keluar") }

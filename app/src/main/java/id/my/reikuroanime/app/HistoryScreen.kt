@@ -78,7 +78,7 @@ fun HistoryScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit, onBack: () 
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e.message ?: "Gagal memuat riwayat."
+            error = pesanGalat(e)
         }
         loading = false
     }

@@ -191,7 +191,7 @@ fun AnimeDetailScreen(slug: String, authGate: AuthGate, onBack: () -> Unit, onWa
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            DetailState.Failure(e.message ?: "Gagal memuat data.")
+            DetailState.Failure(pesanGalat(e))
         }
     }
 
@@ -465,7 +465,7 @@ private fun DetailContent(
                                         } catch (e: Exception) {
                                             Toast.makeText(
                                                 context,
-                                                e.message ?: "Gagal memproses.",
+                                                pesanGalat(e),
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         } finally {

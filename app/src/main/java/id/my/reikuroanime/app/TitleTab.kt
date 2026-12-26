@@ -101,7 +101,7 @@ fun TitleTab(authGate: AuthGate, level: Int, activeName: String?, isMe: Boolean,
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
-                                Toast.makeText(context, e.message ?: "Gagal mengganti gelar", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, pesanGalat(e), Toast.LENGTH_SHORT).show()
                             }
                             sending = false
                         }

@@ -124,7 +124,7 @@ fun NotificationScreen(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e.message ?: "Gagal memuat notifikasi."
+            error = pesanGalat(e)
         }
         loading = false
     }
@@ -142,7 +142,7 @@ fun NotificationScreen(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    toast(e.message ?: "Gagal menandai dibaca.")
+                    toast(pesanGalat(e))
                 }
                 busy = false
             }
@@ -161,7 +161,7 @@ fun NotificationScreen(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    toast(e.message ?: "Gagal membersihkan notifikasi.")
+                    toast(pesanGalat(e))
                 }
                 busy = false
             }

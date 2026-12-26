@@ -162,7 +162,7 @@ fun TitlePickerDialog(authGate: AuthGate, onClose: () -> Unit, onChanged: () -> 
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e.message ?: "Gagal memuat gelar."
+            error = pesanGalat(e)
         }
         loading = false
     }
@@ -177,7 +177,7 @@ fun TitlePickerDialog(authGate: AuthGate, onClose: () -> Unit, onChanged: () -> 
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Toast.makeText(context, e.message ?: "Gagal mengganti gelar", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, pesanGalat(e), Toast.LENGTH_SHORT).show()
                 }
                 saving = false
             }

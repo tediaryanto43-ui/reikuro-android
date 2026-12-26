@@ -270,7 +270,7 @@ fun ScheduleScreen(onOpenAnime: (String) -> Unit) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e.message ?: "Gagal memuat jadwal."
+            error = pesanGalat(e)
         }
     }
 

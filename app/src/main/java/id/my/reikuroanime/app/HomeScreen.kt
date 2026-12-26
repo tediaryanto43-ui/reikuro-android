@@ -125,7 +125,7 @@ fun HomeScreen(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            HomeState.Failure(e.message ?: e.javaClass.simpleName)
+            HomeState.Failure(pesanGalat(e))
         }
     }
 
@@ -251,7 +251,7 @@ private fun HomeContent(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "Gagal memuat: " + state.message,
+                        text = state.message,
                         color = Color.White,
                         fontSize = 14.sp,
                         textAlign = TextAlign.Center

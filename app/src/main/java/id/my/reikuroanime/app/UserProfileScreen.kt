@@ -297,7 +297,7 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e.message ?: "Gagal memuat profil."
+            error = pesanGalat(e)
         }
     }
     LaunchedEffect(tab, busy) {

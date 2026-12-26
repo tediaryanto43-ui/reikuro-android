@@ -94,7 +94,7 @@ fun SearchScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit, onBack: () -
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                message = e.message ?: "Pencarian gagal."
+                message = pesanGalat(e)
             }
             loading = false
         }

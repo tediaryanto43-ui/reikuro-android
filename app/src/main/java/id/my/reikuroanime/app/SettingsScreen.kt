@@ -379,7 +379,7 @@ private fun LinkedAccountScreen(authGate: AuthGate, onBack: () -> Unit) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e.message ?: e.javaClass.simpleName
+            error = pesanGalat(e)
         }
     }
 

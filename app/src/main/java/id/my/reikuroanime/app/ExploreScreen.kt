@@ -121,7 +121,7 @@ fun ExploreScreen(onOpenAnime: (String) -> Unit) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e.message ?: "Gagal memuat data."
+            error = pesanGalat(e)
         }
         loading = false
     }
