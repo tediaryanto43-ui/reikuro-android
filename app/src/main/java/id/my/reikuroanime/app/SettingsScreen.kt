@@ -124,7 +124,6 @@ fun SettingsScreen(
     var sub by rememberSaveable { mutableStateOf(0) }
     var showNotif by remember { mutableStateOf(false) }
     var notifOn by remember { mutableStateOf(settingsStore.isNewEpisodeNotifOn()) }
-    var nametagOn by remember { mutableStateOf(settingsStore.isNametagAnimOn()) }
     var cacheSize by remember { mutableStateOf<Long?>(null) }
     // 0 = tanpa dialog, 1 = hapus cache, 2 = keluar, 3 = hapus akun, 4 = privasi, 5 = syarat
     var dialog by remember { mutableStateOf(0) }
@@ -161,17 +160,6 @@ fun SettingsScreen(
                         title = "Notifikasi",
                         subtitle = "Atur preferensi notifikasi",
                         onClick = { showNotif = true }
-                    )
-                    RowDivider()
-                    SettingRow(
-                        kind = 8,
-                        title = "Animasi Nametag",
-                        subtitle = if (nametagOn) "Hidup" else "Mati",
-                        showChevron = false,
-                        onClick = {
-                            nametagOn = !nametagOn
-                            settingsStore.setNametagAnimOn(nametagOn)
-                        }
                     )
                     RowDivider()
                     val sizeText = cacheSize?.let { formatBytes(it) } ?: "..."

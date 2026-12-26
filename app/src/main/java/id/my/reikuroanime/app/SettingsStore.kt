@@ -15,7 +15,7 @@ class SettingsStore(context: Context) {
     }
 
     // Animasi Nametag Gelar. Bawaan: hidup. Kalau mati, nametag tampil diam.
-    fun isNametagAnimOn(): Boolean = prefs.getBoolean(KEY_NAMETAG_ANIM, true)
+    fun isNametagAnimOn(): Boolean = true
 
     fun setNametagAnimOn(on: Boolean) {
         prefs.edit().putBoolean(KEY_NAMETAG_ANIM, on).apply()
