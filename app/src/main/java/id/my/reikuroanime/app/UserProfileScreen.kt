@@ -23,6 +23,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,7 +52,11 @@ import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.request.post
 import io.ktor.client.request.put
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
 import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
 import io.ktor.serialization.kotlinx.json.json
@@ -80,7 +89,7 @@ data class UpOverview(val likes: Int = 0, val dislikes: Int = 0, val comments: I
 data class UpSocial(val isFollowing: Boolean = false, val isLoved: Boolean = false, val followers: Int = 0, val following: Int = 0, val loves: Int = 0)
 
 @Serializable
-data class UpData(val isMe: Boolean = false, val isFollowing: Boolean = false, val isLoved: Boolean = false, val profile: UpInfo = UpInfo(), val stats: UpStats = UpStats(), val overview: UpOverview = UpOverview())
+data class UpData(val isMe: Boolean = false, val isFollowing: Boolean = false, val isLoved: Boolean = false, val isBlocked: Boolean = false, val profile: UpInfo = UpInfo(), val stats: UpStats = UpStats(), val overview: UpOverview = UpOverview())
 
 @Serializable
 data class UpAnime(val id: String, val title: String = "", val synopsis: String? = null, val posterUrl: String? = null, val totalEpisodes: Int? = null, val rating: Double? = null)
@@ -94,6 +103,9 @@ data class UpComment(val id: String, val body: String = "", val isReply: Boolean
 @Serializable
 data class UpCommentPage(val hasMore: Boolean = false, val items: List<UpComment> = emptyList())
 
+@Serializable
+data class UpReportBody(val reason: String, val note: String? = null)
+
 private object UpApi {
     val client = HttpClient(OkHttp) {
         install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
@@ -105,8 +117,33 @@ private object UpApi {
         }
         val code = response.status.value
         if (code == 401) throw ApiException("Sesi habis, silakan masuk lagi.", code)
+        if (code == 404) throw ApiException("Pengguna tidak ditemukan.", code)
         if (code !in 200..299) throw ApiException("Gagal memuat (kode " + code + ").", code)
         return response.body<T>()
+    }
+
+    suspend fun block(token: String, path: String, on: Boolean) {
+        val url = "https://api.reikuroanime.my.id" + path
+        val auth = "Bearer " + token
+        val response = if (on) client.put(url) { header(HttpHeaders.Authorization, auth) }
+            else client.delete(url) { header(HttpHeaders.Authorization, auth) }
+        val code = response.status.value
+        if (code == 401) throw ApiException("Sesi habis, silakan masuk lagi.", code)
+        if (code == 429) throw ApiException("Terlalu sering. Coba lagi nanti.", code)
+        if (code !in 200..299) throw ApiException("Gagal menyimpan (kode " + code + ").", code)
+    }
+
+    suspend fun report(token: String, path: String, body: UpReportBody) {
+        val response = client.post("https://api.reikuroanime.my.id" + path) {
+            header(HttpHeaders.Authorization, "Bearer " + token)
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+        val code = response.status.value
+        if (code == 401) throw ApiException("Sesi habis, silakan masuk lagi.", code)
+        if (code == 409) throw ApiException("Laporan untuk pengguna ini masih diproses.", code)
+        if (code == 429) throw ApiException("Terlalu banyak laporan. Coba lagi nanti.", code)
+        if (code !in 200..299) throw ApiException("Gagal mengirim (kode " + code + ").", code)
     }
 
     // on = true: PUT (aktifkan), false: DELETE (batalkan).
@@ -164,6 +201,7 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
     }
     var sending by remember { mutableStateOf(false) }
     fun setSocial(name: String, on: Boolean) {
+        if (data?.isBlocked == true) { toast("Buka blokir dulu."); return }
         if (sending) return
         sending = true
         scope.launch {
@@ -176,6 +214,42 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                         stats = it.stats.copy(followers = r.followers, following = r.following, loves = r.loves)
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast((e as? ApiException)?.message ?: "Gagal. Periksa internet.")
+            }
+            sending = false
+        }
+    }
+    var dialog by remember { mutableStateOf("") }
+    fun setBlock(on: Boolean) {
+        if (sending) return
+        sending = true
+        scope.launch {
+            try {
+                authGate.call { token -> UpApi.block(token, base + "/block", on) }
+                data = data?.let { it.copy(isBlocked = on, isFollowing = false, isLoved = false) }
+                dialog = ""
+                toast(if (on) "Pengguna diblokir" else "Blokir dibuka")
+                reload += 1
+                onChanged()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast((e as? ApiException)?.message ?: "Gagal. Periksa internet.")
+            }
+            sending = false
+        }
+    }
+    fun sendReport(reason: String, note: String) {
+        if (sending) return
+        sending = true
+        scope.launch {
+            try {
+                authGate.call { token -> UpApi.report(token, base + "/report", UpReportBody(reason, note.trim().ifEmpty { null })) }
+                dialog = ""
+                toast("Laporan terkirim")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -237,6 +311,9 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
         }
         return
     }
+
+    if (dialog == "block") UpBlockDialog(onBlock = { setBlock(true) }, onClose = { dialog = "" })
+    if (dialog == "report") UpReportDialog(onSend = { reason, note -> sendReport(reason, note) }, onClose = { dialog = "" })
 
     Box(modifier = Modifier.fillMaxSize().background(BlueTheme.Bg)) {
         val d = data
@@ -371,9 +448,78 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                     } else {
                         UpMenu("person", "Salin Username", shownName, onClick = copyName)
                         UpMenu("copy", "Salin ID", "ID " + id) { copy("ID", id) }
-                        UpMenu("flag", "Laporkan Pengguna", "Segera hadir", onClick = soon)
-                        UpMenu("block", "Blokir Pengguna", "Segera hadir", Color(0xFFFF8A8A), soon)
+                        UpMenu("flag", "Laporkan Pengguna", "Kirim laporan ke admin") {
+                            drawer = false
+                            dialog = "report"
+                        }
+                        if (info.isBlocked) {
+                            UpMenu("block", "Buka Blokir", "Pengguna ini sedang Anda blokir") {
+                                drawer = false
+                                setBlock(false)
+                            }
+                        } else {
+                            UpMenu("block", "Blokir Pengguna", "Hapus Ikuti dan Love kedua pihak", Color(0xFFFF8A8A)) {
+                                drawer = false
+                                dialog = "block"
+                            }
+                        }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpBlockDialog(onBlock: () -> Unit, onClose: () -> Unit) {
+    Dialog(onDismissRequest = onClose) {
+        Column(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(BlueTheme.BgAlt).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("Blokir pengguna ini?", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("Ikuti dan Love kedua pihak dihapus. Ia tidak bisa membuka profil Anda.", color = BlueTheme.Soft, fontSize = 13.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                UpButton("BATAL", BlueTheme.Panel, Modifier.weight(1f), null, onClose)
+                UpButton("BLOKIR", Color(0xFFB3404A), Modifier.weight(1f), null, onBlock)
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpReportDialog(onSend: (String, String) -> Unit, onClose: () -> Unit) {
+    var reason by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    val choices = listOf(
+        "photo" to "Foto tidak pantas",
+        "name_bio" to "Nama atau bio tidak pantas",
+        "comment" to "Komentar kasar atau spam",
+        "other" to "Lainnya"
+    )
+    Dialog(onDismissRequest = onClose) {
+        Column(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(BlueTheme.BgAlt)
+                .verticalScroll(rememberScrollState()).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("Laporkan Pengguna", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            choices.forEach { (key, label) ->
+                UpButton(label, if (reason == key) BlueTheme.Electric else BlueTheme.Panel, Modifier.fillMaxWidth(), null) { reason = key }
+            }
+            Text("Catatan (boleh kosong) " + note.length + "/300", color = BlueTheme.Soft, fontSize = 12.sp)
+            BasicTextField(
+                value = note,
+                onValueChange = { note = it.take(300) },
+                textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
+                cursorBrush = SolidColor(BlueTheme.Cyan),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp).clip(RoundedCornerShape(14.dp))
+                    .background(BlueTheme.Bg).padding(12.dp)
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                UpButton("BATAL", BlueTheme.Panel, Modifier.weight(1f), null, onClose)
+                UpButton("KIRIM", if (reason.isEmpty()) Color(0xFF5A6478) else BlueTheme.Electric, Modifier.weight(1f), null) {
+                    if (reason.isNotEmpty()) onSend(reason, note)
                 }
             }
         }
