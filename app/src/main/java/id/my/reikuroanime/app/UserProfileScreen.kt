@@ -8,6 +8,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -102,7 +110,7 @@ private val UpYellow = Color(0xFFFFE566)
 // Halaman profil penuh, dipakai untuk profil sendiri dan orang lain.
 @Composable
 fun UserProfileDialog(authGate: AuthGate, publicId: Int, onChanged: () -> Unit = {}, onClose: () -> Unit) {
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val shown = remember { MutableTransitionState(false).apply { targetState = true } }
         AnimatedVisibility(visibleState = shown, enter = slideInHorizontally { it } + fadeIn()) {
             UpScreen(authGate, publicId, onChanged, onClose)
@@ -181,7 +189,7 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
     }
 
     if (editing) {
-        Box(modifier = Modifier.fillMaxSize().background(BlueTheme.Bg)) {
+        Box(modifier = Modifier.fillMaxSize().background(BlueTheme.Bg).navigationBarsPadding()) {
             EditProfileScreen(authGate = authGate, onBack = { editing = false }, onChanged = {
                 reload += 1
                 onChanged()
@@ -205,7 +213,7 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
             }
         } else {
             val p = d.profile
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
                 item {
                     Box(modifier = Modifier.fillMaxWidth()) {
                         val play by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
@@ -241,21 +249,21 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                         }
                         if (!d.isMe) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                UpButton("IKUTI PENGGUNA", Color(0xFF1F7A55), Modifier.weight(1f), soon)
-                                UpButton("\u2665", BlueTheme.Panel, Modifier.width(60.dp), soon)
-                                UpButton("\u27A4", BlueTheme.Panel, Modifier.width(60.dp), soon)
+                                UpButton("IKUTI PENGGUNA", Color(0xFF1F7A55), Modifier.weight(1f), null, soon)
+                                UpButton("", BlueTheme.Panel, Modifier.width(60.dp), "heart", soon)
+                                UpButton("", BlueTheme.Panel, Modifier.width(60.dp), "plane", soon)
                             }
                         }
                         Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(BlueTheme.Panel).padding(4.dp)) {
                             listOf("ANIME", "OVERVIEW", "KOMENTAR").forEachIndexed { i, name ->
-                                UpButton(name, if (tab == i) BlueTheme.Electric else Color.Transparent, Modifier.weight(1f)) { tab = i }
+                                UpButton(name, if (tab == i) BlueTheme.Electric else Color.Transparent, Modifier.weight(1f), null) { tab = i }
                             }
                         }
                     }
                 }
                 if (tab == 0) {
                     items(anime, key = { "a" + it.id }) { a ->
-                        UpCard(a.posterUrl, a.title, a.synopsis ?: "", (a.totalEpisodes?.let { it.toString() + " Eps  " } ?: "") + (a.rating?.let { "\u2605 " + it } ?: ""))
+                        UpCard(a.posterUrl, a.title, a.synopsis ?: "", (a.totalEpisodes?.let { it.toString() + " Eps  " } ?: "") + (a.rating?.let { "Rating " + it } ?: ""))
                     }
                 } else if (tab == 2) {
                     items(comments, key = { "c" + it.id }) { c ->
@@ -282,35 +290,49 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
             }
         }
 
-        Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("\u2190", color = Color.White, fontSize = 24.sp, modifier = Modifier.clickable { onClose() }.padding(8.dp))
+        Row(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            UpIcon("back", Color.White, Modifier.clip(CircleShape).clickable { onClose() }.padding(10.dp).size(22.dp))
+            Spacer(Modifier.width(6.dp))
             Text(if (data?.isMe == true) "My Profil" else "", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            if (data != null) Text("\u2022\u2022\u2022", color = Color.White, fontSize = 20.sp, modifier = Modifier.clickable { drawer = true }.padding(8.dp))
+            if (data != null) UpIcon("dots", Color.White, Modifier.clip(CircleShape).clickable { drawer = true }.padding(10.dp).size(22.dp))
         }
 
         val info = data
         AnimatedVisibility(visible = drawer, enter = fadeIn(), exit = fadeOut()) {
             Box(modifier = Modifier.fillMaxSize().background(Color(0x99000814)).clickable { drawer = false })
         }
-        AnimatedVisibility(visible = drawer, modifier = Modifier.align(Alignment.CenterEnd), enter = slideInHorizontally { it }, exit = slideOutHorizontally { it }) {
+        AnimatedVisibility(visible = drawer, modifier = Modifier.align(Alignment.BottomCenter), enter = slideInVertically { it }, exit = slideOutVertically { it }) {
             if (info != null) {
                 val id = info.profile.publicId.toString()
                 val username = info.profile.username
-                Column(modifier = Modifier.width(260.dp).fillMaxHeight().background(BlueTheme.BgAlt).clickable(enabled = false) {}.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                        .background(BlueTheme.BgAlt).clickable(enabled = false) {}.navigationBarsPadding().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(modifier = Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).clip(CircleShape).background(BlueTheme.Soft))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        RemoteImage(url = info.profile.avatarUrl, modifier = Modifier.size(46.dp).clip(CircleShape))
+                        Column {
+                            Text(info.profile.displayName, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text("ID " + id, color = BlueTheme.Soft, fontSize = 13.sp)
+                        }
+                    }
                     val copyName = { if (username == null) toast("Username belum diatur") else copy("Username", "@" + username) }
+                    val shownName = if (username == null) "Belum diatur" else "@" + username
                     if (info.isMe) {
-                        UpMenu("ID " + id + "  (salin)") { copy("ID", id) }
-                        UpMenu("@" + (username ?: "-") + "  (salin)", copyName)
-                        UpMenu("Pesan Baru", soon)
-                        UpMenu("Edit Profil") {
+                        UpMenu("copy", "Salin ID", "ID " + id) { copy("ID", id) }
+                        UpMenu("person", "Salin Username", shownName, onClick = copyName)
+                        UpMenu("message", "Pesan Baru", "Segera hadir", onClick = soon)
+                        UpMenu("edit", "Edit Profil", "Ubah nama, foto, bio, dan background") {
                             drawer = false
                             editing = true
                         }
                     } else {
-                        UpMenu("Salin Username", copyName)
-                        UpMenu("Salin ID") { copy("ID", id) }
-                        UpMenu("Laporkan Pengguna", soon)
-                        UpMenu("Blokir Pengguna", soon)
+                        UpMenu("person", "Salin Username", shownName, onClick = copyName)
+                        UpMenu("copy", "Salin ID", "ID " + id) { copy("ID", id) }
+                        UpMenu("flag", "Laporkan Pengguna", "Segera hadir", onClick = soon)
+                        UpMenu("block", "Blokir Pengguna", "Segera hadir", Color(0xFFFF8A8A), soon)
                     }
                 }
             }
@@ -334,15 +356,85 @@ private fun RowScope.UpStat(value: String, label: String) {
 }
 
 @Composable
-private fun UpButton(text: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun UpButton(text: String, color: Color, modifier: Modifier, icon: String?, onClick: () -> Unit) {
     Box(modifier = modifier.height(40.dp).clip(RoundedCornerShape(50)).background(color).clickable { onClick() }, contentAlignment = Alignment.Center) {
-        Text(text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        if (icon != null) UpIcon(icon, Color.White, Modifier.size(20.dp))
+        else Text(text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
 @Composable
-private fun UpMenu(text: String, onClick: () -> Unit) {
-    Text(text, color = Color.White, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 14.dp))
+private fun UpMenu(icon: String, title: String, detail: String, color: Color = Color.White, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(BlueTheme.Panel.copy(alpha = 0.55f))
+            .border(1.dp, BlueTheme.Deep, RoundedCornerShape(16.dp)).clickable { onClick() }.padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(BlueTheme.Deep), contentAlignment = Alignment.Center) {
+            UpIcon(icon, BlueTheme.Cyan, Modifier.size(20.dp))
+        }
+        Column {
+            Text(title, color = color, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(detail, color = BlueTheme.Soft, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun UpIcon(kind: String, color: Color, modifier: Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val t = w * 0.1f
+        val line = Stroke(width = t, cap = StrokeCap.Round)
+        fun seg(x1: Float, y1: Float, x2: Float, y2: Float) = drawLine(color, Offset(w * x1, h * y1), Offset(w * x2, h * y2), t, StrokeCap.Round)
+        fun ring(x: Float, y: Float, radius: Float) = drawCircle(color, w * radius, Offset(w * x, h * y), style = line)
+        fun box(x: Float, y: Float, bw: Float, bh: Float) = drawRect(color, Offset(w * x, h * y), Size(w * bw, h * bh), style = line)
+        fun shape(vararg p: Float) {
+            val path = Path()
+            path.moveTo(w * p[0], h * p[1])
+            var i = 2
+            while (i < p.size) {
+                path.lineTo(w * p[i], h * p[i + 1])
+                i += 2
+            }
+            path.close()
+            drawPath(path, color, style = line)
+        }
+        when (kind) {
+            "back" -> {
+                seg(0.1f, 0.5f, 0.9f, 0.5f)
+                seg(0.1f, 0.5f, 0.45f, 0.15f)
+                seg(0.1f, 0.5f, 0.45f, 0.85f)
+            }
+            "dots" -> listOf(0.15f, 0.5f, 0.85f).forEach { drawCircle(color, w * 0.11f, Offset(w * it, h * 0.5f)) }
+            "heart" -> shape(0.5f, 0.88f, 0.1f, 0.48f, 0.1f, 0.25f, 0.3f, 0.12f, 0.5f, 0.3f, 0.7f, 0.12f, 0.9f, 0.25f, 0.9f, 0.48f)
+            "plane" -> {
+                shape(0.95f, 0.08f, 0.05f, 0.42f, 0.4f, 0.6f, 0.58f, 0.92f)
+                seg(0.95f, 0.08f, 0.4f, 0.6f)
+            }
+            "copy" -> {
+                box(0.35f, 0.3f, 0.5f, 0.6f)
+                seg(0.15f, 0.1f, 0.65f, 0.1f)
+                seg(0.15f, 0.1f, 0.15f, 0.68f)
+            }
+            "person" -> {
+                ring(0.5f, 0.3f, 0.18f)
+                shape(0.18f, 0.9f, 0.25f, 0.65f, 0.4f, 0.57f, 0.6f, 0.57f, 0.75f, 0.65f, 0.82f, 0.9f)
+            }
+            "message" -> shape(0.1f, 0.18f, 0.9f, 0.18f, 0.9f, 0.7f, 0.42f, 0.7f, 0.2f, 0.9f, 0.2f, 0.7f, 0.1f, 0.7f)
+            "edit" -> shape(0.12f, 0.88f, 0.18f, 0.66f, 0.68f, 0.14f, 0.86f, 0.32f, 0.34f, 0.82f)
+            "flag" -> {
+                seg(0.2f, 0.1f, 0.2f, 0.92f)
+                shape(0.2f, 0.14f, 0.85f, 0.14f, 0.68f, 0.34f, 0.85f, 0.54f, 0.2f, 0.54f)
+            }
+            else -> {
+                ring(0.5f, 0.5f, 0.4f)
+                seg(0.22f, 0.22f, 0.78f, 0.78f)
+            }
+        }
+    }
 }
 
 @Composable
