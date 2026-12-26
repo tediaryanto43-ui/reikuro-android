@@ -264,6 +264,12 @@ fun AppRoot() {
         }
     }
 
+    // Animasi saat mendapat gelar baru.
+    if (!checking && current == null) LaunchedEffect(Unit) { resetTitleUnlock(context) }
+    if (current != null && !checking) {
+        TitleUnlock(authGate, settingsStore, canShow = !PipState.inPip && (watchSlug == null || watchMini))
+    }
+
     // Popup peringatan dari admin, di atas semua layar.
     if (current != null && !checking && !PipState.inPip) WarningDialog(authGate)
     }

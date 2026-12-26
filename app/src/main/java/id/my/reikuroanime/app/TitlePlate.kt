@@ -189,3 +189,7 @@ fun TitlePlate(name: String, modifier: Modifier = Modifier, small: Boolean = fal
         )
     }
 }
+
+// Warna cahaya plat, dipakai animasi gelar baru.
+fun titleGlow(name: String): Color =
+    Color(PLATS.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }?.glow ?: 0xFF3FE0FF)
