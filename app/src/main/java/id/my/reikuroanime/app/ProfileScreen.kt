@@ -121,7 +121,7 @@ private fun pfDate(iso: String?): String? {
 }
 
 
-private data class PfBanner(val item: ProfileBackground?, val play: Boolean)
+private data class PfBanner(val item: ProfileBackground?, val play: Boolean, val onOpen: (Int) -> Unit = {})
 private val LocalPfBanner = androidx.compose.runtime.compositionLocalOf { PfBanner(null, false) }
 
 private val PfNavy = Color(0xFF06101F)
@@ -156,6 +156,8 @@ fun ProfileScreen(
     var checkingIn by remember { mutableStateOf(false) }
     var showEdit by remember { mutableStateOf(false) }
     LaunchedEffect(showEdit) { onEditOpen(showEdit) }
+    var mineId by remember { mutableStateOf(0) }
+    if (mineId > 0) UserProfileDialog(authGate, mineId, onChanged = { reloadKey += 1 }) { mineId = 0 }
 
     LaunchedEffect(reloadKey) {
         state = PfState.Loading
@@ -236,7 +238,7 @@ fun ProfileScreen(
             when (val s = state) {
                 is PfState.Loading -> CircularProgressIndicator(color = PfCyan, modifier = Modifier.align(Alignment.Center))
                 is PfState.Failure -> PfFailure(s.message, onRetry = { reloadKey += 1 }, onLogout = { confirmLogout = true })
-                is PfState.Ready -> androidx.compose.runtime.CompositionLocalProvider(LocalPfBanner provides PfBanner(rememberSelectedBackground(authGate, showEdit), !showEdit)) {
+                is PfState.Ready -> androidx.compose.runtime.CompositionLocalProvider(LocalPfBanner provides PfBanner(rememberSelectedBackground(authGate, showEdit), !showEdit && mineId == 0) { mineId = it }) {
 PfContent(
                     data = s.data,
                     checkingIn = checkingIn,
@@ -399,9 +401,9 @@ private fun PfHeader(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(contentAlignment = Alignment.BottomCenter) {
-                BackgroundView(banner.item, Modifier.padding(bottom = 64.dp).fillMaxWidth().aspectRatio(16f / 9f), banner.play)
+                BackgroundView(banner.item, Modifier.padding(bottom = 64.dp).fillMaxWidth().aspectRatio(16f / 9f).clickable { banner.onOpen(publicId) }, banner.play)
                 Box(
-                    modifier = Modifier.size(128.dp).background(PfNavy, CircleShape).border(3.dp, PfCyan, CircleShape).padding(7.dp)
+                    modifier = Modifier.size(128.dp).clip(CircleShape).clickable { banner.onOpen(publicId) }.background(PfNavy, CircleShape).border(3.dp, PfCyan, CircleShape).padding(7.dp)
                         .border(2.dp, PfBlue, CircleShape).padding(2.dp).clip(CircleShape).background(PfBlue),
                     contentAlignment = Alignment.Center
                 ) {
