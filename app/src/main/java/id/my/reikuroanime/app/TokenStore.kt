@@ -48,7 +48,18 @@ private object StoredSessionSerializer : Serializer<StoredSession> {
 class TokenStore(context: Context) {
     private val appContext = context.applicationContext
 
-    private val dataStore: DataStore<StoredSession> by lazy {
+    private val dataStore: DataStore<StoredSession> by lazy { open(appContext) }
+
+    // Satu DataStore untuk seluruh aplikasi. DataStore kedua pada file yang sama
+    // (saat layar dibuat ulang) membuat token tidak terbaca dan tampil halaman Login.
+    private companion object {
+        private var shared: DataStore<StoredSession>? = null
+
+        @Synchronized
+        fun open(context: Context): DataStore<StoredSession> =
+            shared ?: create(context).also { shared = it }
+
+        private fun create(appContext: Context): DataStore<StoredSession> {
         AeadConfig.register()
         val keysetHandle = AndroidKeysetManager.Builder()
             .withSharedPref(appContext, "reikuro_keyset", "reikuro_keyset_prefs")
@@ -57,11 +68,12 @@ class TokenStore(context: Context) {
             .build()
             .keysetHandle
         val aead = keysetHandle.getPrimitive(RegistryConfiguration.get(), Aead::class.java)
-        DataStoreFactory.create(
+        return DataStoreFactory.create(
             serializer = AeadSerializer(aead, StoredSessionSerializer, "reikuro-session".encodeToByteArray()),
             corruptionHandler = ReplaceFileCorruptionHandler { StoredSession() },
             produceFile = { File(appContext.filesDir, "datastore/session.bin") },
         )
+        }
     }
 
     suspend fun load(): String? = withContext(Dispatchers.IO) {
