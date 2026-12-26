@@ -344,9 +344,9 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                         Column(modifier = Modifier.fillMaxWidth().padding(top = 130.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             RemoteImage(url = p.avatarUrl, modifier = Modifier.size(110.dp).clip(CircleShape).border(2.dp, BlueTheme.Cyan, CircleShape))
                             Text(p.displayName, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text("Lv " + p.level, color = Color.White, fontSize = 14.sp)
-                                p.titleName?.let { Text(it.uppercase(), color = BlueTheme.Cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                                p.titleName?.let { TitlePlate(it) }
                             }
                             Text(p.bio?.ifBlank { null } ?: "Belum ada bio", color = BlueTheme.Ice, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
                             if (!d.isMe) p.online?.let { on ->

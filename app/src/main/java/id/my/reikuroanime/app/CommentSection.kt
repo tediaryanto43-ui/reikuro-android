@@ -303,7 +303,7 @@ private fun CsCommentRow(
             val tid = a.titleId
             val tname = a.titleName
             if (tid != null && tname != null) {
-                Text(text = tname, color = Color(0xFF3FE0FF), fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                TitlePlate(tname, small = true)
             }
             Text(
                 text = metaParts.joinToString(" | "),

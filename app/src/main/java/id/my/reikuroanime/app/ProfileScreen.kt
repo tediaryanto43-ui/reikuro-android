@@ -428,7 +428,7 @@ private fun PfHeader(
                 }
                 val title = exp.activeTitle?.name
                 if (!title.isNullOrBlank()) {
-                    PfPill { Text(title, color = PfCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                    TitlePlate(title)
                 }
                 PfPill {
                     Image(painterResource(R.drawable.token), contentDescription = null, modifier = Modifier.size(14.dp))
