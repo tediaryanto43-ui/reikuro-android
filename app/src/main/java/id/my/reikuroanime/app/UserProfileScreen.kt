@@ -91,7 +91,7 @@ data class UpOverview(val likes: Int = 0, val dislikes: Int = 0, val comments: I
 data class UpSocial(val isFollowing: Boolean = false, val isLoved: Boolean = false, val followers: Int = 0, val following: Int = 0, val loves: Int = 0)
 
 @Serializable
-data class UpData(val isMe: Boolean = false, val isFollowing: Boolean = false, val isLoved: Boolean = false, val isBlocked: Boolean = false, val profile: UpInfo = UpInfo(), val stats: UpStats = UpStats(), val overview: UpOverview = UpOverview())
+data class UpData(val isMe: Boolean = false, val isFollowing: Boolean = false, val isLoved: Boolean = false, val isBlocked: Boolean = false, val followsMe: Boolean = false, val profile: UpInfo = UpInfo(), val stats: UpStats = UpStats(), val overview: UpOverview = UpOverview())
 
 @Serializable
 data class UpAnime(val id: String, val title: String = "", val synopsis: String? = null, val posterUrl: String? = null, val totalEpisodes: Int? = null, val rating: Double? = null)
@@ -315,6 +315,8 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
     }
 
     if (dialog == "block") UpBlockDialog(onBlock = { setBlock(true) }, onClose = { dialog = "" })
+    if (dialog == "inbox") InboxDialog(authGate, onClose = { dialog = "" })
+    if (dialog == "chat") data?.profile?.let { ChatDialog(authGate, it.publicId, it.displayName, onClose = { dialog = "" }) }
     if (dialog == "report") UpReportDialog(onSend = { reason, note -> sendReport(reason, note) }, onClose = { dialog = "" })
 
     Box(modifier = Modifier.fillMaxSize().background(BlueTheme.Bg)) {
@@ -375,9 +377,9 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                         }
                         if (!d.isMe) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                UpButton(if (d.isFollowing) "MENGIKUTI" else "IKUTI PENGGUNA", if (d.isFollowing) Color(0xFF5A6478) else Color(0xFF1F7A55), Modifier.weight(1f), null) { setSocial("follow", !d.isFollowing) }
+                                UpButton(if (d.isFollowing) "MENGIKUTI" else if (d.followsMe) "IKUTI BALIK" else "IKUTI PENGGUNA", if (d.isFollowing) Color(0xFF5A6478) else Color(0xFF1F7A55), Modifier.weight(1f), null) { setSocial("follow", !d.isFollowing) }
                                 UpButton("", BlueTheme.Panel, Modifier.width(60.dp), if (d.isLoved) "heartFull" else "heart") { setSocial("love", !d.isLoved) }
-                                UpButton("", BlueTheme.Panel, Modifier.width(60.dp), "plane", soon)
+                                UpButton("", BlueTheme.Panel, Modifier.width(60.dp), "plane") { dialog = "chat" }
                             }
                         }
                         Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(BlueTheme.Panel).padding(4.dp)) {
@@ -449,7 +451,7 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                     if (info.isMe) {
                         UpMenu("copy", "Salin ID", "ID " + id) { copy("ID", id) }
                         UpMenu("person", "Salin Username", shownName, onClick = copyName)
-                        UpMenu("message", "Pesan Baru", "Segera hadir", onClick = soon)
+                        UpMenu("message", "Pesan Baru", "Daftar percakapan") { drawer = false; dialog = "inbox" }
                         UpMenu("edit", "Edit Profil", "Ubah nama, foto, bio, dan background") {
                             drawer = false
                             editing = true
