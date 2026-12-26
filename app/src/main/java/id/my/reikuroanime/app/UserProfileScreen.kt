@@ -383,7 +383,7 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                             }
                         }
                         Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(BlueTheme.Panel).padding(4.dp)) {
-                            listOf("ANIME", "OVERVIEW", "KOMENTAR").forEachIndexed { i, name ->
+                            listOf("GELAR" to 3, "ANIME" to 0, "OVERVIEW" to 1, "KOMENTAR" to 2).forEach { (name, i) ->
                                 UpButton(name, if (tab == i) BlueTheme.Electric else Color.Transparent, Modifier.weight(1f), null) { tab = i }
                             }
                         }
@@ -392,6 +392,13 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                 if (tab == 0) {
                     items(anime, key = { "a" + it.id }) { a ->
                         UpCard(a.posterUrl, a.title, a.synopsis ?: "", (a.totalEpisodes?.let { it.toString() + " Eps  " } ?: "") + (a.rating?.let { "Rating " + it } ?: ""))
+                    }
+                } else if (tab == 3) {
+                    item {
+                        TitleTab(authGate, p.level, p.titleName, d.isMe) {
+                            reload += 1
+                            onChanged()
+                        }
                     }
                 } else if (tab == 2) {
                     items(comments, key = { "c" + it.id }) { c ->
@@ -410,7 +417,7 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                     Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                         val more = if (tab == 0) animeMore else if (tab == 2) commentMore else false
                         val empty = (tab == 0 && anime.isEmpty()) || (tab == 2 && comments.isEmpty())
-                        if (busy && tab != 1) CircularProgressIndicator(color = BlueTheme.Cyan)
+                        if (busy && (tab == 0 || tab == 2)) CircularProgressIndicator(color = BlueTheme.Cyan)
                         else if (more) Text("Muat lagi", color = BlueTheme.Cyan, modifier = Modifier.clickable { loadList() }.padding(8.dp))
                         else if (empty) Text("Belum ada data.", color = BlueTheme.Soft)
                     }
