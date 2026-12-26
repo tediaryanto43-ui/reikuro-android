@@ -304,7 +304,7 @@ private fun CsCommentRow(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 LevelPlate(a.level, small = true)
                 if (tid != null && tname != null) {
-                    TitlePlate(tname, small = true)
+                    TitlePlate(tname, small = true, penuh = true)
                 }
             }
             Text(

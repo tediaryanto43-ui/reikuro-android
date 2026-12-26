@@ -219,9 +219,9 @@ fun LevelPlate(level: Any?, modifier: Modifier = Modifier, small: Boolean = fals
     val numbers = remember(digits) { digits.map { lvPath(GLYPH_NUM[it.digitToInt()]) } }
 
     val units = 102f + 36f * digits.length
-    val high = if (small) 20f else 30f
+    val high = if (small) 22f else 26f
     val textWide = units * high * 0.82f / 100f
-    val wide = maxOf(high * 2.36f, textWide + high * 0.8f)
+    val wide = maxOf(if (small) 52f else 64f, textWide + high * 0.8f)
 
     val context = LocalContext.current
     val motion = remember {
@@ -238,11 +238,11 @@ fun LevelPlate(level: Any?, modifier: Modifier = Modifier, small: Boolean = fals
     } else {
         remember { mutableFloatStateOf(0f) }
     }
-    val room = if (small) 4.dp else 8.dp
+    val room = if (small) 6.dp else 8.dp
 
     Box(
         modifier = modifier
-            .padding(horizontal = room, vertical = if (small) 2.dp else 10.dp)
+            .padding(horizontal = room, vertical = if (small) 4.dp else 10.dp)
             .onGloballyPositioned { visible = it.boundsInWindow().height > 0f }
             .width(wide.dp)
             .height(high.dp)
@@ -253,7 +253,7 @@ fun LevelPlate(level: Any?, modifier: Modifier = Modifier, small: Boolean = fals
                 val h = size.height
                 val corner = CornerRadius(h * 0.35f)
 
-                levelAura(p, small)
+                levelAura(p, false)
                 drawRoundRect(brush = flow(p), cornerRadius = corner)
 
                 // Kilau melintas.

@@ -322,7 +322,7 @@ private fun DrawScope.platEffect(index: Int, p: Float, glow: Color, small: Boole
 
 // Plat gelar. small = true untuk komentar (tanpa aura luar, partikel dikurangi).
 @Composable
-fun TitlePlate(name: String, modifier: Modifier = Modifier, small: Boolean = false) {
+fun TitlePlate(name: String, modifier: Modifier = Modifier, small: Boolean = false, penuh: Boolean = !small) {
     val index = PLATS.indexOfFirst { it.name.equals(name.trim(), ignoreCase = true) }
     if (index < 0) {
         Text(name, modifier = modifier, color = Color(0xFF3FE0FF), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -354,7 +354,7 @@ fun TitlePlate(name: String, modifier: Modifier = Modifier, small: Boolean = fal
     Box(
         modifier = modifier
             .onGloballyPositioned { visible = it.boundsInWindow().height > 0f }
-            .height(if (small) 18.dp else 22.dp)
+            .height(if (small) 22.dp else 26.dp)
             .widthIn(min = if (small) 52.dp else 64.dp)
             .drawBehind {
                 val p = phase.value
@@ -363,7 +363,7 @@ fun TitlePlate(name: String, modifier: Modifier = Modifier, small: Boolean = fal
                 val radius = h * 0.17f
                 val corner = CornerRadius(radius)
 
-                if (!small) {
+                if (penuh) {
                     val step = 1.5.dp.toPx()
                     val layers = if (tier >= 4) 3 else 2
                     for (i in 1..layers) {
@@ -388,10 +388,10 @@ fun TitlePlate(name: String, modifier: Modifier = Modifier, small: Boolean = fal
                 )
 
                 val shape = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, corner)) }
-                clipPath(shape) { platEffect(index, p, glow, small) }
+                clipPath(shape) { platEffect(index, p, glow, !penuh) }
 
                 drawRoundRect(color = glow.copy(alpha = 0.45f), cornerRadius = corner, style = Stroke(width = 1.dp.toPx()))
-                if (!small && tier >= 4 && index != 21) flowBorder(p, glow, corner, 1.2f)
+                if (penuh && tier >= 4 && index != 21) flowBorder(p, glow, corner, 1.2f)
             }
             .padding(horizontal = if (small) 9.dp else 12.dp),
         contentAlignment = Alignment.Center
