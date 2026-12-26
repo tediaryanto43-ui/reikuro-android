@@ -176,6 +176,12 @@ fun EditProfileScreen(
         }
     }
 
+    var showDecoration by remember { mutableStateOf(false) }
+    if (showDecoration) {
+        DecorationScreen(authGate = authGate, onBack = { showDecoration = false })
+        return
+    }
+
     var showBackground by remember { mutableStateOf(false) }
     if (showBackground) {
         EditBackgroundScreen(
@@ -279,7 +285,7 @@ fun EditProfileScreen(
                     EpLine()
                     EpRow("Plat gelar custom", "Segera hadir") { toast("Segera hadir") }
                     EpLine()
-                    EpRow("Dekorasi Profil dll", "Segera hadir") { toast("Segera hadir") }
+                    EpRow("Dekorasi Profil dll", "Buka") { showDecoration = true }
                 }
                 Spacer(Modifier.height(8.dp))
             val source = remember { MutableInteractionSource() }
