@@ -35,6 +35,7 @@ android {
             signingConfigs.findByName("fixed")?.let { signingConfig = it }
         }
         release {
+            signingConfigs.findByName("fixed")?.let { signingConfig = it }
             isMinifyEnabled = false
         }
     }
