@@ -72,6 +72,10 @@ private fun DrawScope.drawBorder(code: String, p: Float) {
         "border-shadow-abyss" -> abyss(radius, p)
         "border-sakura-dream" -> sakura(radius, p)
         "border-nature-spirit" -> nature(radius, p)
+        "border-arcane-magic" -> arcane(radius, p)
+        "border-dragon-emperor" -> dragon(radius, p)
+        "border-butterfly-fantasy" -> butterfly(radius, p)
+        "border-crystal-royal" -> crystal(radius, p)
         else -> drawCircle(BlueTheme.Cyan, radius, style = Stroke(radius * 0.05f))
     }
 }
@@ -316,5 +320,108 @@ private fun DrawScope.nature(radius: Float, p: Float) {
             Color(0xFFD8FF9A).copy(alpha = sin(q * PI.toFloat()).coerceIn(0f, 1f)),
             radius * 0.028f, at(noise(i, 20) * TAU - q * 0.6f, r + q * radius * 0.25f)
         )
+    }
+}
+
+private fun DrawScope.shape(color: Color, a: Offset, b: Offset, c: Offset) {
+    val path = Path()
+    path.moveTo(a.x, a.y)
+    path.lineTo(b.x, b.y)
+    path.lineTo(c.x, c.y)
+    path.close()
+    drawPath(path, color)
+}
+
+private fun DrawScope.arcane(radius: Float, p: Float) {
+    val inner = radius * 1.05f
+    val outer = radius * 1.25f
+    glow(Color(0xFF9B5CFF), inner, radius * 0.04f, 0.8f + 0.2f * sin(TAU * p * 3))
+    drawCircle(Color(0xFFC9A6FF), outer, style = Stroke(radius * 0.022f))
+    for (i in 0 until 12) {
+        val a = TAU * i / 12 + TAU * p / 2
+        val color = Color(0xFFEBDCFF).copy(alpha = 0.55f + 0.45f * sin(TAU * p * 2 + i))
+        val low = radius * 1.09f
+        val high = radius * 1.21f
+        drawLine(color, at(a, low), at(a, high), radius * 0.022f)
+        drawLine(color, at(a, high), at(a + 0.1f, radius * 1.15f), radius * 0.022f)
+        if (i % 2 == 0) drawLine(color, at(a - 0.09f, low), at(a + 0.09f, radius * 1.15f), radius * 0.022f)
+    }
+    for (turn in 0 until 2) {
+        val start = -TAU * p / 3 + turn * PI.toFloat() / 3
+        val corners = Array(3) { at(start + TAU * it / 3, inner) }
+        for (k in 0 until 3) drawLine(Color(0x66B889FF), corners[k], corners[(k + 1) % 3], radius * 0.015f)
+    }
+    for (i in 0 until 6) {
+        val c = at(TAU * i / 6 - TAU * p, outer)
+        drawCircle(Color(0x669B5CFF), radius * 0.07f, c)
+        drawCircle(Color.White, radius * 0.03f, c)
+    }
+}
+
+private fun DrawScope.dragon(radius: Float, p: Float) {
+    val r = radius * 1.11f
+    glow(Color(0xFFB3261E), r, radius * 0.05f, 0.8f + 0.2f * sin(TAU * p * 4))
+    val head = TAU * p
+    for (i in 44 downTo 1) {
+        val a = head - i * 0.11f
+        val thick = radius * (0.11f - i * 0.0018f)
+        val wave = sin(i * 0.5f - TAU * p * 6) * radius * 0.03f
+        val c = at(a, r + wave)
+        drawCircle(Color(0xFFD99A1E), thick, c)
+        drawCircle(Color(0xFFFFD766), thick * 0.55f, c)
+        if (i % 4 == 0) shape(Color(0xFFFF6A2B), at(a - 0.05f, r + wave + thick * 0.7f), at(a - 0.09f, r + wave + thick * 2f), at(a + 0.05f, r + wave + thick * 0.7f))
+    }
+    shape(Color(0xFFFFC83D), at(head - 0.08f, r + radius * 0.13f), at(head + 0.27f, r), at(head - 0.08f, r - radius * 0.13f))
+    shape(Color(0xFFFFF1B0), at(head - 0.03f, r + radius * 0.09f), at(head - 0.27f, r + radius * 0.22f), at(head + 0.06f, r + radius * 0.07f))
+    drawCircle(Color(0xFFE5261F), radius * 0.03f, at(head + 0.04f, r + radius * 0.035f))
+    for (i in 0 until 9) {
+        val q = (p * 4 + noise(i, 21)) % 1f
+        val a = head + 0.25f + q * 0.4f
+        drawCircle(
+            Color(0xFFFF7A1A).copy(alpha = 1f - q),
+            radius * (0.02f + q * 0.05f), at(a, r + (noise(i, 22) - 0.5f) * q * radius * 0.25f)
+        )
+    }
+}
+
+private fun DrawScope.butterfly(radius: Float, p: Float) {
+    val r = radius * 1.14f
+    glow(Color(0xFF4FC3FF), radius * 1.05f, radius * 0.035f, 0.8f + 0.2f * sin(TAU * p * 2))
+    val colors = listOf(Color(0xFF7FE3FF), Color(0xFFD59BFF), Color(0xFFFF9FD5))
+    for (i in 0 until 5) {
+        val a = TAU * i / 5 + TAU * p
+        val c = at(a, r + sin(TAU * p * 3 + i) * radius * 0.05f)
+        val flap = 0.45f + 0.55f * kotlin.math.abs(sin(TAU * p * 12 + i * 1.3f))
+        val face = a + PI.toFloat() / 2
+        val color = colors[i % 3]
+        for (side in intArrayOf(-1, 1)) {
+            petal(c, face + side * 1.2f * flap, radius * 0.19f, color)
+            petal(c, face + side * 2.3f * flap, radius * 0.12f, color.copy(alpha = 0.75f))
+        }
+        drawCircle(Color.White, radius * 0.028f, c)
+        for (k in 1..4) drawCircle(color.copy(alpha = 0.6f - k * 0.13f), radius * 0.018f, at(a - k * 0.12f, r))
+    }
+}
+
+private fun DrawScope.crystal(radius: Float, p: Float) {
+    val r = radius * 1.11f
+    glow(Color(0xFF5AA9FF), r, radius * 0.04f, 0.8f + 0.2f * sin(TAU * p * 2))
+    for (i in 0 until 16) {
+        val a = TAU * i / 16
+        val big = i % 4 == 0
+        val high = radius * (if (big) 0.22f else 0.13f)
+        val wide = if (big) 0.13f else 0.1f
+        val light = 0.5f + 0.5f * sin(a * 2 - TAU * p * 2)
+        val top = at(a, r + high)
+        val bottom = at(a, r - radius * 0.08f)
+        shape(Color(0xFF8FD0FF).copy(alpha = 0.55f + 0.45f * light), top, at(a - wide, r), bottom)
+        shape(Color(0xFFE6D9FF).copy(alpha = 0.55f + 0.45f * (1f - light)), top, at(a + wide, r), bottom)
+    }
+    for (i in 0 until 6) {
+        val shine = sin(TAU * p * 2 + i * 1.9f).coerceAtLeast(0f)
+        val c = at(noise(i, 23) * TAU, r + noise(i, 24) * radius * 0.16f)
+        val l = radius * 0.11f * shine
+        drawLine(Color.White.copy(alpha = shine), Offset(c.x - l, c.y), Offset(c.x + l, c.y), radius * 0.02f)
+        drawLine(Color.White.copy(alpha = shine), Offset(c.x, c.y - l), Offset(c.x, c.y + l), radius * 0.02f)
     }
 }
