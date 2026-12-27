@@ -68,6 +68,10 @@ private fun DrawScope.drawBorder(code: String, p: Float) {
         "border-inferno-flame" -> flame(radius, p)
         "border-galaxy-universe" -> galaxy(radius, p)
         "border-eternal-ice" -> ice(radius, p)
+        "border-divine-glory" -> glory(radius, p)
+        "border-shadow-abyss" -> abyss(radius, p)
+        "border-sakura-dream" -> sakura(radius, p)
+        "border-nature-spirit" -> nature(radius, p)
         else -> drawCircle(BlueTheme.Cyan, radius, style = Stroke(radius * 0.05f))
     }
 }
@@ -203,6 +207,114 @@ private fun DrawScope.ice(radius: Float, p: Float) {
         drawCircle(
             Color.White.copy(alpha = sin(q * PI.toFloat()).coerceIn(0f, 1f)),
             radius * 0.026f, at(noise(i, 8) * TAU, r + q * radius * 0.26f)
+        )
+    }
+}
+
+private fun DrawScope.glory(radius: Float, p: Float) {
+    val r = radius * 1.08f
+    for (i in 0 until 24) {
+        val a = TAU * i / 24 + TAU * p / 4
+        val wave = 0.5f + 0.5f * sin(TAU * p * 3 + i * PI.toFloat() / 2)
+        drawLine(
+            Color(0xFFFFE08A).copy(alpha = 0.3f + 0.6f * wave),
+            at(a, r), at(a, r + radius * (0.1f + 0.15f * wave)), radius * 0.035f, StrokeCap.Round
+        )
+    }
+    glow(Color(0xFFFFC83D), r, radius * 0.09f, 0.8f + 0.2f * sin(TAU * p * 2))
+    drawCircle(Color(0xFFFFF6D0), r, style = Stroke(radius * 0.025f))
+    drawArc(
+        Color.White, p * 720f, 45f, false,
+        topLeft = Offset(center.x - r, center.y - r), size = Size(r * 2, r * 2),
+        style = Stroke(radius * 0.07f, cap = StrokeCap.Round)
+    )
+    for (i in 0 until 8) {
+        val q = (p * 2 + noise(i, 11)) % 1f
+        drawCircle(
+            Color(0xFFFFF1B0).copy(alpha = sin(q * PI.toFloat()).coerceIn(0f, 1f)),
+            radius * 0.03f, at(noise(i, 12) * TAU, r + q * radius * 0.25f)
+        )
+    }
+}
+
+private fun DrawScope.abyss(radius: Float, p: Float) {
+    val r = radius * 1.08f
+    glow(Color(0xFF3A1466), r, radius * 0.12f, 1f)
+    for (layer in 0 until 3) {
+        val path = Path()
+        val dir = if (layer == 1) -1 else 1
+        for (j in 0..72) {
+            val a = TAU * j / 72
+            val wave = sin(a * (5 + layer) + dir * TAU * p * (layer + 1))
+            val point = at(a, r + wave * radius * 0.08f)
+            if (j == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
+        }
+        path.close()
+        drawPath(path, Color(0xFF8B3DFF).copy(alpha = 0.7f - layer * 0.18f), style = Stroke(radius * (0.04f + layer * 0.03f)))
+    }
+    for (i in 0 until 14) {
+        val q = (p + noise(i, 13)) % 1f
+        drawCircle(
+            Color(0xFF1A0630).copy(alpha = (1f - q) * 0.9f),
+            radius * (0.04f + 0.05f * q), at(noise(i, 14) * TAU + q, r + q * radius * 0.18f)
+        )
+    }
+    for (i in 0 until 8) {
+        val q = (p * 2 + noise(i, 15)) % 1f
+        drawCircle(Color(0xFFD9A8FF).copy(alpha = 1f - q), radius * 0.022f, at(noise(i, 16) * TAU - q, r + q * radius * 0.25f))
+    }
+}
+
+private fun DrawScope.petal(c: Offset, angle: Float, length: Float, color: Color) {
+    val dx = cos(angle) * length
+    val dy = sin(angle) * length
+    val path = Path()
+    path.moveTo(c.x, c.y)
+    path.quadraticTo(c.x + dx * 0.5f - dy * 0.6f, c.y + dy * 0.5f + dx * 0.6f, c.x + dx, c.y + dy)
+    path.quadraticTo(c.x + dx * 0.5f + dy * 0.6f, c.y + dy * 0.5f - dx * 0.6f, c.x, c.y)
+    path.close()
+    drawPath(path, color)
+}
+
+private fun DrawScope.sakura(radius: Float, p: Float) {
+    val r = radius * 1.09f
+    glow(Color(0xFFFF8FC7), r, radius * 0.05f, 0.8f + 0.2f * sin(TAU * p * 2))
+    for (i in 0 until 6) {
+        val c = at(TAU * i / 6 + TAU * p / 3, r)
+        for (k in 0 until 5) petal(c, TAU * k / 5 + TAU * p, radius * 0.17f, Color(0xFFFFB7D9))
+        drawCircle(Color(0xFFFFE27A), radius * 0.035f, c)
+    }
+    for (i in 0 until 12) {
+        val q = (p + noise(i, 17)) % 1f
+        val c = at(noise(i, 18) * TAU + q * 0.9f, r + q * radius * 0.16f)
+        petal(c, TAU * q * 2 + i, radius * 0.09f, Color(0xFFFF9FCE).copy(alpha = sin(q * PI.toFloat()).coerceIn(0f, 1f)))
+    }
+}
+
+private fun DrawScope.nature(radius: Float, p: Float) {
+    val r = radius * 1.08f
+    glow(Color(0xFF1FA35C), r, radius * 0.04f, 0.8f + 0.2f * sin(TAU * p * 2))
+    for (vine in 0 until 2) {
+        val path = Path()
+        for (j in 0..72) {
+            val a = TAU * j / 72
+            val point = at(a, r + sin(a * 8 + vine * PI.toFloat()) * radius * 0.06f)
+            if (j == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
+        }
+        path.close()
+        drawPath(path, if (vine == 0) Color(0xFF8A5A2B) else Color(0xFF2E7D46), style = Stroke(radius * 0.05f))
+    }
+    for (i in 0 until 14) {
+        val a = TAU * i / 14
+        val sway = sin(TAU * p * 2 + i * 1.3f) * 0.35f
+        val side = if (i % 2 == 0) 0.7f else -0.7f
+        petal(at(a, r), a + side + sway, radius * 0.19f, if (i % 2 == 0) Color(0xFF4FD97A) else Color(0xFF9BE15D))
+    }
+    for (i in 0 until 9) {
+        val q = (p + noise(i, 19)) % 1f
+        drawCircle(
+            Color(0xFFD8FF9A).copy(alpha = sin(q * PI.toFloat()).coerceIn(0f, 1f)),
+            radius * 0.028f, at(noise(i, 20) * TAU - q * 0.6f, r + q * radius * 0.25f)
         )
     }
 }
