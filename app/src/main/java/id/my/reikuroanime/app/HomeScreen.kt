@@ -129,6 +129,11 @@ fun HomeScreen(
         }
     }
 
+    // Border dan efek nama milik sendiri.
+    LaunchedEffect(reloadKey, tab) {
+        if (tab == 0) MyDecor.refresh(authGate)
+    }
+
     // Nama untuk sapaan di header. Kalau gagal dimuat, header memakai nama bawaan.
     LaunchedEffect(reloadKey, tab) {
         try {

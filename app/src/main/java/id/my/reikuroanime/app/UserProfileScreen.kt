@@ -79,6 +79,8 @@ data class UpInfo(
     val joinedAt: String = "",
     val joinedDays: Int = 0,
     val online: Boolean? = null,
+    val borderCode: String? = null,
+    val nameEffect: String? = null,
 )
 
 @Serializable
@@ -342,8 +344,10 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                         // Blue Gradient Overlay
                         Box(modifier = Modifier.fillMaxWidth().height(301.dp).background(Brush.verticalGradient(listOf(BlueTheme.Royal.copy(alpha = 0.25f), BlueTheme.Panel.copy(alpha = 0.55f), BlueTheme.Bg))))
                         Column(modifier = Modifier.fillMaxWidth().padding(top = 130.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            RemoteImage(url = p.avatarUrl, modifier = Modifier.size(110.dp).clip(CircleShape).border(2.dp, BlueTheme.Cyan, CircleShape))
-                            Text(p.displayName, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            val border = p.borderCode
+                            if (border != null) DecorAvatar(border, p.avatarUrl, 88.dp, p.displayName, BlueTheme.Panel)
+                            else RemoteImage(url = p.avatarUrl, modifier = Modifier.size(110.dp).clip(CircleShape).border(2.dp, BlueTheme.Cyan, CircleShape))
+                            NameText(p.nameEffect, p.displayName, 22.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 LevelPlate(p.level)
                                 p.titleName?.let { TitlePlate(it) }
@@ -447,9 +451,11 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                 ) {
                     Box(modifier = Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).clip(CircleShape).background(BlueTheme.Soft))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        RemoteImage(url = info.profile.avatarUrl, modifier = Modifier.size(46.dp).clip(CircleShape))
+                        val border = info.profile.borderCode
+                        if (border != null) DecorAvatar(border, info.profile.avatarUrl, 40.dp, info.profile.displayName, BlueTheme.Panel)
+                        else RemoteImage(url = info.profile.avatarUrl, modifier = Modifier.size(46.dp).clip(CircleShape))
                         Column {
-                            Text(info.profile.displayName, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            NameText(info.profile.nameEffect, info.profile.displayName, 17.sp)
                             Text("ID " + id, color = BlueTheme.Soft, fontSize = 13.sp)
                         }
                     }

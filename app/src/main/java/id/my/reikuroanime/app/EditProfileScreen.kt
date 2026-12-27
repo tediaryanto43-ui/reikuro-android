@@ -177,6 +177,9 @@ fun EditProfileScreen(
     }
 
     var showDecoration by remember { mutableStateOf(false) }
+    LaunchedEffect(showDecoration) {
+        if (!showDecoration) MyDecor.refresh(authGate)
+    }
     if (showDecoration) {
         DecorationScreen(authGate = authGate, onBack = { showDecoration = false })
         return
@@ -209,10 +212,17 @@ fun EditProfileScreen(
                 ) {
                     BackgroundView(chosen, Modifier.padding(bottom = 56.dp).fillMaxWidth().aspectRatio(16f / 9f))
                     Box(modifier = Modifier.size(112.dp)) {
-                        RemoteImage(
-                            url = p?.avatarUrl,
-                            modifier = Modifier.fillMaxSize().clip(CircleShape).border(2.dp, BlueTheme.Cyan, CircleShape)
-                        )
+                        val border = MyDecor.border
+                        if (border != null) {
+                            Box(modifier = Modifier.align(Alignment.Center)) {
+                                DecorAvatar(border, p?.avatarUrl, 82.dp, p?.displayName ?: "", BlueTheme.Panel)
+                            }
+                        } else {
+                            RemoteImage(
+                                url = p?.avatarUrl,
+                                modifier = Modifier.fillMaxSize().clip(CircleShape).border(2.dp, BlueTheme.Cyan, CircleShape)
+                            )
+                        }
                         Box(modifier = Modifier.align(Alignment.BottomEnd)) {
                             EpCameraButton {
                                 if (p != null && !busy) {

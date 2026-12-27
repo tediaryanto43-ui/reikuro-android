@@ -217,7 +217,9 @@ internal fun HomeHeader(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
+        val border = MyDecor.border
+        if (border != null) DecorAvatar(border, avatarUrl, 40.dp, name, HomeGold)
+        else Box(
             modifier = Modifier
                 .size(46.dp)
                 .clip(CircleShape)
@@ -243,15 +245,7 @@ internal fun HomeHeader(
         Column(modifier = Modifier.weight(1f)) {
             Text(text = homeGreeting(), color = Color(0xCCFFFFFF), fontSize = 12.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = name,
-                    color = Color.White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
+                Box(modifier = Modifier.weight(1f, fill = false)) { NameText(MyDecor.name, name, 16.sp) }
                 if (premium) {
                     Spacer(modifier = Modifier.width(6.dp))
                     PremiumBadge()

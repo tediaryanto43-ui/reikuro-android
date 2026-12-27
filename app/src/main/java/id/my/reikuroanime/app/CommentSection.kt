@@ -287,18 +287,14 @@ private fun CsCommentRow(
             .padding(start = (minOf(indentDepth, 4) * 14).dp),
         verticalAlignment = Alignment.Top
     ) {
-        Box(modifier = Modifier.clip(CircleShape).clickable { profileOpen = true }) { CsAvatar(name = a.displayName, url = a.avatarUrl) }
+        Box(modifier = Modifier.clip(CircleShape).clickable { profileOpen = true }) {
+            val border = a.borderCode
+            if (border != null) DecorAvatar(border, a.avatarUrl, 34.dp, a.displayName, CsLine)
+            else CsAvatar(name = a.displayName, url = a.avatarUrl)
+        }
         Spacer(modifier = Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(
-                text = a.displayName,
-                modifier = Modifier.clickable { profileOpen = true },
-                color = Color.White,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Box(modifier = Modifier.clickable { profileOpen = true }) { NameText(a.nameEffect, a.displayName, 14.sp) }
             val tid = a.titleId
             val tname = a.titleName
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
