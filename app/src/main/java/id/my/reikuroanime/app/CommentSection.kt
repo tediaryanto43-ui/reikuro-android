@@ -287,7 +287,7 @@ private fun CsCommentRow(
             .padding(start = (minOf(indentDepth, 4) * 14).dp),
         verticalAlignment = Alignment.Top
     ) {
-        Box(modifier = (if (a.borderCode == null) Modifier.clip(CircleShape) else Modifier.padding(if (a.borderCode == LEGENDARY_CODE) 8.dp else 0.dp)).clickable { profileOpen = true }) {
+        Box(modifier = (if (a.borderCode == null) Modifier.clip(CircleShape) else Modifier).clickable { profileOpen = true }) {
             val border = a.borderCode
             if (border != null) DecorAvatar(border, a.avatarUrl, 34.dp, a.displayName, CsLine)
             else CsAvatar(name = a.displayName, url = a.avatarUrl)

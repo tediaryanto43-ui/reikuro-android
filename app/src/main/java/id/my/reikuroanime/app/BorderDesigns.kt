@@ -42,10 +42,6 @@ fun BorderAvatar(code: String?, avatarUrl: String?, avatarSize: Dp) {
     val systemOn = remember {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
     }
-    if (code == LEGENDARY_CODE) {
-        LegendaryAvatar(avatarUrl, avatarSize, systemOn && !LiteMode.on)
-        return
-    }
     val full = avatarSize * BOX
     Box(Modifier.size(full), contentAlignment = Alignment.Center) {
         RemoteImage(avatarUrl, Modifier.size(avatarSize).clip(CircleShape))
