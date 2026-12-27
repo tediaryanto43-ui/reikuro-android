@@ -139,7 +139,7 @@ fun DecorationScreen(authGate: AuthGate, onBack: () -> Unit) {
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column(Modifier.fillMaxWidth().blueSolid().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        RemoteImage(profile?.avatarUrl, Modifier.size(88.dp).clip(CircleShape).border(2.dp, BlueTheme.Cyan, CircleShape))
+                        BorderAvatar(picked["border"] ?: data?.items?.firstOrNull { it.category == "border" && it.equipped }?.code, profile?.avatarUrl, 88.dp)
                         Spacer(Modifier.height(8.dp))
                         Text(profile?.displayName ?: "", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         if (title.isNotEmpty()) TitlePlate(title, Modifier.padding(top = 6.dp), small = true)
@@ -177,6 +177,7 @@ fun DecorationScreen(authGate: AuthGate, onBack: () -> Unit) {
                             .clickable { picked = picked + (tab to item.code) }.padding(8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+                        if (tab == "border") BorderAvatar(item.code, profile?.avatarUrl, 52.dp)
                         Text(item.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, minLines = 2, maxLines = 2)
                         Text(item.description, color = BlueTheme.Soft, fontSize = 11.sp, textAlign = TextAlign.Center, minLines = 2, maxLines = 2)
                         Text(item.rarity.uppercase(), color = BlueTheme.Ice, fontSize = 10.sp)
