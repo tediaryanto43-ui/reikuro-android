@@ -159,7 +159,8 @@ private fun DrawScope.glow(color: Color, radius: Float, alpha: Float) {
 private fun DrawScope.ring(color: Color, radius: Float, width: Float, alpha: Float = 1f) =
     drawCircle(color.copy(alpha = a(alpha)), radius, style = Stroke(width))
 
-private fun DrawScope.shape(color: Color, vararg points: Offset) {
+private fun DrawScope.shape(color: Color, p0: Offset, p1: Offset, p2: Offset, p3: Offset = p2, p4: Offset = p3, p5: Offset = p4, p6: Offset = p5) {
+    val points = listOf(p0, p1, p2, p3, p4, p5, p6)
     val path = Path()
     path.moveTo(points[0].x, points[0].y)
     points.drop(1).forEach { path.lineTo(it.x, it.y) }
