@@ -178,12 +178,12 @@ fun DecorationScreen(authGate: AuthGate, onBack: () -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         if (tab == "border") BorderAvatar(item.code, profile?.avatarUrl, 52.dp)
-                        Text(item.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, minLines = 2, maxLines = 2)
-                        Text(item.description, color = BlueTheme.Soft, fontSize = 11.sp, textAlign = TextAlign.Center, minLines = 2, maxLines = 2)
-                        Text(item.rarity.uppercase(), color = BlueTheme.Ice, fontSize = 10.sp)
+                        Text(item.name, color = Color.White, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, minLines = 2, maxLines = 2)
+                        Text(item.description, color = BlueTheme.Soft, fontSize = 11.sp, lineHeight = 14.sp, textAlign = TextAlign.Center, minLines = 2, maxLines = 2)
+                        Text(item.rarity.uppercase(), color = BlueTheme.Ice, fontSize = 10.sp, lineHeight = 13.sp)
                         Text(
                             if (item.equipped) "Dipasang" else if (item.owned) "Dimiliki" else "" + item.price + " Coin",
-                            color = if (item.owned) BlueTheme.Cyan else DecorGold, fontSize = 12.sp
+                            color = if (item.owned) BlueTheme.Cyan else DecorGold, fontSize = 12.sp, lineHeight = 16.sp
                         )
                     }
                 }

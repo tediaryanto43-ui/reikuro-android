@@ -76,6 +76,14 @@ private fun DrawScope.drawBorder(code: String, p: Float) {
         "border-dragon-emperor" -> dragon(radius, p)
         "border-butterfly-fantasy" -> butterfly(radius, p)
         "border-crystal-royal" -> crystal(radius, p)
+        "border-cyber-neon" -> cyber(radius, p)
+        "border-holographic-rainbow" -> holo(radius, p)
+        "border-digital-glitch" -> glitch(radius, p)
+        "border-mechanical-gear" -> gear(radius, p)
+        "border-royal-monarch" -> royal(radius, p)
+        "border-moonlight-celestial" -> moon(radius, p)
+        "border-demon-overlord" -> demon(radius, p)
+        "border-eternal-legend" -> eternal(radius, p)
         else -> drawCircle(BlueTheme.Cyan, radius, style = Stroke(radius * 0.05f))
     }
 }
@@ -360,26 +368,47 @@ private fun DrawScope.arcane(radius: Float, p: Float) {
 
 private fun DrawScope.dragon(radius: Float, p: Float) {
     val r = radius * 1.11f
-    glow(Color(0xFFB3261E), r, radius * 0.05f, 0.8f + 0.2f * sin(TAU * p * 4))
     val head = TAU * p
-    for (i in 44 downTo 1) {
-        val a = head - i * 0.11f
-        val thick = radius * (0.11f - i * 0.0018f)
-        val wave = sin(i * 0.5f - TAU * p * 6) * radius * 0.03f
-        val c = at(a, r + wave)
-        drawCircle(Color(0xFFD99A1E), thick, c)
-        drawCircle(Color(0xFFFFD766), thick * 0.55f, c)
-        if (i % 4 == 0) shape(Color(0xFFFF6A2B), at(a - 0.05f, r + wave + thick * 0.7f), at(a - 0.09f, r + wave + thick * 2f), at(a + 0.05f, r + wave + thick * 0.7f))
+    glow(Color(0xFFB3261E), r, radius * 0.035f, 0.8f + 0.2f * sin(TAU * p * 4))
+    fun h(x: Float, y: Float) = at(head + x, r + y * radius)
+    fun body(i: Int) = at(head - i * 0.09f, r + sin(i * 0.45f - TAU * p * 6) * radius * 0.04f)
+    for (i in 54 downTo 1) {
+        val w = radius * (0.17f - i * 0.0028f)
+        if (i % 3 == 0) {
+            val a = head - i * 0.09f
+            shape(Color(0xFFFF5A2B), at(a + 0.06f, r + w * 0.4f), at(a - 0.06f, r + w * 1.25f), at(a - 0.05f, r + w * 0.4f))
+        }
+        drawLine(Color(0xFF8A4B08), body(i), body(i - 1), w, StrokeCap.Round)
+        drawLine(Color(0xFFE8A81E), body(i), body(i - 1), w * 0.72f, StrokeCap.Round)
+        drawLine(Color(0xFFFFE58A), body(i), body(i - 1), w * 0.22f, StrokeCap.Round)
+        if (i % 2 == 0) drawCircle(Color(0xFF8A4B08), w * 0.13f, body(i))
     }
-    shape(Color(0xFFFFC83D), at(head - 0.08f, r + radius * 0.13f), at(head + 0.27f, r), at(head - 0.08f, r - radius * 0.13f))
-    shape(Color(0xFFFFF1B0), at(head - 0.03f, r + radius * 0.09f), at(head - 0.27f, r + radius * 0.22f), at(head + 0.06f, r + radius * 0.07f))
-    drawCircle(Color(0xFFE5261F), radius * 0.03f, at(head + 0.04f, r + radius * 0.035f))
+    for (i in intArrayOf(8, 30)) {
+        val a = head - i * 0.09f
+        for (k in -1..1) drawLine(Color(0xFFFFC83D), at(a, r - radius * 0.05f), at(a + k * 0.07f, r - radius * 0.17f), radius * 0.025f, StrokeCap.Round)
+    }
+    shape(Color(0xFFFFF1B0), h(0f, 0.08f), h(-0.3f, 0.22f), h(0.08f, 0.1f))
+    shape(Color(0xFFFFD766), h(0.08f, 0.09f), h(-0.14f, 0.23f), h(0.15f, 0.08f))
+    shape(Color(0xFFE8A81E), h(-0.05f, 0.12f), h(0.2f, 0.09f), h(-0.05f, -0.02f))
+    shape(Color(0xFFFFC83D), h(0.2f, 0.09f), h(0.36f, 0.02f), h(-0.02f, -0.01f))
+    shape(Color(0xFFC9820F), h(-0.02f, -0.04f), h(0.29f, -0.11f), h(0f, -0.13f))
+    drawCircle(Color.White, radius * 0.036f, h(0.11f, 0.055f))
+    drawCircle(Color(0xFFE5261F), radius * 0.022f, h(0.115f, 0.055f))
+    val swing = sin(TAU * p * 8) * 0.04f
+    for (side in floatArrayOf(0.17f, -0.2f)) {
+        val whisker = Path()
+        val start = h(0.3f, if (side > 0) 0.04f else -0.08f)
+        val mid = h(0.24f, side + swing)
+        val end = h(0.02f, side - swing)
+        whisker.moveTo(start.x, start.y)
+        whisker.quadraticTo(mid.x, mid.y, end.x, end.y)
+        drawPath(whisker, Color(0xFFFFF1B0), style = Stroke(radius * 0.018f, cap = StrokeCap.Round))
+    }
     for (i in 0 until 9) {
         val q = (p * 4 + noise(i, 21)) % 1f
-        val a = head + 0.25f + q * 0.4f
         drawCircle(
             Color(0xFFFF7A1A).copy(alpha = 1f - q),
-            radius * (0.02f + q * 0.05f), at(a, r + (noise(i, 22) - 0.5f) * q * radius * 0.25f)
+            radius * (0.02f + q * 0.04f), h(0.36f + q * 0.35f, (noise(i, 22) - 0.5f) * q * 0.28f)
         )
     }
 }
@@ -423,5 +452,210 @@ private fun DrawScope.crystal(radius: Float, p: Float) {
         val l = radius * 0.11f * shine
         drawLine(Color.White.copy(alpha = shine), Offset(c.x - l, c.y), Offset(c.x + l, c.y), radius * 0.02f)
         drawLine(Color.White.copy(alpha = shine), Offset(c.x, c.y - l), Offset(c.x, c.y + l), radius * 0.02f)
+    }
+}
+
+private fun DrawScope.arcRing(color: Color, r: Float, start: Float, sweep: Float, width: Float) {
+    drawArc(
+        color, start, sweep, false,
+        topLeft = Offset(center.x - r, center.y - r), size = Size(r * 2, r * 2),
+        style = Stroke(width, cap = StrokeCap.Round)
+    )
+}
+
+private fun DrawScope.rainbowRing(r: Float, width: Float, degrees: Float) {
+    rotate(degrees) {
+        drawCircle(
+            Brush.sweepGradient(
+                listOf(Color(0xFFFF4D6D), Color(0xFFFFB703), Color(0xFFB8F35A), Color(0xFF00D9FF), Color(0xFF6C63FF), Color(0xFFFF6FD8), Color(0xFFFF4D6D)),
+                center
+            ),
+            r, style = Stroke(width)
+        )
+    }
+}
+
+private fun DrawScope.twinkle(c: Offset, l: Float, color: Color) {
+    drawLine(color, Offset(c.x - l, c.y), Offset(c.x + l, c.y), l * 0.24f, StrokeCap.Round)
+    drawLine(color, Offset(c.x, c.y - l), Offset(c.x, c.y + l), l * 0.24f, StrokeCap.Round)
+}
+
+private fun DrawScope.cyber(radius: Float, p: Float) {
+    val inner = radius * 1.07f
+    val outer = radius * 1.21f
+    glow(Color(0xFF00D9FF), inner, radius * 0.04f, 0.7f + 0.3f * sin(TAU * p * 4))
+    for (i in 0 until 12) arcRing(Color(0xFF9FF4FF), inner + radius * 0.07f, p * 360f + i * 30f, 14f, radius * 0.035f)
+    for (i in 0 until 3) {
+        val start = -p * 720f + i * 120f
+        arcRing(Color(0x55FF2BD6), outer, start, 70f, radius * 0.11f)
+        arcRing(Color(0xFFFF2BD6), outer, start, 70f, radius * 0.035f)
+    }
+    for (i in 0 until 8) {
+        val c = at(TAU * i / 8 + TAU * p * 2, outer)
+        val side = radius * 0.06f
+        drawRect(
+            Color.White.copy(alpha = 0.35f + 0.65f * noise(i, (p * 16).toInt() % 16)),
+            topLeft = Offset(c.x - side / 2, c.y - side / 2), size = Size(side, side)
+        )
+    }
+}
+
+private fun DrawScope.holo(radius: Float, p: Float) {
+    val r = radius * 1.09f
+    drawCircle(Color.White.copy(alpha = 0.14f), r, style = Stroke(radius * 0.3f))
+    rainbowRing(r, radius * 0.14f, p * 360f)
+    rainbowRing(radius * 1.23f, radius * 0.03f, -p * 720f)
+    for (i in 0 until 2) arcRing(Color.White.copy(alpha = 0.85f), r, p * 720f + i * 180f, 28f, radius * 0.05f)
+    for (i in 0 until 7) {
+        val shine = sin(TAU * p * 3 + i * 1.7f).coerceAtLeast(0f)
+        twinkle(at(noise(i, 31) * TAU, radius * (1.08f + noise(i, 32) * 0.18f)), radius * 0.1f * shine, Color.White.copy(alpha = shine))
+    }
+}
+
+private fun DrawScope.glitch(radius: Float, p: Float) {
+    val r = radius * 1.1f
+    val step = (p * 32).toInt() % 32
+    val broken = noise(step, 33) > 0.62f
+    val shift = radius * (if (broken) 0.05f + noise(step, 34) * 0.07f else 0.025f)
+    drawCircle(Color(0xCCFF245A), r, Offset(center.x - shift, center.y), style = Stroke(radius * 0.06f))
+    drawCircle(Color(0xCC00F0FF), r, Offset(center.x + shift, center.y), style = Stroke(radius * 0.06f))
+    drawCircle(Color.White, r, style = Stroke(radius * 0.025f))
+    if (broken) for (i in 0 until 6) {
+        val c = at(noise(step, 40 + i) * TAU, r)
+        val w = radius * (0.12f + noise(step, 50 + i) * 0.2f)
+        val color = if (i % 2 == 0) Color(0xFF00F0FF) else Color(0xFFFF245A)
+        drawRect(color, topLeft = Offset(c.x - w / 2, c.y), size = Size(w, radius * 0.045f))
+    }
+    for (i in 0 until 10) {
+        val c = at(noise(i, 35) * TAU, r + noise(i, step) * radius * 0.2f)
+        drawRect(Color.White.copy(alpha = noise(step, i + 60)), topLeft = c, size = Size(radius * 0.035f, radius * 0.035f))
+    }
+}
+
+private fun DrawScope.gear(radius: Float, p: Float) {
+    val r = radius * 1.09f
+    for (i in 0 until 20) {
+        val a = TAU * i / 20 + TAU * p / 4
+        drawLine(Color(0xFF9DAEC2), at(a, r), at(a, r + radius * 0.14f), radius * 0.13f)
+    }
+    drawCircle(Color(0xFF66788F), r, style = Stroke(radius * 0.12f))
+    drawCircle(Color(0xFFDCE7F5), r - radius * 0.045f, style = Stroke(radius * 0.02f))
+    for (i in 0 until 4) drawCircle(Color(0xFFFFC857), radius * 0.035f, at(TAU * i / 4 + TAU * p / 4, r))
+    for (g in 0 until 2) {
+        val c = at(PI.toFloat() * 0.25f + g * PI.toFloat(), r + radius * 0.06f)
+        val turn = -TAU * p * (if (g == 0) 1 else 2)
+        for (i in 0 until 8) {
+            val a = TAU * i / 8 + turn
+            val tip = Offset(c.x + cos(a) * radius * 0.18f, c.y + sin(a) * radius * 0.18f)
+            drawLine(Color(0xFFD99A3D), c, tip, radius * 0.06f)
+        }
+        drawCircle(Color(0xFFFFC857), radius * 0.11f, c)
+        drawCircle(Color(0xFF3A2A12), radius * 0.04f, c)
+    }
+}
+
+private fun DrawScope.royal(radius: Float, p: Float) {
+    val r = radius * 1.07f
+    glow(Color(0xFFFFC83D), r, radius * 0.08f, 0.8f + 0.2f * sin(TAU * p * 2))
+    drawCircle(Color(0xFFB57A12), r + radius * 0.1f, style = Stroke(radius * 0.025f))
+    for (i in 0 until 12) {
+        val c = at(TAU * i / 12 + TAU * p / 3, r)
+        drawCircle(if (i % 2 == 0) Color(0xFFE5264F) else Color(0xFF2F8CFF), radius * 0.042f, c)
+    }
+    arcRing(Color.White, r, p * 360f, 40f, radius * 0.05f)
+    fun pt(x: Float, y: Float) = Offset(center.x + x * radius, center.y + y * radius)
+    val gold = Color(0xFFFFD45A)
+    shape(gold, pt(-0.36f, -1.02f), pt(-0.4f, -1.27f), pt(-0.12f, -1.02f))
+    shape(gold, pt(-0.2f, -1.02f), pt(0f, -1.33f), pt(0.2f, -1.02f))
+    shape(gold, pt(0.12f, -1.02f), pt(0.4f, -1.27f), pt(0.36f, -1.02f))
+    drawLine(Color(0xFFC98F14), pt(-0.36f, -1.01f), pt(0.36f, -1.01f), radius * 0.09f, StrokeCap.Round)
+    drawCircle(Color(0xFFE5264F), radius * 0.04f, pt(0f, -1.09f))
+    val shine = sin(TAU * p * 2).coerceAtLeast(0f)
+    twinkle(pt(0f, -1.27f), radius * 0.12f * shine, Color.White.copy(alpha = shine))
+}
+
+private fun DrawScope.moon(radius: Float, p: Float) {
+    val r = radius * 1.08f
+    glow(Color(0xFF6E8BFF), r, radius * 0.04f, 0.75f + 0.25f * sin(TAU * p * 2))
+    arcRing(Color(0xFFDDE6FF), r, p * 360f + 180f, 110f, radius * 0.05f)
+    val c = at(TAU * p - PI.toFloat() / 2, r)
+    val m = radius * 0.19f
+    drawCircle(Color(0x44FFF3B0), m * 1.3f, c)
+    val path = Path()
+    for (j in 0..16) {
+        val t = -PI.toFloat() / 2 + PI.toFloat() * j / 16
+        val x = c.x + cos(t) * m
+        val y = c.y + sin(t) * m
+        if (j == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    for (j in 16 downTo 0) {
+        val t = -PI.toFloat() / 2 + PI.toFloat() * j / 16
+        path.lineTo(c.x + cos(t) * m * 0.35f, c.y + sin(t) * m)
+    }
+    path.close()
+    drawPath(path, Color(0xFFFFF3B0))
+    for (i in 0 until 12) {
+        val shine = 0.5f + 0.5f * sin(TAU * p * 3 + i * 2.3f)
+        twinkle(
+            at(TAU * i / 12 + noise(i, 36) * 0.4f, radius * (1.1f + noise(i, 37) * 0.17f)),
+            radius * (0.03f + 0.05f * noise(i, 38)), Color.White.copy(alpha = shine)
+        )
+    }
+}
+
+private fun DrawScope.demon(radius: Float, p: Float) {
+    val r = radius * 1.05f
+    glow(Color(0xFFE00024), r, radius * 0.08f, 0.7f + 0.3f * sin(TAU * p * 6))
+    flameTongues(r, p, 0.14f, radius * 0.27f, 22, Color(0xCC5A0010))
+    flameTongues(r, p, 0.09f, radius * 0.16f, 22, Color(0xCCFF1F3D))
+    drawCircle(Color(0xFF14000A), r, style = Stroke(radius * 0.045f))
+    fun pt(x: Float, y: Float) = Offset(center.x + x * radius, center.y + y * radius)
+    for (side in floatArrayOf(-1f, 1f)) {
+        val horn = Path()
+        val a = pt(side * 0.38f, -0.98f)
+        val b = pt(side * 0.98f, -0.92f)
+        val tip = pt(side * 0.78f, -1.3f)
+        val d = pt(side * 0.74f, -0.98f)
+        val e = pt(side * 0.6f, -0.72f)
+        horn.moveTo(a.x, a.y)
+        horn.quadraticTo(d.x, d.y, tip.x, tip.y)
+        horn.quadraticTo(b.x, b.y, e.x, e.y)
+        horn.close()
+        drawPath(horn, Color(0xFF2A0009))
+        drawPath(horn, Color(0xFFFF3B55), style = Stroke(radius * 0.025f))
+    }
+    for (i in 0 until 9) {
+        val q = (p * 3 + noise(i, 39)) % 1f
+        drawCircle(Color(0xFFFF4A5E).copy(alpha = 1f - q), radius * 0.028f, at(noise(i, 41) * TAU, r + q * radius * 0.28f))
+    }
+}
+
+private fun DrawScope.eternal(radius: Float, p: Float) {
+    val r = radius * 1.07f
+    val flap = sin(TAU * p * 2) * 0.12f
+    for (k in 0 until 5) {
+        val long = radius * (0.31f - k * 0.03f)
+        val color = Color.hsv((p * 360f + k * 45f) % 360f, 0.45f, 1f)
+        val right = -0.25f + k * 0.2f
+        val left = PI.toFloat() + 0.25f - k * 0.2f
+        petal(at(right, r), right - 0.45f + flap, long, color)
+        petal(at(left, r), left + 0.45f - flap, long, color)
+    }
+    drawCircle(Color.White.copy(alpha = 0.18f), r, style = Stroke(radius * 0.26f))
+    rainbowRing(r, radius * 0.12f, p * 360f)
+    drawCircle(Color(0xFFFFF6D0), r, style = Stroke(radius * 0.022f))
+    val step = (p * 40).toInt() % 40
+    for (i in 0 until 2) {
+        val start = -TAU * p * 2 + i * PI.toFloat()
+        val path = Path()
+        for (j in 0..10) {
+            val point = at(start + j * 0.12f, r + (noise(step + i * 50, j) - 0.5f) * radius * 0.3f)
+            if (j == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
+        }
+        drawPath(path, Color.White, style = Stroke(radius * 0.025f, cap = StrokeCap.Round))
+    }
+    for (i in 0 until 10) {
+        val shine = sin(TAU * p * 3 + i * 1.9f).coerceAtLeast(0f)
+        twinkle(at(noise(i, 42) * TAU, radius * (1.1f + noise(i, 43) * 0.19f)), radius * 0.1f * shine, Color(0xFFFFF1B0).copy(alpha = shine))
     }
 }
