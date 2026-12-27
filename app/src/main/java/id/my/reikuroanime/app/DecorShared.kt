@@ -24,16 +24,21 @@ object MyDecor {
     var name by mutableStateOf<String?>(null)
         private set
 
+    var entrance by mutableStateOf<String?>(null)
+        private set
+
     suspend fun refresh(authGate: AuthGate) {
         try {
             val items = authGate.call { token -> DecorationApi.list(token) }.items
             border = items.firstOrNull { it.category == "border" && it.equipped }?.code
             name = items.firstOrNull { it.category == "name" && it.equipped }?.code
+            entrance = items.firstOrNull { it.category == "entrance" && it.equipped }?.code
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             border = null
             name = null
+            entrance = null
         }
     }
 }

@@ -131,7 +131,7 @@ fun HomeScreen(
 
     // Border dan efek nama milik sendiri.
     LaunchedEffect(reloadKey, tab) {
-        if (tab == 0) MyDecor.refresh(authGate)
+        if (tab == 0 || tab == 4) MyDecor.refresh(authGate)
     }
 
     // Nama untuk sapaan di header. Kalau gagal dimuat, header memakai nama bawaan.
@@ -184,6 +184,12 @@ fun HomeScreen(
                     onOpenSettings = onOpenSettings,
                     onOpenHistory = { showHistory = true }
                 )
+                var intro by remember { mutableStateOf(!EntranceOnce.played) }
+                val kode = MyDecor.entrance
+                if (intro && !editOpen && kode != null) {
+                    LaunchedEffect(Unit) { EntranceOnce.played = true }
+                    EntranceOverlay(kode, acc?.avatarUrl, name, MyDecor.name, MyDecor.border) { intro = false }
+                }
             }
         } else {
             HomeContent(

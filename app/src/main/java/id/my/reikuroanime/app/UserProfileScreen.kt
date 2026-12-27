@@ -81,6 +81,7 @@ data class UpInfo(
     val online: Boolean? = null,
     val borderCode: String? = null,
     val nameEffect: String? = null,
+    val entranceCode: String? = null,
 )
 
 @Serializable
@@ -306,6 +307,7 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
         if ((tab == 0 && animePage == 0 && animeMore) || (tab == 2 && commentPage == 0 && commentMore)) loadList()
     }
 
+    var introDone by remember { mutableStateOf(false) }
     if (editing) {
         Box(modifier = Modifier.fillMaxSize().background(BlueTheme.Bg).navigationBarsPadding()) {
             EditProfileScreen(authGate = authGate, onBack = { editing = false }, onChanged = {
@@ -323,6 +325,10 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
 
     Box(modifier = Modifier.fillMaxSize().background(BlueTheme.Bg)) {
         val d = data
+        val intro = d?.profile
+        if (!introDone && d?.isBlocked != true && intro?.entranceCode != null) {
+            EntranceOverlay(intro.entranceCode, intro.avatarUrl, intro.displayName, intro.nameEffect, intro.borderCode) { introDone = true }
+        }
         val listState = rememberLazyListState()
         if (d == null) {
             Column(modifier = Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {

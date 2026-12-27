@@ -139,11 +139,16 @@ fun DecorationScreen(authGate: AuthGate, onBack: () -> Unit) {
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column(Modifier.fillMaxWidth().blueSolid().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        fun dipakai(kind: String) = picked[kind] ?: data?.items?.firstOrNull { it.category == kind && it.equipped }?.code
+                        if (tab == "entrance") {
+                            EntrancePreview(dipakai("entrance"), profile?.avatarUrl, profile?.displayName ?: "", dipakai("name"), dipakai("border"))
+                        } else {
                         BorderAvatar(picked["border"] ?: data?.items?.firstOrNull { it.category == "border" && it.equipped }?.code, profile?.avatarUrl, 88.dp)
                         Spacer(Modifier.height(8.dp))
                         NameText(picked["name"] ?: data?.items?.firstOrNull { it.category == "name" && it.equipped }?.code, profile?.displayName ?: "", 24.sp)
                         if (title.isNotEmpty()) TitlePlate(title, Modifier.padding(top = 6.dp), small = true)
                         if (publicId > 0) Text("ID $publicId", color = BlueTheme.Soft, fontSize = 12.sp)
+                        }
                     }
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -178,6 +183,7 @@ fun DecorationScreen(authGate: AuthGate, onBack: () -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         if (tab == "border") BorderAvatar(item.code, profile?.avatarUrl, 52.dp)
+                        if (tab == "entrance") EntranceThumb(item.code)
                         if (tab == "name") {
                             NameText(item.code, profile?.displayName ?: "", 17.sp)
                             Spacer(Modifier.height(8.dp))
