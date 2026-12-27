@@ -178,7 +178,10 @@ fun DecorationScreen(authGate: AuthGate, onBack: () -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         if (tab == "border") BorderAvatar(item.code, profile?.avatarUrl, 52.dp)
-                        if (tab == "name") NameText(item.code, profile?.displayName ?: "", 17.sp)
+                        if (tab == "name") {
+                            NameText(item.code, profile?.displayName ?: "", 17.sp)
+                            Spacer(Modifier.height(8.dp))
+                        }
                         Text(item.name, color = Color.White, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, minLines = 2, maxLines = 2)
                         Text(item.description, color = BlueTheme.Soft, fontSize = 11.sp, lineHeight = 14.sp, textAlign = TextAlign.Center, minLines = 2, maxLines = 2)
                         Text(item.rarity.uppercase(), color = BlueTheme.Ice, fontSize = 10.sp, lineHeight = 13.sp)
