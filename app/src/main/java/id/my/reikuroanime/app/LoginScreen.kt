@@ -157,6 +157,21 @@ fun LoginPage(onSession: (SessionResponse) -> Unit) {
             )
             Spacer(modifier = Modifier.height(12.dp))
         }
+        if (message != null && message.startsWith("Akun dinonaktifkan")) {
+            TextButton(onClick = {
+                val isi = message + "\n\nPenjelasan saya: "
+                val alamat = "mailto:admin@reikuroanime.my.id?subject=" + android.net.Uri.encode("Minta aktifkan akun") +
+                    "&body=" + android.net.Uri.encode(isi)
+                try {
+                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse(alamat)))
+                } catch (e: android.content.ActivityNotFoundException) {
+                    error = message + "\nKirim email ke admin@reikuroanime.my.id"
+                }
+            }) {
+                Text("Minta diaktifkan", color = OnbGold, fontWeight = FontWeight.Bold)
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
         // Tombol resmi dari Google (aset branding, tidak diubah).
         Image(
             painter = painterResource(R.drawable.google_signin_button),

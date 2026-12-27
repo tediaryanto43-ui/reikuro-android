@@ -92,7 +92,7 @@ fun WarningDialog(authGate: AuthGate) {
             usePlatformDefaultWidth = false
         )
     ) {
-        WarningCard(reason = item.reason) {
+        WarningCard(kind = item.kind, reason = item.reason) {
             closed.add(item.id)
             queue = queue.filter { it.id != item.id }
             scope.launch {
@@ -109,7 +109,7 @@ fun WarningDialog(authGate: AuthGate) {
 }
 
 @Composable
-private fun WarningCard(reason: String, onClose: () -> Unit) {
+private fun WarningCard(kind: String, reason: String, onClose: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
     val inner = RoundedCornerShape(16.dp)
     val source = remember { MutableInteractionSource() }
@@ -144,7 +144,11 @@ private fun WarningCard(reason: String, onClose: () -> Unit) {
                 .padding(14.dp)
         ) {
             Text(
-                "Foto profil anda telah dihapus oleh admin!",
+                when (kind) {
+                    "avatar_warning" -> "Foto profil anda diperingatkan admin! Ganti dalam 3 hari."
+                    "avatar_reupload" -> "Foto yang sudah ditolak diunggah lagi! Peringatan bertambah."
+                    else -> "Foto profil anda telah dihapus oleh admin!"
+                },
                 modifier = Modifier.fillMaxWidth(),
                 color = WarnRed,
                 fontSize = 18.sp,
