@@ -11,24 +11,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-// REIKURO BLUEWAVE: pusat warna dan permukaan
+// REIKURO FLAT: pusat warna dan permukaan
 object BlueTheme {
     val Bg = Color(0xFF050B16)
     val BgAlt = Color(0xFF071B38)
     val Panel = Color(0xFF0A2E63)
     val Deep = Color(0xFF163A5F)
-    val Royal = Color(0xFF0756B8)
-    val Electric = Color(0xFF087BFF)
-    val Cyan = Color(0xFF00D9FF)
+    val Royal = Color(0xFF1D4ED8)
+    val Electric = Color(0xFF2563EB)
+    val Cyan = Color(0xFF22C7E8)
     val Ice = Color(0xFFB9E5FF)
     val Text = Color(0xFFFFFFFF)
     val Soft = Color(0xFF9AAAC0)
+    val Disabled = Color(0xFF64748B)
+    val Success = Color(0xFF22C55E)
+    val Warning = Color(0xFFF59E0B)
+    val Danger = Color(0xFFDC3545)
 }
 
 // Permukaan solid: kartu, menu, input
@@ -37,34 +40,16 @@ fun Modifier.blueSolid(radius: Dp = 16.dp, color: Color = BlueTheme.BgAlt): Modi
         .background(color)
         .border(1.dp, BlueTheme.Deep, RoundedCornerShape(radius))
 
-// Permukaan kaca tiruan: navbar, popup, sheet (cukup pekat agar tulisan terbaca)
+// Navbar, popup, sheet: solid (nama lama dipertahankan agar pemanggil tidak berubah)
 fun Modifier.blueGlass(radius: Dp = 20.dp): Modifier =
     this.clip(RoundedCornerShape(radius))
-        .background(
-            Brush.verticalGradient(
-                listOf(Color(0xE6163A5F), Color(0xF2071B38))
-            )
-        )
-        .border(
-            1.dp,
-            Brush.verticalGradient(
-                listOf(Color(0x66B9E5FF), Color(0x1A00D9FF))
-            ),
-            RoundedCornerShape(radius)
-        )
+        .background(BlueTheme.BgAlt)
+        .border(1.dp, BlueTheme.Deep, RoundedCornerShape(radius))
 
-// Permukaan mengkilap: tombol utama dan Premium
+// Tombol utama dan Premium: warna Primary polos
 fun Modifier.blueGlossy(radius: Dp = 14.dp): Modifier =
     this.clip(RoundedCornerShape(radius))
-        .background(
-            Brush.verticalGradient(
-                0f to Color(0xFF3A9BFF),
-                0.48f to BlueTheme.Electric,
-                0.52f to Color(0xFF066AE0),
-                1f to BlueTheme.Royal
-            )
-        )
-        .border(1.dp, Color(0x80B9E5FF), RoundedCornerShape(radius))
+        .background(BlueTheme.Electric)
 
 // Efek mengecil halus saat ditekan
 @Composable
