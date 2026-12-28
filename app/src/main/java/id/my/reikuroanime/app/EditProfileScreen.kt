@@ -45,6 +45,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -203,25 +206,35 @@ fun EditProfileScreen(
             .pointerInput(Unit) { detectTapGestures { } }
     ) {
         val p = profile
-        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        val scroll = rememberScrollState()
+        val epFade = remember { Animatable(1f) }
+        LaunchedEffect(p?.avatarUrl) {
+            epFade.snapTo(0f)
+            epFade.animateTo(1f, tween(300))
+        }
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxSize().verticalScroll(scroll)) {
             val chosen = rememberSelectedBackground(authGate)
             Box(modifier = Modifier.fillMaxWidth()) {
                 Box(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
                     contentAlignment = Alignment.BottomCenter
                 ) {
-                    BackgroundView(chosen, Modifier.padding(bottom = 56.dp).fillMaxWidth().aspectRatio(16f / 9f))
+                    Box(modifier = Modifier.padding(bottom = 56.dp).fillMaxWidth().aspectRatio(16f / 9f)) {
+                        BackgroundView(chosen, Modifier.fillMaxSize())
+                        Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(72.dp).background(Brush.verticalGradient(listOf(Color.Transparent, BlueTheme.Bg))))
+                    }
                     Box(modifier = Modifier.size(112.dp)) {
                         val border = MyDecor.border
-                        if (border != null) {
-                            Box(modifier = Modifier.align(Alignment.Center)) {
+                        Box(modifier = Modifier.fillMaxSize().alpha(epFade.value), contentAlignment = Alignment.Center) {
+                            if (border != null) {
                                 DecorAvatar(border, p?.avatarUrl, 82.dp, p?.displayName ?: "", BlueTheme.Panel)
+                            } else {
+                                RemoteImage(
+                                    url = p?.avatarUrl,
+                                    modifier = Modifier.fillMaxSize().clip(CircleShape).border(2.dp, BlueTheme.Cyan, CircleShape)
+                                )
                             }
-                        } else {
-                            RemoteImage(
-                                url = p?.avatarUrl,
-                                modifier = Modifier.fillMaxSize().clip(CircleShape).border(2.dp, BlueTheme.Cyan, CircleShape)
-                            )
                         }
                         Box(modifier = Modifier.align(Alignment.BottomEnd)) {
                             EpCameraButton {
@@ -234,19 +247,7 @@ fun EditProfileScreen(
                 }
                 // Bayangan supaya judul tetap terbaca di atas background terang.
                 Box(modifier = Modifier.fillMaxWidth().height(96.dp).background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent))))
-                Row(
-                    modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier.size(48.dp).clip(CircleShape).clickable { leave() },
-                        contentAlignment = Alignment.Center
-                    ) { EpBackIcon() }
-                    Text("Edit Profil", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.weight(1f))
-                    EpCameraButton { showBackground = true }
-                    Spacer(Modifier.width(8.dp))
-                }
+                
             }
 
             if (p == null) {
@@ -288,12 +289,12 @@ fun EditProfileScreen(
                     EpRow("Bio", bio.ifBlank { "Belum diisi" }) { sheet = "bio" }
                 }
                 EpSection("Privasi") {
-                    EpRow("Nonaktifkan Status online", if (hideOnline) "Aktif" else "Nonaktif") { sheet = "online" }
+                    EpRow("Nonaktifkan Status online", if (hideOnline) "Aktif" else "Nonaktif", dot = if (hideOnline) BlueTheme.Cyan else BlueTheme.Soft) { sheet = "online" }
                 }
                 EpSection("Edit lainnya") {
-                    EpRow("Plat Level Custom", "Segera hadir") { toast("Segera hadir") }
+                    EpRow("Plat Level Custom", "Segera hadir", enabled = false) {}
                     EpLine()
-                    EpRow("Plat gelar custom", "Segera hadir") { toast("Segera hadir") }
+                    EpRow("Plat gelar custom", "Segera hadir", enabled = false) {}
                     EpLine()
                     EpRow("Dekorasi Profil dll", "Buka") { showDecoration = true }
                 }
@@ -302,11 +303,11 @@ fun EditProfileScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp)
                     .height(48.dp)
                     .bluePress(source)
                     .then(if (dirty) Modifier.blueGlossy() else Modifier.blueSolid(radius = 14.dp, color = BlueTheme.Panel))
-                    .clickable(interactionSource = source, indication = null, enabled = !busy) { save() },
+                    .clickable(interactionSource = source, indication = null, enabled = dirty && !busy) { save() },
                 contentAlignment = Alignment.Center
             ) {
                 if (busy) {
@@ -316,7 +317,21 @@ fun EditProfileScreen(
                 }
             }
         }
-    }
+        }
+        Row(
+                    modifier = Modifier.fillMaxWidth().background(BlueTheme.Bg.copy(alpha = (scroll.value / 240f).coerceIn(0f, 1f))).statusBarsPadding().padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier.size(48.dp).clip(CircleShape).clickable { leave() },
+                        contentAlignment = Alignment.Center
+                    ) { EpBackIcon() }
+                    Text("Edit Profil", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    EpCameraButton { showBackground = true }
+                    Spacer(Modifier.width(8.dp))
+                }
+        }
     }
 
     if (askLeave) {
@@ -536,25 +551,31 @@ private fun EpSection(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun EpRow(label: String, value: String, onClick: () -> Unit) {
+private fun EpRow(label: String, value: String, enabled: Boolean = true, dot: Color? = null, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp),
+        modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.45f).clickable(enabled = enabled, onClick = onClick).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, color = Color.White, fontSize = 15.sp)
         Text(
             text = value,
-            color = BlueTheme.Soft,
+            color = dot ?: BlueTheme.Soft,
             fontSize = 13.sp,
             textAlign = TextAlign.End,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(horizontal = 10.dp)
+            modifier = Modifier.weight(1f).padding(start = 10.dp, end = 6.dp)
         )
+        if (dot != null) {
+            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(dot))
+        }
+        Spacer(Modifier.width(8.dp))
         Canvas(modifier = Modifier.size(width = 8.dp, height = 14.dp)) {
-            val sw = 2.dp.toPx()
-            drawLine(BlueTheme.Ice, Offset(0f, 0f), Offset(size.width, size.height / 2), sw, StrokeCap.Round)
-            drawLine(BlueTheme.Ice, Offset(size.width, size.height / 2), Offset(0f, size.height), sw, StrokeCap.Round)
+            if (enabled) {
+                val sw = 2.dp.toPx()
+                drawLine(BlueTheme.Ice, Offset(0f, 0f), Offset(size.width, size.height / 2), sw, StrokeCap.Round)
+                drawLine(BlueTheme.Ice, Offset(size.width, size.height / 2), Offset(0f, size.height), sw, StrokeCap.Round)
+            }
         }
     }
 }
