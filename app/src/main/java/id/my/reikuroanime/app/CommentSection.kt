@@ -102,7 +102,7 @@ private fun CsCommentCard(background: ProfileBackground?, play: Boolean, content
             .onGloballyPositioned { visible = it.boundsInWindow().height > 0f }
     ) {
         BackgroundView(background, Modifier.matchParentSize(), play && visible && !LiteMode.commentStill)
-        Box(modifier = Modifier.matchParentSize().background(Color(0xA6050B16)))
+        Box(modifier = Modifier.matchParentSize().background(Color(0xA6000000)))
         Box(modifier = Modifier.padding(10.dp)) { content() }
     }
 }
@@ -980,7 +980,7 @@ fun CommentSection(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(Color(0xFF050B16))
+                                .background(Color(0xFF000000))
                                 .pointerInput(pid) {
                                     var acc = 0f
                                     detectHorizontalDragGestures(

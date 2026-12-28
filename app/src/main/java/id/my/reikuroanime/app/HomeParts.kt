@@ -375,9 +375,9 @@ internal fun FeaturedBanner(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color(0x00050B16),
-                                    Color(0x33050B16),
-                                    Color(0xF2050B16)
+                                    Color(0x00000000),
+                                    Color(0x33000000),
+                                    Color(0xF2000000)
                                 )
                             )
                         )
@@ -1121,7 +1121,7 @@ internal fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0050B16)))
+                Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000)))
             )
             .navigationBarsPadding()
             .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp)
@@ -1190,7 +1190,7 @@ internal fun HomeHero(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color(0x99050B16), Color(0x80050B16), HomeBg)
+                            listOf(Color(0x99000000), Color(0x80000000), HomeBg)
                         )
                     )
             )

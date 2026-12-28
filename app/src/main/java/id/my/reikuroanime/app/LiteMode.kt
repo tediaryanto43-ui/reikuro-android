@@ -74,7 +74,7 @@ private fun LiteSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
         checked = checked,
         onCheckedChange = onChange,
         colors = SwitchDefaults.colors(
-            checkedThumbColor = Color(0xFF050B16),
+            checkedThumbColor = Color(0xFF000000),
             checkedTrackColor = HomeGold,
             checkedBorderColor = HomeGold,
             uncheckedThumbColor = Color(0xFF9AAAC0),

@@ -234,7 +234,7 @@ fun TitlePickerDialog(authGate: AuthGate, onClose: () -> Unit, onChanged: () -> 
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(frame)
-                            .background(Color(0xFF050B16))
+                            .background(Color(0xFF000000))
                             .border(1.dp, Color(0xFF163A5F), frame)
                             .padding(vertical = 16.dp),
                         contentAlignment = Alignment.Center

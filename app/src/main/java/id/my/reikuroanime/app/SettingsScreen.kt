@@ -275,7 +275,7 @@ fun SettingsScreen(
                             onNotifChanged(it)
                         },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color(0xFF050B16),
+                            checkedThumbColor = Color(0xFF000000),
                             checkedTrackColor = HomeGold,
                             checkedBorderColor = HomeGold,
                             uncheckedThumbColor = Color(0xFF9AAAC0),
@@ -444,7 +444,7 @@ private fun LinkedAccountScreen(authGate: AuthGate, onBack: () -> Unit) {
                     onClick = { reloadKey += 1 },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = HomeGold,
-                        contentColor = Color(0xFF050B16)
+                        contentColor = Color(0xFF000000)
                     )
                 ) {
                     Text("Coba lagi")
