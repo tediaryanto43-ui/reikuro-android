@@ -46,6 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.geometry.CornerRadius
@@ -221,8 +223,8 @@ fun EditProfileScreen(
                     contentAlignment = Alignment.BottomCenter
                 ) {
                     Box(modifier = Modifier.padding(bottom = 56.dp).fillMaxWidth().aspectRatio(16f / 9f)) {
-                        BackgroundView(chosen, Modifier.fillMaxSize())
-                        Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(72.dp).background(Brush.verticalGradient(listOf(Color.Transparent, BlueTheme.Bg))))
+                        BackgroundView(chosen, Modifier.fillMaxSize().clipToBounds())
+                        Box(modifier = Modifier.align(Alignment.BottomCenter).offset(y = 2.dp).fillMaxWidth().height(80.dp).background(Brush.verticalGradient(0f to BlueTheme.Bg.copy(alpha = 0f), 0.9f to BlueTheme.Bg, 1f to BlueTheme.Bg)))
                     }
                     Box(modifier = Modifier.size(112.dp)) {
                         val border = MyDecor.border
