@@ -184,12 +184,6 @@ fun HomeScreen(
                     onOpenSettings = onOpenSettings,
                     onOpenHistory = { showHistory = true }
                 )
-                var intro by remember { mutableStateOf(!EntranceOnce.played) }
-                val kode = MyDecor.entrance
-                if (intro && !editOpen && kode != null) {
-                    LaunchedEffect(Unit) { EntranceOnce.played = true }
-                    EntranceOverlay(kode, acc?.avatarUrl, name, MyDecor.name, MyDecor.border) { intro = false }
-                }
             }
         } else {
             HomeContent(
