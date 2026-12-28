@@ -27,6 +27,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -248,12 +250,6 @@ fun ProfileScreen(
     BackHandler(enabled = menuOpen) { menuOpen = false }
 
     Box(modifier = Modifier.fillMaxSize().background(PfNavy)) {
-        // Cahaya latar supaya efek kaca terlihat.
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            listOf(Offset(0f, size.height * 0.45f) to PfBlue, Offset(size.width, size.height * 0.75f) to PfCyan).forEach { (c, col) ->
-                drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.28f), Color.Transparent), center = c, radius = size.width * 0.8f), radius = size.width * 0.8f, center = c)
-            }
-        }
         Box(modifier = if (blur > 0.dp) Modifier.fillMaxSize().blur(blur) else Modifier.fillMaxSize()) {
             when (val s = state) {
                 is PfState.Loading -> CircularProgressIndicator(color = PfCyan, modifier = Modifier.align(Alignment.Center))
@@ -421,7 +417,10 @@ private fun PfHeader(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(contentAlignment = Alignment.BottomCenter) {
-                BackgroundView(banner.item, Modifier.padding(bottom = 64.dp).fillMaxWidth().aspectRatio(16f / 9f).clickable { banner.onOpen(publicId) }, banner.play)
+                Box(Modifier.padding(bottom = 64.dp).fillMaxWidth().aspectRatio(16f / 9f).clickable { banner.onOpen(publicId) }) {
+                    BackgroundView(banner.item, Modifier.fillMaxSize().clipToBounds(), banner.play)
+                    Box(Modifier.align(Alignment.BottomCenter).offset(y = 2.dp).fillMaxWidth().height(80.dp).background(Brush.verticalGradient(0f to PfNavy.copy(alpha = 0f), 0.9f to PfNavy, 1f to PfNavy)))
+                }
                 val decor = LocalPfDecor.current
                 if (decor.border != null) {
                     Box(Modifier.size(128.dp).clickable { banner.onOpen(publicId) }, contentAlignment = Alignment.Center) {
