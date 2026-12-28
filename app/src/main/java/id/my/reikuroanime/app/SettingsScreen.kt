@@ -124,6 +124,7 @@ fun SettingsScreen(
     var sub by rememberSaveable { mutableStateOf(0) }
     var showNotif by remember { mutableStateOf(false) }
     var notifOn by remember { mutableStateOf(settingsStore.isNewEpisodeNotifOn()) }
+    var suaraOn by remember { mutableStateOf(settingsStore.isTitleSoundOn()) }
     var cacheSize by remember { mutableStateOf<Long?>(null) }
     // 0 = tanpa dialog, 1 = hapus cache, 2 = keluar, 3 = hapus akun, 4 = privasi, 5 = syarat
     var dialog by remember { mutableStateOf(0) }
@@ -165,6 +166,24 @@ fun SettingsScreen(
                         subtitle = "Atur preferensi notifikasi",
                         onClick = { showNotif = true }
                     )
+                    RowDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(start = 58.dp)) {
+                            Text("Suara Gelar", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Bunyi saat gelar baru terbuka", color = HomeDim, fontSize = 13.sp)
+                        }
+                        Switch(
+                            checked = suaraOn,
+                            onCheckedChange = {
+                                suaraOn = it
+                                settingsStore.setTitleSoundOn(it)
+                            },
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF000000), checkedTrackColor = HomeGold)
+                        )
+                    }
                     RowDivider()
                     val sizeText = cacheSize?.let { formatBytes(it) } ?: "..."
                     SettingRow(

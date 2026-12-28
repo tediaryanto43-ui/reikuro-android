@@ -28,6 +28,12 @@ class SettingsStore(context: Context) {
         prefs.edit().putBoolean("lite_comment", on).apply()
     }
 
+    fun isTitleSoundOn(): Boolean = prefs.getBoolean("title_sound", true)
+
+    fun setTitleSoundOn(on: Boolean) {
+        prefs.edit().putBoolean("title_sound", on).apply()
+    }
+
     private companion object {
         const val KEY_NEW_EPISODE = "notif_new_episode"
     }

@@ -107,6 +107,11 @@ fun TitleUnlock(authGate: AuthGate, settingsStore: SettingsStore, canShow: Boole
             pending = pending.filter { it.id != item.id }
         }
         key(item.id) {
+            LaunchedEffect(Unit) {
+                if (settingsStore.isTitleSoundOn()) {
+                    playTitleSound(UNLOCK_NAMES.indexOf(item.name.trim().lowercase()).coerceAtLeast(0) / 5 + 1)
+                }
+            }
             UnlockOverlay(item.name, !LiteMode.on, onUse = {
                 scope.launch {
                     try {
