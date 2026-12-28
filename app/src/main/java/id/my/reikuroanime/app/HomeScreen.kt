@@ -132,6 +132,9 @@ fun HomeScreen(
         }
     }
 
+    val appContext = LocalContext.current.applicationContext
+    LaunchedEffect(Unit) { prefetchBackground(appContext, authGate) }
+
     // Border dan efek nama milik sendiri.
     LaunchedEffect(reloadKey, tab) {
         if (tab == 0 || tab == 4) MyDecor.refresh(authGate)

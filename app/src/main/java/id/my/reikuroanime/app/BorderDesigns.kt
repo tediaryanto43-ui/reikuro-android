@@ -52,13 +52,13 @@ fun BorderAvatar(code: String?, avatarUrl: String?, avatarSize: Dp) {
 
 @Composable
 private fun MovingBorder(code: String, full: Dp) {
-    val phase by rememberInfiniteTransition(label = "border").animateFloat(
+    val phase = rememberInfiniteTransition(label = "border").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(4000, easing = LinearEasing)),
         label = "phase"
     )
-    Canvas(Modifier.size(full)) { drawBorder(code, phase) }
+    Canvas(Modifier.size(full)) { drawBorder(code, phase.value) }
 }
 
 private fun DrawScope.drawBorder(code: String, p: Float) {

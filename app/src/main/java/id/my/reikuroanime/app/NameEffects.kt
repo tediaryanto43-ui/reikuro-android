@@ -56,12 +56,15 @@ fun NameText(code: String?, name: String, fontSize: TextUnit) {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
     }
     if (systemOn && !LiteMode.on) {
-        val phase by rememberInfiniteTransition(label = "name").animateFloat(
+        val raw = rememberInfiniteTransition(label = "name").animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(tween(3000, easing = LinearEasing)),
             label = "namePhase"
         )
+        val phase by remember(raw) {
+            androidx.compose.runtime.derivedStateOf { (raw.value * 90).toInt() / 90f }
+        }
         EffectName(code, name, fontSize, phase)
     } else EffectName(code, name, fontSize, 0.15f)
 }

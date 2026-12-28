@@ -40,7 +40,26 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 // Video diunduh sekali ke cache, dipakai untuk pemutar dan thumbnail.
+// Pilihan background terakhir, supaya halaman tidak mulai dari kosong.
+private var lastSelected: ProfileBackground? = null
+
+internal suspend fun prefetchBackground(context: Context, authGate: AuthGate) {
+    try {
+        val list = authGate.call { token -> BackgroundApi.list(token) }
+        val item = list.backgrounds.firstOrNull { it.id == list.selectedId && (!it.locked || list.premium) }
+        lastSelected = item
+        if (item != null && item.kind == "video") {
+            BackgroundCache.file(context, item)?.let { BackgroundCache.frame(it) }
+        }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // Gagal: dimuat lagi saat halaman dibuka.
+    }
+}
+
 private object BackgroundCache {
+    val frames = ConcurrentHashMap<String, Bitmap>()
     private val locks = ConcurrentHashMap<String, Mutex>()
 
     suspend fun file(context: Context, item: ProfileBackground): File? =
@@ -75,7 +94,7 @@ private object BackgroundCache {
         val retriever = MediaMetadataRetriever()
         try {
             retriever.setDataSource(file.path)
-            retriever.getFrameAtTime(0)?.let { Bitmap.createScaledBitmap(it, 320, 180, true) }
+            frames[file.name] ?: retriever.getFrameAtTime(0)?.let { Bitmap.createScaledBitmap(it, 320, 180, true) }?.also { frames[file.name] = it }
         } catch (e: Exception) {
             null
         } finally {
@@ -91,7 +110,7 @@ private object BackgroundCache {
 @Composable
 internal fun BackgroundView(item: ProfileBackground?, modifier: Modifier = Modifier, play: Boolean = true) {
     Box(
-        modifier = modifier.background(
+        modifier = if (item != null) modifier.background(BlueTheme.Bg) else modifier.background(
             Brush.linearGradient(listOf(BlueTheme.Royal, BlueTheme.Panel, BlueTheme.Bg))
         )
     ) {
@@ -112,7 +131,7 @@ internal fun BackgroundView(item: ProfileBackground?, modifier: Modifier = Modif
 @Composable
 private fun BackgroundThumb(item: ProfileBackground) {
     val context = LocalContext.current
-    val frame by produceState<Bitmap?>(null, item.id) {
+    val frame by produceState<Bitmap?>(BackgroundCache.frames[item.id + ".mp4"], item.id) {
         value = BackgroundCache.file(context, item)?.let { BackgroundCache.frame(it) }
     }
     val image = frame
@@ -170,10 +189,11 @@ private fun BackgroundVideo(item: ProfileBackground) {
 // null berarti Original (juga kalau Premium habis atau gagal memuat).
 @Composable
 internal fun rememberSelectedBackground(authGate: AuthGate, refresh: Any? = null): ProfileBackground? {
-    val item by produceState<ProfileBackground?>(null, refresh) {
+    val item by produceState<ProfileBackground?>(lastSelected, refresh) {
         try {
             val list = authGate.call { token -> BackgroundApi.list(token) }
             value = list.backgrounds.firstOrNull { it.id == list.selectedId && (!it.locked || list.premium) }
+            lastSelected = value
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
