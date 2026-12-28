@@ -268,7 +268,7 @@ fun EditProfileScreen(
                 EpSection("Identitas") {
                     EpRow("Nama", name.ifBlank { "Belum diisi" }) { sheet = "name" }
                     EpLine()
-                    EpRow("Username", "@$username") { sheet = "username" }
+                    EpRow("Username", "@" + username.ifBlank { "Belum diisi" }) { sheet = "username" }
                     EpLine()
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -321,7 +321,7 @@ fun EditProfileScreen(
         }
         }
         Row(
-                    modifier = Modifier.fillMaxWidth().background(BlueTheme.Bg.copy(alpha = (scroll.value / 240f).coerceIn(0f, 1f))).statusBarsPadding().padding(horizontal = 4.dp),
+                    modifier = Modifier.fillMaxWidth().background((scroll.value / 240f).coerceIn(0f, 1f).let { a -> Brush.verticalGradient(0f to BlueTheme.Bg.copy(alpha = a), 0.75f to BlueTheme.Bg.copy(alpha = a), 1f to BlueTheme.Bg.copy(alpha = 0f)) }).statusBarsPadding().padding(start = 4.dp, end = 4.dp, bottom = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
