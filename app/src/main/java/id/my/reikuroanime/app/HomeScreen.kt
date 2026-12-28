@@ -1,6 +1,9 @@
 package id.my.reikuroanime.app
 
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -296,7 +299,15 @@ private fun HomeList(
         }
         return
     }
+    val homeListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scrolled by androidx.compose.runtime.remember {
+        androidx.compose.runtime.derivedStateOf {
+            homeListState.firstVisibleItemIndex > 0 || homeListState.firstVisibleItemScrollOffset > 0
+        }
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
+        state = homeListState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 112.dp)
     ) {
@@ -338,5 +349,14 @@ private fun HomeList(
             item { SectionTitle("New Arrivals", onSoon) }
             item { NewArrivalsGrid(data.newest, onOpenAnime) }
         }
+    }
+    if (scrolled) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .background(Color.Black)
+        )
+    }
     }
 }

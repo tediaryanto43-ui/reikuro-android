@@ -60,8 +60,8 @@ import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-private val NotifUnreadBg = Color(0xFF1D1910)
-private val NotifReadBg = Color(0xFF121212)
+private val NotifUnreadBg = Color(0xFF0A2E63)
+private val NotifReadBg = Color(0xFF071B38)
 
 // Waktu dari server berbentuk 2026-12-12T11:35:56.859Z (UTC).
 private fun notifParseTime(iso: String): Long? {

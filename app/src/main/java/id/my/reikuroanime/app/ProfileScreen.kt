@@ -130,16 +130,16 @@ private val LocalPfBanner = androidx.compose.runtime.compositionLocalOf { PfBann
 private data class PfDecor(val border: String? = null, val name: String? = null)
 private val LocalPfDecor = androidx.compose.runtime.compositionLocalOf { PfDecor() }
 
-private val PfNavy = Color(0xFF06101F)
-private val PfBlue = Color(0xFF2F8CFF)
-private val PfCyan = Color(0xFF3FE0FF)
-private val PfDim = Color(0xFF9FB6D6)
+private val PfNavy = Color(0xFF000000)
+private val PfBlue = Color(0xFF2563EB)
+private val PfCyan = Color(0xFF22C7E8)
+private val PfDim = Color(0xFF9AAAC0)
 
 // Kaca tiruan: isi tembus pandang dan garis tepi terang.
 private fun Modifier.pfGlass(radius: Dp = 18.dp): Modifier = this
     .clip(RoundedCornerShape(radius))
-    .background(Brush.verticalGradient(listOf(Color(0x333F8CFF), Color(0x141E5AB4))))
-    .border(1.dp, Brush.linearGradient(listOf(Color(0x99BFE4FF), Color(0x222F8CFF), Color(0x553FE0FF))), RoundedCornerShape(radius))
+    .background(BlueTheme.BgAlt)
+    .border(1.dp, BlueTheme.Deep, RoundedCornerShape(radius))
 
 private fun pfNum(v: Long): String = v.toString().reversed().chunked(3).joinToString(".").reversed()
 
@@ -283,8 +283,8 @@ PfContent(
                     .fillMaxHeight()
                     .width(270.dp)
                     .clip(shape)
-                    .background(Color(0xFF0D2348).copy(alpha = solid))
-                    .border(1.dp, Brush.verticalGradient(listOf(Color(0x99BFE4FF), Color(0x333FE0FF))), shape)
+                    .background(BlueTheme.BgAlt.copy(alpha = solid))
+                    .border(1.dp, BlueTheme.Deep, shape)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .statusBarsPadding()
                     .verticalScroll(rememberScrollState())

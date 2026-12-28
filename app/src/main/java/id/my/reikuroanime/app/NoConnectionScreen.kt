@@ -51,7 +51,7 @@ fun NoConnectionScreen(onRetry: () -> Unit) {
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFF087BFF))
+                .background(Color(0xFF2563EB))
                 .clickable(onClick = onRetry)
                 .padding(horizontal = 40.dp, vertical = 14.dp)
         ) {

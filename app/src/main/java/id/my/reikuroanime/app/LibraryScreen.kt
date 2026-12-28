@@ -52,7 +52,7 @@ private val LibBg = BlueTheme.Bg
 private val LibGold = BlueTheme.Electric
 private val LibSoft = BlueTheme.Soft
 private val LibLine = BlueTheme.Deep
-private val LibBlue = Color(0xFF2196F3)
+private val LibBlue = Color(0xFF2563EB)
 
 @Composable
 private fun LibStar(color: Color, iconSize: androidx.compose.ui.unit.Dp) {

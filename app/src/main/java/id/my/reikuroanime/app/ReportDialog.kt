@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.sp
 
 private val RpCard = Color(0xFF0A2E63)
 private val RpSoft = Color(0xFF9AAAC0)
-private val RpGold = Color(0xFF087BFF)
+private val RpGold = Color(0xFF2563EB)
 
 private const val DMCA_EMAIL = "admin@reikuroanime.my.id"
 
@@ -182,7 +182,7 @@ fun ReportDialog(
                 onClick = onCancel,
                 colors = ButtonDefaults.textButtonColors(
                     contentColor = RpSoft,
-                    disabledContentColor = Color(0xFF5F7391)
+                    disabledContentColor = Color(0xFF64748B)
                 )
             ) { Text("Batal") }
         }
@@ -253,7 +253,7 @@ fun ReportCommentDialog(
                 onClick = onCancel,
                 colors = ButtonDefaults.textButtonColors(
                     contentColor = RpSoft,
-                    disabledContentColor = Color(0xFF5F7391)
+                    disabledContentColor = Color(0xFF64748B)
                 )
             ) { Text("Batal") }
         }

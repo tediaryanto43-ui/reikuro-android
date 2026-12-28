@@ -64,7 +64,7 @@ import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.random.Random
 
-val OnbGold = Color(0xFF087BFF)
+val OnbGold = Color(0xFF2563EB)
 
 private const val PARALLAX_DISTANCE_DP = 400
 private const val LAST_PAGE = 2

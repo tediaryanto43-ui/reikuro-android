@@ -79,7 +79,7 @@ private fun LiteSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
             checkedBorderColor = HomeGold,
             uncheckedThumbColor = Color(0xFF9AAAC0),
             uncheckedTrackColor = Color(0xFF163A5F),
-            uncheckedBorderColor = Color(0xFF5F7391)
+            uncheckedBorderColor = Color(0xFF64748B)
         )
     )
 }
@@ -167,7 +167,7 @@ fun RestartSheet(on: Boolean, onLater: () -> Unit) {
                 .padding(horizontal = 24.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(Modifier.width(60.dp).height(8.dp).clip(CircleShape).background(Color(0xFF5F7391)))
+            Box(Modifier.width(60.dp).height(8.dp).clip(CircleShape).background(Color(0xFF64748B)))
             Spacer(modifier = Modifier.height(12.dp))
             Canvas(modifier = Modifier.size(68.dp).clip(CircleShape).background(BlueTheme.Deep)) {
                 val w = size.width
@@ -208,7 +208,7 @@ fun RestartSheet(on: Boolean, onLater: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .border(BorderStroke(1.5.dp, Color(0xFF5F7391)), CircleShape)
+                        .border(BorderStroke(1.5.dp, Color(0xFF64748B)), CircleShape)
                         .clickable(onClick = onLater)
                         .padding(horizontal = 26.dp, vertical = 12.dp)
                 ) {

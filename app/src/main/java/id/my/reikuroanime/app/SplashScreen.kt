@@ -89,7 +89,7 @@ fun SplashScreen() {
                 CircularProgressIndicator(
                     modifier = Modifier.size(14.dp),
                     strokeWidth = 2.dp,
-                    color = Color(0xFF087BFF)
+                    color = Color(0xFF2563EB)
                 )
                 Text(
                     text = "Menyiapkan aplikasi...",

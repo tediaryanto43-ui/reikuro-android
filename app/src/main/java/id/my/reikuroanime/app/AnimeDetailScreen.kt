@@ -79,9 +79,9 @@ private val DetailBg = Color(0xFF000000)
 private val CardBg = Color(0xFF0A2E63)
 private val ChipBg = Color(0xFF163A5F)
 private val SoftText = Color(0xFF9AAAC0)
-private val GoldBorder = Color(0xFF0756B8)
+private val GoldBorder = Color(0xFF1D4ED8)
 private val DarkInk = Color(0xFF000000)
-private val LockGray = Color(0xFF5F7391)
+private val LockGray = Color(0xFF64748B)
 
 private val DAY_NAMES = listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
 private val ISO_PATTERNS = listOf("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", "yyyy-MM-dd'T'HH:mm:ss'Z'")
@@ -736,11 +736,11 @@ private fun RatingChip(rating: Double) {
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        DetailStar(Color(0xFF087BFF))
+        DetailStar(Color(0xFF2563EB))
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = String.format(java.util.Locale.US, "%.1f", rating),
-            color = Color(0xFF087BFF),
+            color = Color(0xFF2563EB),
             fontSize = 14.sp
         )
     }
@@ -758,7 +758,7 @@ private fun InfoChip(text: String, outlined: Boolean = false) {
     Box(modifier = styled.padding(horizontal = 14.dp, vertical = 8.dp)) {
         Text(
             text = text,
-            color = if (outlined) Color(0xFF087BFF) else Color(0xFFB9E5FF),
+            color = if (outlined) Color(0xFF2563EB) else Color(0xFFB9E5FF),
             fontSize = 14.sp
         )
     }

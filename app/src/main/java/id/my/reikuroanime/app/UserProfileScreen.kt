@@ -348,7 +348,7 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                         val play by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
                         BackgroundView(p.background, Modifier.fillMaxWidth().height(300.dp), play)
                         // Blue Gradient Overlay
-                        Box(modifier = Modifier.fillMaxWidth().height(301.dp).background(Brush.verticalGradient(listOf(BlueTheme.Royal.copy(alpha = 0.25f), BlueTheme.Panel.copy(alpha = 0.55f), BlueTheme.Bg))))
+                        Box(modifier = Modifier.fillMaxWidth().height(301.dp).background(Brush.verticalGradient(listOf(BlueTheme.Bg.copy(alpha = 0f), BlueTheme.Bg.copy(alpha = 0.55f), BlueTheme.Bg))))
                         Column(modifier = Modifier.fillMaxWidth().padding(top = 130.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             val border = p.borderCode
                             if (border != null) DecorAvatar(border, p.avatarUrl, 88.dp, p.displayName, BlueTheme.Panel)

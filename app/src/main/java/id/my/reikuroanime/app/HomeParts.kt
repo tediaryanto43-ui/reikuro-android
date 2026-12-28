@@ -62,7 +62,7 @@ internal val HomeBg = BlueTheme.Bg
 internal val HomeGold = BlueTheme.Electric
 internal val HomeCard = BlueTheme.BgAlt
 internal val HomeDim = BlueTheme.Soft
-private val HomeGreen = Color(0xFF3DDC84)
+private val HomeGreen = Color(0xFF22C55E)
 private val HomeInk = BlueTheme.Text
 
 // Gambar dari alamat web; kalau kosong atau belum selesai dimuat tampil latar emas gelap.
@@ -188,7 +188,7 @@ private fun PremiumBadge() {
     Canvas(modifier = Modifier.size(16.dp)) {
         val w = size.width
         val h = size.height
-        drawCircle(color = Color(0xFF2196F3))
+        drawCircle(color = Color(0xFF2563EB))
         val p = Path().apply {
             moveTo(w * 0.28f, h * 0.52f)
             lineTo(w * 0.44f, h * 0.68f)
@@ -256,8 +256,8 @@ internal fun HomeHeader(
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0x99071B38))
-                .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(24.dp))
+                .background(BlueTheme.BgAlt)
+                .border(1.dp, BlueTheme.Deep, RoundedCornerShape(24.dp))
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -461,27 +461,15 @@ internal fun SectionTitle(title: String, onSeeAll: (() -> Unit)? = null, pillLab
             fontWeight = FontWeight.Bold
         )
         Spacer(modifier = Modifier.weight(1f))
-        if (onSeeAll != null && pillLabel != null) {
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .border(1.dp, HomeGold, CircleShape)
-                    .clickable(onClick = onSeeAll)
-                    .padding(horizontal = 12.dp, vertical = 5.dp)
-            ) {
-                Text(
-                    text = pillLabel,
-                    color = HomeGold,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        } else if (onSeeAll != null) {
+        if (onSeeAll != null) {
             Text(
-                text = "See All",
+                text = pillLabel ?: "See All",
                 color = HomeGold,
                 fontSize = 13.sp,
-                modifier = Modifier.clickable(onClick = onSeeAll)
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clickable(onClick = onSeeAll)
+                    .padding(horizontal = 4.dp, vertical = 6.dp)
             )
         }
     }
@@ -767,7 +755,7 @@ private fun NewUpdateCard(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .clip(RoundedCornerShape(topStart = 12.dp, bottomEnd = 12.dp))
-                        .background(Color(0xFF2196F3))
+                        .background(Color(0xFF2563EB))
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
@@ -960,6 +948,7 @@ internal fun TrendingRow(list: List<AnimeSummary>, onOpen: (String) -> Unit) {
                     text = anime.title,
                     color = Color.White,
                     fontSize = 12.sp,
+                    lineHeight = 15.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1120,9 +1109,6 @@ internal fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(listOf(Color.Transparent, Color(0xF0000000)))
-            )
             .navigationBarsPadding()
             .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp)
     ) {
@@ -1140,7 +1126,7 @@ internal fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(if (active) Color(0x33087BFF) else Color.Transparent)
+                        .background(if (active) Color(0x332563EB) else Color.Transparent)
                         .clickable { onSelect(index) },
                     contentAlignment = Alignment.Center
                 ) {

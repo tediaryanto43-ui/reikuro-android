@@ -59,8 +59,8 @@ private val SchGold = BlueTheme.Electric
 private val SchCard = BlueTheme.Panel
 private val SchSoft = BlueTheme.Soft
 private val SchLine = BlueTheme.Deep
-private val SchGreen = Color(0xFF4CAF50)
-private val SchRed = Color(0xFFE53935)
+private val SchGreen = Color(0xFF22C55E)
+private val SchRed = Color(0xFFDC3545)
 
 private class SchDay(val iso: Int, val dom: Int, val label: String)
 
@@ -146,7 +146,7 @@ private fun SchDayChip(day: SchDay, count: Int, selected: Boolean, today: Boolea
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(if (selected) Color(0x33FFFFFF) else Color(0x33087BFF))
+                        .background(if (selected) Color(0x33FFFFFF) else Color(0x332563EB))
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text("Hari ini", color = if (selected) ink else SchGold, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -233,7 +233,7 @@ private fun SchRow(entry: ScheduleEntry, aired: Boolean, onOpen: (String) -> Uni
                         Row(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(Color(0x33087BFF))
+                                .background(Color(0x332563EB))
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {

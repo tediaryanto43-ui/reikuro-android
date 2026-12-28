@@ -118,7 +118,7 @@ private fun TitleRow(entry: TitleEntry, enabled: Boolean, animate: Boolean, onPi
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(text = entry.name, color = Color(0xFF3FE0FF), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            Text(text = entry.name, color = Color(0xFF22C7E8), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
             val range = "Level " + tdNum(entry.levelMin) + " - " + tdNum(entry.levelMax)
             Text(
                 text = if (entry.unlocked) range else "Terbuka di Level " + tdNum(entry.levelMin),
@@ -130,8 +130,8 @@ private fun TitleRow(entry: TitleEntry, enabled: Boolean, animate: Boolean, onPi
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0x33087BFF))
-                    .border(1.dp, Color(0x99087BFF), RoundedCornerShape(6.dp))
+                    .background(Color(0x332563EB))
+                    .border(1.dp, Color(0x992563EB), RoundedCornerShape(6.dp))
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
                 Text(text = "SELECTED", color = HomeGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -239,7 +239,7 @@ fun TitlePickerDialog(authGate: AuthGate, onClose: () -> Unit, onChanged: () -> 
                             .padding(vertical = 16.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(text = current.name, color = Color(0xFF3FE0FF), fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        Text(text = current.name, color = Color(0xFF22C7E8), fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     }
                 }
                 LazyColumn(

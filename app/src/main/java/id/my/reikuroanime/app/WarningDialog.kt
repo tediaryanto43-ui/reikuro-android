@@ -120,10 +120,9 @@ private fun WarningCard(kind: String, reason: String, onClose: () -> Unit) {
             .padding(20.dp)
             .widthIn(max = 420.dp)
             .fillMaxWidth()
-            .shadow(18.dp, shape, ambientColor = BlueTheme.Electric, spotColor = BlueTheme.Cyan)
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(BlueTheme.Royal, BlueTheme.BgAlt, BlueTheme.Royal)))
-            .border(2.dp, BlueTheme.Cyan, shape)
+            .background(BlueTheme.BgAlt)
+            .border(1.dp, BlueTheme.Deep, shape)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),

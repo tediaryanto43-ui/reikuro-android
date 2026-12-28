@@ -87,7 +87,7 @@ private val WsBg = Color(0xFF000000)
 private val WsCard = Color(0xFF0A2E63)
 private val WsSoft = Color(0xFF9AAAC0)
 private val WsDark = Color(0xFF111111)
-private val WsLockGray = Color(0xFF5F7391)
+private val WsLockGray = Color(0xFF64748B)
 private val WsLockedBorder = Color(0xFF163A5F)
 private val WsBarTrack = Color(0xFF163A5F)
 

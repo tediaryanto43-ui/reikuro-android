@@ -67,7 +67,7 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 
 private const val ADMIN_EMAIL = "admin@reikuroanime.my.id"
-private val SettingRed = Color(0xFFE53935)
+private val SettingRed = Color(0xFFDC3545)
 private val SettingIconBg = Color(0xFF163A5F)
 private val SettingDangerBg = Color(0xFF3A1717)
 
@@ -280,7 +280,7 @@ fun SettingsScreen(
                             checkedBorderColor = HomeGold,
                             uncheckedThumbColor = Color(0xFF9AAAC0),
                             uncheckedTrackColor = Color(0xFF163A5F),
-                            uncheckedBorderColor = Color(0xFF5F7391)
+                            uncheckedBorderColor = Color(0xFF64748B)
                         )
                     )
                 }

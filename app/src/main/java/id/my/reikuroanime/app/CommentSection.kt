@@ -109,7 +109,7 @@ private fun CsCommentCard(background: ProfileBackground?, play: Boolean, content
 
 private val CsCard = Color(0xFF0A2E63)
 private val CsSoft = Color(0xFF9AAAC0)
-private val CsGold = Color(0xFF087BFF)
+private val CsGold = Color(0xFF2563EB)
 private val CsLine = Color(0xFF163A5F)
 private val CsSheet = Color(0xFF071B38)
 
@@ -1353,7 +1353,7 @@ fun CommentSection(
                     onClick = { deleteTarget = null },
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = CsSoft,
-                        disabledContentColor = Color(0xFF5F7391)
+                        disabledContentColor = Color(0xFF64748B)
                     )
                 ) { Text("Batal") }
             }
