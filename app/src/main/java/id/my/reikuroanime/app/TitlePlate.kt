@@ -320,9 +320,45 @@ private fun DrawScope.platEffect(index: Int, p: Float, glow: Color, small: Boole
     }
 }
 
+private fun DrawScope.gem(x: Float, y: Float, r: Float, color: Color) {
+    val d = r.dp.toPx()
+    val path = Path().apply { moveTo(x, y - d); lineTo(x + d * 0.7f, y); lineTo(x, y + d); lineTo(x - d * 0.7f, y); close() }
+    drawPath(path, color)
+    drawPath(path, Color.White, style = Stroke(width = 0.7f.dp.toPx()))
+}
+
+// Lapisan tambahan per tingkat (1 Basic .. 5 Supreme).
+private fun DrawScope.tierDecor(index: Int, tier: Int, p: Float, glow: Color, small: Boolean) {
+    val w = size.width
+    val h = size.height
+    if (tier == 1) shine((p - 0.7f) / 0.3f, 0.2f, 0.18f)
+    if (tier == 2) comet(frac(p + index * 0.2f), glow)
+    if (tier == 3) {
+        val x = -w + 2f * w * p
+        drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.16f), Color.Transparent), x, x + w))
+        comet(p, glow)
+    }
+    if (tier >= 4) {
+        gem(0f, h / 2, 4f, glow)
+        gem(w, h / 2, 4f, glow)
+        comet(p, Color.White)
+        comet(p + 0.5f, glow)
+    }
+    if (tier >= 2 && !small) for (i in 0 until tier) {
+        val t = frac(p * 2 + i * 0.27f)
+        dot(w * frac(0.13f + i * 0.29f), -t * h * 0.3f, 1f, glow, 1f - t)
+    }
+    if (tier == 5) {
+        gem(w / 2, 0f, 5f, glow)
+        gem(w / 2 - 9.dp.toPx(), 0f, 3f, glow)
+        gem(w / 2 + 9.dp.toPx(), 0f, 3f, glow)
+        if (!small) orbit(p, 0.58f, 0.72f, 3, Color(0xFF9BF6FF), 1.3f)
+    }
+}
+
 // Plat gelar. small = true untuk komentar (tanpa aura luar, partikel dikurangi).
 @Composable
-fun TitlePlate(name: String, modifier: Modifier = Modifier, small: Boolean = false, penuh: Boolean = !small) {
+fun TitlePlate(name: String, modifier: Modifier = Modifier, small: Boolean = false, penuh: Boolean = !small, bergerak: Boolean = true) {
     val index = PLATS.indexOfFirst { it.name.equals(name.trim(), ignoreCase = true) }
     if (index < 0) {
         Text(name, modifier = modifier, color = Color(0xFF3FE0FF), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -340,7 +376,7 @@ fun TitlePlate(name: String, modifier: Modifier = Modifier, small: Boolean = fal
 
     // Animasi hanya berjalan saat plat terlihat di layar.
     var visible by remember { mutableStateOf(false) }
-    val phase: State<Float> = if (visible && motion) {
+    val phase: State<Float> = if (visible && motion && bergerak) {
         rememberInfiniteTransition(label = "plat").animateFloat(
             initialValue = 0f,
             targetValue = 1f,
@@ -388,7 +424,10 @@ fun TitlePlate(name: String, modifier: Modifier = Modifier, small: Boolean = fal
                 )
 
                 val shape = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, corner)) }
-                if (!LiteMode.on) clipPath(shape) { platEffect(index, p, glow, !penuh) }
+                if (!LiteMode.on) {
+                    clipPath(shape) { platEffect(index, p, glow, !penuh) }
+                    tierDecor(index, tier, p, glow, !penuh)
+                }
 
                 drawRoundRect(color = glow.copy(alpha = 0.45f), cornerRadius = corner, style = Stroke(width = 1.dp.toPx()))
                 if (!LiteMode.on && penuh && tier >= 4 && index != 21) flowBorder(p, glow, corner, 1.2f)

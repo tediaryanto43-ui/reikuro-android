@@ -1,5 +1,11 @@
 package id.my.reikuroanime.app
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.statusBarsPadding
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.key
+import android.widget.Toast
 import android.provider.Settings
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Path
@@ -56,7 +62,7 @@ private const val UNLOCK_PREFS = "reikuro_prefs"
 private const val UNLOCK_KEY = "gelar_terlihat"
 private const val UNLOCK_CHECK_MS = 60_000L
 
-private class NewTitle(val name: String, val seen: Set<String>)
+private class NewTitle(val id: Int, val name: String)
 
 // Dipanggil saat belum masuk, supaya akun berikutnya mulai dari catatan kosong.
 fun resetTitleUnlock(context: Context) {
@@ -68,7 +74,8 @@ fun resetTitleUnlock(context: Context) {
 fun TitleUnlock(authGate: AuthGate, settingsStore: SettingsStore, canShow: Boolean) {
     val context = LocalContext.current
     val prefs = remember { context.applicationContext.getSharedPreferences(UNLOCK_PREFS, Context.MODE_PRIVATE) }
-    var pending by remember { mutableStateOf<NewTitle?>(null) }
+    var pending by remember { mutableStateOf<List<NewTitle>>(emptyList()) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -80,9 +87,8 @@ fun TitleUnlock(authGate: AuthGate, settingsStore: SettingsStore, canShow: Boole
                 if (seen == null) {
                     prefs.edit().putStringSet(UNLOCK_KEY, ids).apply()
                 } else {
-                    // Kalau beberapa terbuka sekaligus, tampilkan yang tertinggi saja.
-                    val top = unlocked.filter { it.id.toString() !in seen }.maxByOrNull { it.levelMin }
-                    if (top != null) pending = NewTitle(top.name, seen + ids)
+                    // Semua gelar baru ditampilkan berurutan.
+                    pending = unlocked.filter { it.id.toString() !in seen }.sortedBy { it.levelMin }.map { NewTitle(it.id, it.name) }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -93,11 +99,27 @@ fun TitleUnlock(authGate: AuthGate, settingsStore: SettingsStore, canShow: Boole
         }
     }
 
-    val item = pending
+    val item = pending.firstOrNull()
     if (item != null && canShow) {
-        UnlockOverlay(item.name, !LiteMode.on) {
-            prefs.edit().putStringSet(UNLOCK_KEY, item.seen).apply()
-            pending = null
+        fun selesai() {
+            val lama = prefs.getStringSet(UNLOCK_KEY, null).orEmpty()
+            prefs.edit().putStringSet(UNLOCK_KEY, lama + item.id.toString()).apply()
+            pending = pending.filter { it.id != item.id }
+        }
+        key(item.id) {
+            UnlockOverlay(item.name, !LiteMode.on, onUse = {
+                scope.launch {
+                    try {
+                        authGate.call { token -> TitleApi.selectTitle(token, item.id) }
+                        Toast.makeText(context, "Gelar " + item.name + " dipakai", Toast.LENGTH_SHORT).show()
+                        selesai()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Toast.makeText(context, pesanGalat(e), Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }, onClose = { selesai() })
         }
     }
 }
@@ -109,6 +131,10 @@ private val UNLOCK_NAMES = listOf(
     "phoenix", "mystic", "rogue", "titan", "eclipse",
     "legend", "elite", "royal", "divine", "imperial",
     "celestial", "eternal", "supreme", "ascendant", "sovereign"
+)
+
+private val UNLOCK_DESC = listOf(
+    "Bintang yang baru bersinar", "Langkah pertama sang andalan", "Semangatmu menyala", "Tenang dan tajam", "Bergerak dalam senyap", "Penguasa bayangan", "Hadir tanpa terlihat", "Pemburu episode sejati", "Serangan secepat kilat", "Pusaran yang tak terbendung", "Bangkit dari bara", "Penyimpan rahasia sihir", "Bebas menentukan jalan", "Kekuatan raksasa", "Cahaya di balik gerhana", "Namamu jadi legenda", "Barisan paling terpilih", "Berwibawa layaknya bangsawan", "Diberkati cahaya", "Kemegahan kekaisaran", "Penjelajah langit", "Bersinar abadi", "Di atas segalanya", "Terus menanjak ke puncak", "Penguasa tertinggi Reikuro"
 )
 
 // Bagian 0..1 dari animasi antara titik a dan b.
@@ -206,14 +232,15 @@ private fun DrawScope.unlockEffects(t: Float, glow: Color, tier: Int, top: Boole
 }
 
 @Composable
-private fun UnlockOverlay(name: String, animate: Boolean, onClose: () -> Unit) {
+private fun UnlockOverlay(name: String, animate: Boolean, onUse: () -> Unit, onClose: () -> Unit) {
+    val lompat = rememberCoroutineScope()
     val context = LocalContext.current
     val motion = remember {
         animate && Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
     }
     val time = remember(name) { Animatable(if (motion) 0f else 1f) }
     LaunchedEffect(name) {
-        if (motion) time.animateTo(1f, tween(3200, easing = LinearEasing))
+        if (motion) time.animateTo(1f, tween(2200 + 300 * (UNLOCK_NAMES.indexOf(name.trim().lowercase()).coerceAtLeast(0) / 5), easing = LinearEasing))
     }
     BackHandler(onBack = onClose)
     val t = time.value
@@ -232,10 +259,11 @@ private fun UnlockOverlay(name: String, animate: Boolean, onClose: () -> Unit) {
         if (!LiteMode.on) Canvas(modifier = Modifier.fillMaxSize()) { unlockEffects(t, glow, tier, top) }
 
         Text(
-            text = "GELAR BARU!",
+            text = "SELAMAT!\nGELAR BARU TERBUKA",
+            textAlign = TextAlign.Center,
             modifier = Modifier.offset(y = (-110).dp).graphicsLayer { alpha = part(t, 0.62f, 0.76f) },
             color = Color.White,
-            fontSize = 22.sp,
+            fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 3.sp
         )
@@ -282,20 +310,21 @@ private fun UnlockOverlay(name: String, animate: Boolean, onClose: () -> Unit) {
         ) {
             Text(name, color = glow, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
-            Text("berhasil kamu dapatkan", color = Color(0xFFB9E5FF), fontSize = 14.sp)
+            Text(UNLOCK_DESC.getOrElse(index) { "Gelar baru untukmu" }, color = Color(0xFFB9E5FF), fontSize = 14.sp)
         }
 
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 48.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(BlueTheme.Electric)
-                .clickable(onClick = onClose)
-                .padding(horizontal = 56.dp, vertical = 12.dp)
+        Column(
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("Mantap", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.clip(RoundedCornerShape(24.dp)).background(BlueTheme.Electric).clickable(onClick = onUse).padding(horizontal = 40.dp, vertical = 12.dp)) {
+                Text("Gunakan Gelar", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+            Text("Tutup", color = Color.White, fontSize = 14.sp, modifier = Modifier.clickable(onClick = onClose).padding(16.dp))
+        }
+        if (t < 1f) {
+            Text("Lewati", color = Color(0xFFB9E5FF), fontSize = 14.sp,
+                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().clickable { lompat.launch { time.snapTo(1f) } }.padding(20.dp))
         }
 
         // Kilatan saat plat terbentuk (tingkat 5 lebih terang).

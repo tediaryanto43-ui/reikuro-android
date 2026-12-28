@@ -1,5 +1,9 @@
 package id.my.reikuroanime.app
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -70,7 +74,10 @@ fun TitleTab(authGate: AuthGate, level: Int, activeName: String?, isMe: Boolean,
     fun isOpen(t: TitleEntry) = if (isMe) t.unlocked else level >= t.levelMin
     val next = list.firstOrNull { !isOpen(it) && it.levelMin > level }
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    val muncul = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { muncul.animateTo(1f, tween(350)) }
+
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).graphicsLayer { alpha = muncul.value }) {
         Text(
             if (next == null) "Semua gelar sudah terbuka" else (next.levelMin - level).toString() + " level lagi untuk gelar " + next.name,
             color = Color.White,
@@ -87,12 +94,21 @@ fun TitleTab(authGate: AuthGate, level: Int, activeName: String?, isMe: Boolean,
             val open = isOpen(t)
             val current = activeName != null && t.name.equals(activeName, ignoreCase = true)
             val canPick = isMe && open && !current && !sending
+            val denyut = remember { Animatable(1f) }
+            var dipilih by remember { mutableStateOf(false) }
+            LaunchedEffect(current) {
+                if (current && dipilih) {
+                    denyut.snapTo(1.25f)
+                    denyut.animateTo(1f, tween(500))
+                }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(44.dp)
                     .clickable(enabled = canPick) {
                         sending = true
+                        dipilih = true
                         scope.launch {
                             try {
                                 authGate.call { token -> TitleApi.selectTitle(token, t.id) }
@@ -120,8 +136,16 @@ fun TitleTab(authGate: AuthGate, level: Int, activeName: String?, isMe: Boolean,
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Box(Modifier.graphicsLayer { alpha = if (open) 1f else 0.35f }) {
-                    TitlePlate(t.name, small = !current)
+                Box(
+                    Modifier
+                        .graphicsLayer {
+                            alpha = if (open) 1f else 0.35f
+                            scaleX = denyut.value
+                            scaleY = denyut.value
+                        }
+                        .then(if (current) Modifier.border(1.5.dp, BlueTheme.Cyan, RoundedCornerShape(8.dp)).padding(5.dp) else Modifier)
+                ) {
+                    TitlePlate(t.name, small = !current, bergerak = open)
                 }
                 Text(
                     text = when {
