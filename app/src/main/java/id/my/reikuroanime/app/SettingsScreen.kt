@@ -167,25 +167,7 @@ fun SettingsScreen(
                         onClick = { showNotif = true }
                     )
                     RowDivider()
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(start = 58.dp)) {
-                            Text("Suara Gelar", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Bunyi saat gelar baru terbuka", color = HomeDim, fontSize = 13.sp)
-                        }
-                        Switch(
-                            checked = suaraOn,
-                            onCheckedChange = {
-                                suaraOn = it
-                                settingsStore.setTitleSoundOn(it)
-                            },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color(0xFF000000), checkedTrackColor = HomeGold)
-                        )
-                    }
-                    RowDivider()
-                    val sizeText = cacheSize?.let { formatBytes(it) } ?: "..."
+                                        val sizeText = cacheSize?.let { formatBytes(it) } ?: "..."
                     SettingRow(
                         kind = 1,
                         title = "Pengaturan Cache",
@@ -264,51 +246,19 @@ fun SettingsScreen(
     liteAsk?.let { on -> RestartSheet(on, onLater = { liteAsk = null }) }
 
     if (showNotif) {
-        AlertDialog(
-            onDismissRequest = { showNotif = false },
-            containerColor = Color(0xFF0A2E63),
-            titleContentColor = Color.White,
-            textContentColor = Color(0xFFB9E5FF),
-            title = { Text("Pengaturan Notifikasi", fontWeight = FontWeight.Bold) },
-            text = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Update Anime",
-                            color = Color.White,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Informasi episode baru dari anime yang kamu Subscribe. Kalau mati, titik di lonceng beranda tidak muncul.",
-                            color = HomeDim,
-                            fontSize = 13.sp
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Switch(
-                        checked = notifOn,
-                        onCheckedChange = {
-                            notifOn = it
-                            settingsStore.setNewEpisodeNotifOn(it)
-                            onNotifChanged(it)
-                        },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color(0xFF000000),
-                            checkedTrackColor = HomeGold,
-                            checkedBorderColor = HomeGold,
-                            uncheckedThumbColor = Color(0xFF9AAAC0),
-                            uncheckedTrackColor = Color(0xFF163A5F),
-                            uncheckedBorderColor = Color(0xFF64748B)
-                        )
-                    )
-                }
+        NotifSheet(
+            notifOn = notifOn,
+            suaraOn = suaraOn,
+            onNotif = {
+                notifOn = it
+                settingsStore.setNewEpisodeNotifOn(it)
+                onNotifChanged(it)
             },
-            confirmButton = {
-                TextButton(onClick = { showNotif = false }) {
-                    Text("Selesai", color = HomeGold, fontWeight = FontWeight.Bold)
-                }
-            }
+            onSuara = {
+                suaraOn = it
+                settingsStore.setTitleSoundOn(it)
+            },
+            onClose = { showNotif = false }
         )
     }
 
