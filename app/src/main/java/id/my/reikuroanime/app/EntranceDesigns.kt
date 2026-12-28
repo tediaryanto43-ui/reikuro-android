@@ -76,10 +76,10 @@ fun EntranceOverlay(code: String, avatarUrl: String?, name: String, nameEffect: 
     val p = time.value
     Box(
         Modifier.fillMaxSize().zIndex(10f).alpha(((1f - p) / 0.12f).coerceIn(0f, 1f))
-            .background(Night).clipToBounds().pointerInput(Unit) { detectTapGestures { } }
+            .background(Night).clipToBounds().then(if (p < 0.88f) Modifier.pointerInput(Unit) { detectTapGestures { onDone() } } else Modifier)
     ) {
         Stage(code, p, avatarUrl, name, nameEffect, border, 100.dp)
-        Text(
+        if (p < 0.88f) Text(
             "Lewati", color = Color.White, fontSize = 13.sp,
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp)
                 .background(Color(0x66163A5F), RoundedCornerShape(20.dp)).clickable { onDone() }
