@@ -55,7 +55,7 @@ fun NameText(code: String?, name: String, fontSize: TextUnit) {
     val systemOn = remember {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
     }
-    if (systemOn && false) {
+    if (systemOn && !LiteMode.on) {
         val raw = rememberInfiniteTransition(label = "name").animateFloat(
             initialValue = 0f,
             targetValue = 1f,

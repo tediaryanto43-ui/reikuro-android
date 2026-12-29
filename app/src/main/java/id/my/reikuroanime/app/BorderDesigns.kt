@@ -45,7 +45,7 @@ fun BorderAvatar(code: String?, avatarUrl: String?, avatarSize: Dp) {
     val full = avatarSize * BOX
     Box(Modifier.size(full), contentAlignment = Alignment.Center) {
         RemoteImage(avatarUrl, Modifier.size(avatarSize).clip(CircleShape))
-        if (systemOn && false) MovingBorder(code ?: "", full)
+        if (systemOn && !LiteMode.on) MovingBorder(code ?: "", full)
         else Canvas(Modifier.size(full)) { drawBorder(code ?: "", 0.15f) }
     }
 }
