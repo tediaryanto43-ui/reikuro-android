@@ -56,6 +56,7 @@ data class ProfileExpResponse(
     val percent: Double = 0.0,
     val isMaxLevel: Boolean = false,
     val activeTitle: ProfileActiveTitle? = null,
+    val developer: Boolean = false,
     val badges: List<ProfileBadge> = emptyList(),
     val nextBadge: ProfileNextBadge? = null,
 )

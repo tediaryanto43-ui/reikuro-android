@@ -75,6 +75,7 @@ data class UpInfo(
     val bio: String? = null,
     val level: Int = 1,
     val titleName: String? = null,
+    val developer: Boolean = false,
     val background: ProfileBackground? = null,
     val joinedAt: String = "",
     val joinedDays: Int = 0,
@@ -356,7 +357,8 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                             NameText(p.nameEffect, p.displayName, 22.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 LevelPlate(p.level)
-                                p.titleName?.let { TitlePlate(it) }
+                                if (p.developer) DeveloperPlate(buka = p.entranceCode == null || introDone)
+                                else p.titleName?.let { TitlePlate(it) }
                             }
                             Text(p.bio?.ifBlank { null } ?: "Belum ada bio", color = BlueTheme.Ice, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
                             if (!d.isMe) p.online?.let { on ->

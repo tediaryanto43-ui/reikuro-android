@@ -299,7 +299,9 @@ private fun CsCommentRow(
             val tname = a.titleName
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 LevelPlate(a.level, small = true)
-                if (tid != null && tname != null) {
+                if (a.developer) {
+                    DeveloperPlate(small = true)
+                } else if (tid != null && tname != null) {
                     TitlePlate(tname, small = true, penuh = true)
                 }
             }

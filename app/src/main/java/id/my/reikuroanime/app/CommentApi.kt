@@ -32,6 +32,7 @@ data class CommentAuthor(
     val publicId: Int? = null,
     val titleId: Int? = null,
     val titleName: String? = null,
+    val developer: Boolean = false,
     val background: ProfileBackground? = null,
     val borderCode: String? = null,
     val nameEffect: String? = null,

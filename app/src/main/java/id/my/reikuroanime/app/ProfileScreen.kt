@@ -457,7 +457,9 @@ private fun PfHeader(
                     }
                 }
                 val title = exp.activeTitle?.name
-                if (!title.isNullOrBlank()) {
+                if (exp.developer) {
+                    DeveloperPlate()
+                } else if (!title.isNullOrBlank()) {
                     TitlePlate(title)
                 }
                 PfPill {
