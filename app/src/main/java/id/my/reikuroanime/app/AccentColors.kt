@@ -33,6 +33,14 @@ object AccentColors {
     val DangerButton = Color(0xFFB91C1C)
     val PremiumButton = Color(0xFFB45309)
 
+    fun section(title: String): Color = when {
+        title.startsWith("Continue") -> Info
+        title.startsWith("New Update") -> Success
+        title.startsWith("Trending") -> Warning
+        title.startsWith("New Arrivals") -> Social
+        else -> Primary
+    }
+
     // Ikon menu Profil
     fun menu(kind: Int): Color = when (kind) {
         0 -> Info
@@ -84,7 +92,7 @@ fun MultiColorButton(text: String, color: Color, modifier: Modifier = Modifier, 
 @Composable
 fun MultiColorIcon(color: Color, modifier: Modifier = Modifier, content: @Composable (Color) -> Unit) {
     Box(
-        modifier.drawBehind { drawCircle(color.copy(alpha = 0.14f), radius = size.maxDimension * 0.75f) },
+        modifier.drawBehind { drawCircle(color.copy(alpha = 0.14f), radius = size.maxDimension * 0.58f) },
         contentAlignment = Alignment.Center
     ) { content(color) }
 }

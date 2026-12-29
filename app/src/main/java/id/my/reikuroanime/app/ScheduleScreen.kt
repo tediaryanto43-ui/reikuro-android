@@ -138,7 +138,7 @@ private fun SchDayChip(day: SchDay, count: Int, selected: Boolean, today: Boolea
         modifier = m.clickable(onClick = onClick).padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(day.label, color = if (selected) ink else SchGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(day.label, color = if (selected) ink else AccentColors.forKey(day.label), fontSize = 13.sp, fontWeight = FontWeight.Bold)
         Text(day.dom.toString(), color = ink, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
         Spacer(modifier = Modifier.height(4.dp))
         Box(modifier = Modifier.height(24.dp), contentAlignment = Alignment.Center) {
@@ -165,7 +165,7 @@ private fun SchDayChip(day: SchDay, count: Int, selected: Boolean, today: Boolea
 
 @Composable
 private fun SchRow(entry: ScheduleEntry, aired: Boolean, onOpen: (String) -> Unit) {
-    val badgeColor = if (aired) SchGreen else SchRed
+    val badgeColor = if (aired) SchGreen else AccentColors.Warning
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -173,8 +173,8 @@ private fun SchRow(entry: ScheduleEntry, aired: Boolean, onOpen: (String) -> Uni
             .padding(start = 12.dp, end = 16.dp)
     ) {
         Column(modifier = Modifier.width(54.dp).padding(top = 12.dp)) {
-            Text(entry.airTime, color = SchGold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Text("WIB", color = SchGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(entry.airTime, color = AccentColors.Info, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text("WIB", color = AccentColors.Info, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
         Canvas(modifier = Modifier.width(20.dp).fillMaxHeight()) {
             val x = size.width / 2f
@@ -233,17 +233,17 @@ private fun SchRow(entry: ScheduleEntry, aired: Boolean, onOpen: (String) -> Uni
                         Row(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(Color(0x332563EB))
+                                .background(AccentColors.Warning.copy(alpha = 0.15f))
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            SchClock(SchGold, 13.dp)
+                            SchClock(AccentColors.Warning, 13.dp)
                             Spacer(modifier = Modifier.width(5.dp))
-                            SchPlusMinus(SchGold, 16.dp)
+                            SchPlusMinus(AccentColors.Warning, 16.dp)
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = schShowTime(entry.airTime, delay),
-                                color = SchGold,
+                                color = AccentColors.Warning,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
