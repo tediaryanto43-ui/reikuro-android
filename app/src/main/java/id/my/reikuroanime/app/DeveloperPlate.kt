@@ -62,7 +62,7 @@ fun DeveloperPlate(modifier: Modifier = Modifier, small: Boolean = false, buka: 
     val ukuran = if (small) Modifier.size(104.dp, 30.dp) else Modifier.size(150.dp, 46.dp)
     val sentuh = if (intro.value < 1f) Modifier.clickable { lewati = true; sudah = true } else Modifier
     Canvas(
-        modifier.then(ukuran).then(sentuh).onGloballyPositioned { terlihat = it.boundsInWindow().height > 0f }
+        modifier.padding(vertical = if (small) 0.dp else 10.dp).then(ukuran).then(sentuh).onGloballyPositioned { terlihat = it.boundsInWindow().height > 0f }
     ) {
         val w = size.width
         val h = size.height
