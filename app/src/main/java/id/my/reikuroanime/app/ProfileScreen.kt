@@ -287,7 +287,7 @@ PfContent(
                     .border(1.dp, BlueTheme.Deep, shape)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .statusBarsPadding()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState(), overscrollEffect = null)
                     .padding(16.dp)
                     .padding(bottom = 104.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -377,7 +377,7 @@ private fun PfContent(
 ) {
     val acc = data.account
     val name = acc.displayName?.takeIf { it.isNotBlank() } ?: acc.email.substringBefore("@")
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 120.dp)) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState(), overscrollEffect = null).padding(bottom = 120.dp)) {
         PfHeader(name, acc.publicId, acc.avatarUrl, data.exp, data.access, onMenu)
         Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PfExpCard(data.exp)
