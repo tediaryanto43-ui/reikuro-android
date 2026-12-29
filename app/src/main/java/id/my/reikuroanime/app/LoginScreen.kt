@@ -49,7 +49,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingExcept
 import kotlinx.coroutines.launch
 
 // Client ID Web (bukan rahasia). Server mencocokkannya dengan GOOGLE_CLIENT_ID.
-private const val WEB_CLIENT_ID =
+internal const val WEB_CLIENT_ID =
     "503987138383-k3fjucr081mbdk6tp0f4srr67hh7p8qb.apps.googleusercontent.com"
 
 const val PRIVACY_TEXT =
@@ -151,7 +151,7 @@ fun LoginPage(onSession: (SessionResponse) -> Unit) {
         if (message != null) {
             Text(
                 text = message,
-                color = Color(0xFFFF8A80),
+                color = if (message == RESTORE_SENT) BlueTheme.Cyan else Color(0xFFFF8A80),
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center
             )
@@ -170,6 +170,10 @@ fun LoginPage(onSession: (SessionResponse) -> Unit) {
             }) {
                 Text("Minta diaktifkan", color = OnbGold, fontWeight = FontWeight.Bold)
             }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+        if (message != null && message.startsWith("Akun ini sudah dihapus") && message.contains("Kamu bisa meminta pemulihan")) {
+            RestoreAccountButton(onSent = { error = RESTORE_SENT })
             Spacer(modifier = Modifier.height(12.dp))
         }
         // Tombol resmi dari Google (aset branding, tidak diubah).

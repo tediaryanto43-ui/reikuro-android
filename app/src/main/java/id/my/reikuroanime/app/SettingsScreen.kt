@@ -140,7 +140,9 @@ fun SettingsScreen(
         if (sub != 0) sub = 0 else onBack()
     }
 
-    if (sub == 1) {
+    if (sub == 2) {
+        DeleteAccountScreen(authGate = authGate, onBack = { sub = 0 }, onDeleted = onLogout)
+    } else if (sub == 1) {
         LinkedAccountScreen(authGate = authGate, onBack = { sub = 0 })
     } else {
         Column(
@@ -199,7 +201,7 @@ fun SettingsScreen(
                         title = "Hapus Akun",
                         subtitle = "Hapus akun dan semua datanya",
                         danger = true,
-                        onClick = { dialog = 3 }
+                        onClick = { sub = 2 }
                     )
                 }
                 SectionLabel("Tentang Aplikasi")
@@ -428,7 +430,7 @@ private fun LinkedAccountScreen(authGate: AuthGate, onBack: () -> Unit) {
 }
 
 @Composable
-private fun SettingsTopBar(title: String, onBack: () -> Unit) {
+internal fun SettingsTopBar(title: String, onBack: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
