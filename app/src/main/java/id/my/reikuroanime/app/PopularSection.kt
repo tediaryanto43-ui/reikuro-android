@@ -73,10 +73,10 @@ private fun PopTitle() {
                 .width(4.dp)
                 .height(18.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(AccentColors.Warning)
+                .background(HomeGold)
         )
         Spacer(modifier = Modifier.width(10.dp))
-        Text("Popular Now", color = AccentColors.Warning, fontSize = 18.sp, fontWeight = FontWeight.Black)
+        Text("Popular Now", color = HomeGold, fontSize = 18.sp, fontWeight = FontWeight.Black)
     }
 }
 
@@ -122,7 +122,7 @@ private fun PopFirstCard(anime: PopularAnime, onOpen: (String) -> Unit) {
             )
             anime.rating?.let { PopRating(it, 16) }
             anime.episodeCount?.let {
-                Text("$it Eps", color = AccentColors.Info, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                Text("$it Eps", color = HomeGold, fontSize = 16.sp, fontWeight = FontWeight.Black)
             }
         }
     }
@@ -152,7 +152,7 @@ private fun PopSmallCard(anime: PopularAnime, onOpen: (String) -> Unit) {
                 }
                 anime.episodeCount?.let {
                     Box(modifier = Modifier.align(Alignment.BottomEnd).popChip()) {
-                        Text("$it Eps", color = AccentColors.Info, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                        Text("$it Eps", color = HomeGold, fontSize = 12.sp, fontWeight = FontWeight.Black)
                     }
                 }
             }
@@ -181,7 +181,7 @@ private fun Modifier.popChip(): Modifier = this
 private fun PopRankNumber(rank: Int, modifier: Modifier) {
     Canvas(modifier = modifier.size(width = 64.dp, height = 62.dp)) {
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = AccentColors.Premium.toArgb()
+            color = HomeGold.toArgb()
             textSize = 76.dp.toPx()
             typeface = android.graphics.Typeface.create(
                 "sans-serif-condensed",
@@ -202,7 +202,7 @@ private fun PopRating(rating: Double, textSize: Int) {
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             text = String.format(Locale.US, "%.2f", rating),
-            color = AccentColors.Premium,
+            color = HomeGold,
             fontSize = textSize.sp,
             fontWeight = FontWeight.Black
         )
@@ -222,6 +222,6 @@ private fun PopStar(iconSize: Dp) {
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
         path.close()
-        drawPath(path, AccentColors.Premium)
+        drawPath(path, HomeGold)
     }
 }

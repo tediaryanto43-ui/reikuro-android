@@ -294,12 +294,12 @@ PfContent(
             ) {
                 Text("Menu", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 val go: (() -> Unit) -> Unit = { action -> menuOpen = false; action() }
-                PfDrawerItem("Edit Profil", AccentColors.Info) { go { showEdit = true } }
-                PfDrawerItem("Pengaturan", AccentColors.Primary) { go(onOpenSettings) }
-                PfDrawerItem("Keamanan Akun", AccentColors.Success) { go(soon) }
-                PfDrawerItem("Favorit", AccentColors.Social) { go(soon) }
-                PfDrawerItem("Achievement (Coming Soon)", AccentColors.Disabled) { go(soon) }
-                PfDrawerItem(if (loggingOut) "Keluar..." else "Keluar", AccentColors.Danger) {
+                PfDrawerItem("Edit Profil") { go { showEdit = true } }
+                PfDrawerItem("Pengaturan") { go(onOpenSettings) }
+                PfDrawerItem("Keamanan Akun") { go(soon) }
+                PfDrawerItem("Favorit") { go(soon) }
+                PfDrawerItem("Achievement (Coming Soon)") { go(soon) }
+                PfDrawerItem(if (loggingOut) "Keluar..." else "Keluar", Color(0xFFFF7B7B)) {
                     if (!loggingOut) go { confirmLogout = true }
                 }
             }
@@ -452,8 +452,8 @@ private fun PfHeader(
                         cm.setPrimaryClip(android.content.ClipData.newPlainText("ID Profil", publicId.toString()))
                         Toast.makeText(context, "ID disalin", Toast.LENGTH_SHORT).show()
                     }) {
-                        Text("ID $publicId", color = AccentColors.Info, fontSize = 12.sp)
-                        PfCopyIcon(AccentColors.Info, Modifier.size(12.dp))
+                        Text("ID $publicId", color = Color.White, fontSize = 12.sp)
+                        PfCopyIcon(PfDim, Modifier.size(12.dp))
                     }
                 }
                 val title = exp.activeTitle?.name
@@ -526,7 +526,7 @@ private fun PfExpCard(exp: ProfileExpResponse) {
                 text = if (maxed) " EXP" else " / " + pfNum(span),
                 color = PfDim, fontSize = 15.sp, modifier = Modifier.weight(1f)
             )
-            PfPill { Text("LV." + pfNum(exp.level.toLong()), color = AccentColors.Info, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+            PfPill { Text("LV." + pfNum(exp.level.toLong()), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
         }
         Canvas(modifier = Modifier.fillMaxWidth().height(12.dp)) {
             val r = CornerRadius(size.height / 2f, size.height / 2f)
@@ -559,7 +559,7 @@ private fun PfPremiumBar(access: ProfileAccessResponse, onSoon: () -> Unit) {
             Text("Premium", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
             if (access.premiumActive && until != null) Text("Sampai $until", color = PfDim, fontSize = 11.sp)
         }
-        Box(modifier = Modifier.clip(RoundedCornerShape(50)).background(AccentColors.PremiumButton).padding(horizontal = 14.dp, vertical = 8.dp)) {
+        Box(modifier = Modifier.clip(RoundedCornerShape(50)).background(PfBlue).padding(horizontal = 14.dp, vertical = 8.dp)) {
             Text(if (access.premiumActive) "Kelola" else "Bergabung", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
     }
@@ -577,7 +577,7 @@ private fun PfDiamond(modifier: Modifier) {
         p.lineTo(w * 0.5f, h * 0.9f)
         p.lineTo(w * 0.02f, h * 0.4f)
         p.close()
-        drawPath(p, Brush.verticalGradient(listOf(Color.White, AccentColors.Premium, AccentColors.Warning)))
+        drawPath(p, Brush.verticalGradient(listOf(Color.White, PfCyan, PfBlue)))
     }
 }
 
@@ -588,7 +588,7 @@ private fun PfMenuCard(modifier: Modifier, kind: Int, label: String, soon: Boole
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        MultiColorIcon(if (soon) AccentColors.Disabled else AccentColors.menu(kind)) { tint -> PfMenuIcon(kind, tint, 26.dp) }
+        PfMenuIcon(kind, Color.White, 26.dp)
         Spacer(modifier = Modifier.height(6.dp))
         Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         if (soon) Text("Segera hadir", color = PfDim, fontSize = 9.sp)

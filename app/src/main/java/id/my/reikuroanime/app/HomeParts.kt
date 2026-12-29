@@ -298,11 +298,11 @@ private fun StatusChip(status: String) {
         }
         "completed" -> {
             label = "COMPLETED"
-            fg = AccentColors.Info
+            fg = Color(0xFF64B5F6)
         }
         else -> {
             label = "UPCOMING"
-            fg = AccentColors.Warning
+            fg = HomeGold
         }
     }
     Box(
@@ -451,7 +451,7 @@ internal fun SectionTitle(title: String, onSeeAll: (() -> Unit)? = null, pillLab
                 .width(4.dp)
                 .height(18.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(AccentColors.section(title))
+                .background(HomeGold)
         )
         Spacer(modifier = Modifier.width(10.dp))
         Text(
@@ -464,7 +464,7 @@ internal fun SectionTitle(title: String, onSeeAll: (() -> Unit)? = null, pillLab
         if (onSeeAll != null) {
             Text(
                 text = pillLabel ?: "See All",
-                color = AccentColors.section(title),
+                color = HomeGold,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
@@ -775,7 +775,7 @@ private fun NewUpdateCard(
                         .padding(horizontal = 6.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    StarIcon(AccentColors.Premium, 12.dp)
+                    StarIcon(HomeGold, 12.dp)
                     Spacer(modifier = Modifier.width(3.dp))
                     Text(
                         text = String.format(Locale.US, "%.2f", rating),

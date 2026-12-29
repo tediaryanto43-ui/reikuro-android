@@ -266,7 +266,7 @@ fun ExploreScreen(onOpenAnime: (String) -> Unit) {
 
 @Composable
 private fun ExFilterPill(label: String, active: Boolean, onClick: () -> Unit) {
-    val color = if (active) ExInk else AccentColors.forKey(label)
+    val color = if (active) ExInk else Color.White
     Row(
         modifier = Modifier
             .clip(CircleShape)
@@ -354,7 +354,7 @@ private fun ExStarText(rating: Double) {
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
             path.close()
-            drawPath(path, AccentColors.Premium)
+            drawPath(path, ExGold)
         }
         Spacer(modifier = Modifier.width(3.dp))
         Text(exRating(rating), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -383,7 +383,7 @@ private fun ExGridCard(anime: ExploreAnime, modifier: Modifier, onOpen: (String)
                     )
             )
             if (!anime.ongoing) {
-                ExBadge("END", AccentColors.SuccessButton, ExInk, Modifier.align(Alignment.TopStart).padding(6.dp))
+                ExBadge("END", ExGold, ExInk, Modifier.align(Alignment.TopStart).padding(6.dp))
             }
             val rating = anime.rating
             if (rating != null) {
@@ -450,7 +450,7 @@ private fun ExListCard(anime: ExploreAnime, onOpen: (String) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                anime.type?.let { ExBadge(it, AccentColors.forKey(it).copy(alpha = 0.18f), AccentColors.forKey(it)) }
+                anime.type?.let { ExBadge(it, ExChip, ExGold) }
                 if (!anime.ongoing) Text("END", color = ExSoft, fontSize = 12.sp)
                 anime.rating?.let { ExStarText(it) }
             }
@@ -465,7 +465,7 @@ private fun ExListCard(anime: ExploreAnime, onOpen: (String) -> Unit) {
                 )
             }
             exEps(anime)?.let {
-                Text("Episode $it", color = AccentColors.Info, fontSize = 12.sp)
+                Text("Episode $it", color = ExGold, fontSize = 12.sp)
             }
         }
     }
