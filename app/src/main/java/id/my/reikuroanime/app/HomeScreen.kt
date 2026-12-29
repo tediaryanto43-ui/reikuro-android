@@ -1,5 +1,8 @@
 package id.my.reikuroanime.app
 
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
@@ -152,6 +155,7 @@ fun HomeScreen(
     }
 
     val soon = { Toast.makeText(context, "Coming soon", Toast.LENGTH_SHORT).show() }
+    val haze = rememberHazeState()
     val acc = account
     val name = acc?.displayName?.takeIf { it.isNotBlank() }
         ?: acc?.email?.substringBefore("@")
@@ -163,6 +167,7 @@ fun HomeScreen(
             .fillMaxSize()
             .background(HomeBg)
     ) {
+        Box(Modifier.fillMaxSize().then(if (LiteMode.on) Modifier else Modifier.hazeSource(haze)).background(HomeBg)) {
         if (showSearch) {
             SearchScreen(authGate = authGate, onOpenAnime = onOpenAnime, onBack = { showSearch = false })
         } else if (showHistory) {
@@ -207,9 +212,11 @@ fun HomeScreen(
                 onOpenSearch = { showSearch = true }
             )
         }
+        }
         if (!showHistory && !showSearch && !(tab == 4 && editOpen)) Box(modifier = Modifier.align(Alignment.BottomCenter)) {
             HomeBottomBar(
                 selected = tab,
+                haze = haze,
                 onSelect = { index ->
                     if (index in 0..4) tab = index else soon()
                 }

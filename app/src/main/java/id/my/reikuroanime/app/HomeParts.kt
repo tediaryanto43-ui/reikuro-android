@@ -1004,7 +1004,7 @@ internal fun NewArrivalsGrid(list: List<AnimeSummary>, onOpen: (String) -> Unit)
 }
 
 @Composable
-private fun NavIcon(kind: Int, color: Color) {
+internal fun NavIcon(kind: Int, color: Color) {
     Canvas(modifier = Modifier.size(24.dp)) {
         val w = size.width
         val h = size.height
@@ -1097,41 +1097,6 @@ private fun NavIcon(kind: Int, color: Color) {
                     cubicTo(w * 0.2f, h * 0.6f, w * 0.8f, h * 0.6f, w * 0.8f, h * 0.88f)
                 }
                 drawPath(p, color, style = stroke)
-            }
-        }
-    }
-}
-
-// Bar bawah pil melayang, warna solid; ada pudar gelap di belakangnya supaya isi layar
-// tidak terlihat menembus. Ikon aktif diberi lingkaran emas redup.
-@Composable
-internal fun HomeBottomBar(selected: Int, onSelect: (Int) -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .blueGlass(32.dp)
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            repeat(5) { index ->
-                val active = index == selected
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(if (active) Color(0x332563EB) else Color.Transparent)
-                        .clickable { onSelect(index) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    NavIcon(index, if (active) HomeGold else BlueTheme.Soft)
-                }
             }
         }
     }
