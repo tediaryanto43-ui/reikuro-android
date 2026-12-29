@@ -55,9 +55,16 @@ internal const val WEB_CLIENT_ID =
 const val PRIVACY_TEXT =
     "Data yang kami simpan:\n" +
         "\u2022 Dari akun Google kamu: email, nama, dan foto profil. Dipakai untuk membuat akun dan menampilkan profilmu.\n" +
+        "\u2022 Isi profil yang kamu ubah: nama, username, bio, dan foto.\n" +
         "\u2022 Aktivitasmu di aplikasi: token, progres tonton, bookmark, komentar, dan EXP.\n\n" +
         "Kata sandi Google kamu tidak pernah sampai ke kami. Data disimpan di server Reikuro Anime.\n\n" +
-        "Untuk meminta penghapusan akun dan data, hubungi admin@reikuroanime.my.id."
+        "Hapus akun:\n" +
+        "\u2022 Buka Pengaturan > Hapus Akun. Akun langsung dinonaktifkan dan komentarmu disembunyikan.\n" +
+        "\u2022 Setelah 7 hari, akun dan datanya dihapus permanen. Jika permintaan pemulihan belum diproses, ditahan 1 hari lagi.\n" +
+        "\u2022 Sebelum dihapus, kamu bisa login lagi untuk minta pemulihan. Admin yang menyetujui atau menolak.\n" +
+        "\u2022 Yang tetap disimpan: alasan penghapusan, dan jumlah peringatan (jika ada) dengan email dalam bentuk tersandi (hash).\n" +
+        "\u2022 Salinan cadangan server masih bisa memuat datamu untuk sementara.\n\n" +
+        "Pertanyaan: admin@reikuroanime.my.id"
 
 const val TERMS_TEXT =
     "\u2022 Reikuro Anime hanya menautkan ke konten yang tersedia di internet. Kami tidak menyimpan video.\n" +
