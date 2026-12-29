@@ -317,7 +317,7 @@ private fun DetailContent(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
+        LazyColumn(overscrollEffect = rememberElasticOverscroll(), 
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = navBottom + 96.dp)

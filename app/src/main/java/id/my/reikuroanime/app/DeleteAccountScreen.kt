@@ -219,7 +219,7 @@ fun DeleteAccountScreen(authGate: AuthGate, onBack: () -> Unit, onDeleted: () ->
                 .weight(1f)
                 .fillMaxWidth()
                 .imePadding()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(), overscrollEffect = rememberElasticOverscroll())
                 .padding(horizontal = 20.dp)
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -335,7 +335,7 @@ private fun DeleteSheet(step: Int, onCancel: () -> Unit, onNext: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(), overscrollEffect = rememberElasticOverscroll())
                 .padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)

@@ -246,7 +246,7 @@ fun LibraryScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit) {
                         )
                     }
                 } else {
-                    LazyColumn(
+                    LazyColumn(overscrollEffect = rememberElasticOverscroll(), 
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 130.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)

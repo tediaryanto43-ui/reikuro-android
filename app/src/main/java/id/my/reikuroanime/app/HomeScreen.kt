@@ -309,7 +309,7 @@ private fun HomeList(
         }
     }
     Box(modifier = Modifier.fillMaxSize()) {
-    LazyColumn(
+    LazyColumn(overscrollEffect = rememberElasticOverscroll(), 
         state = homeListState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 112.dp)

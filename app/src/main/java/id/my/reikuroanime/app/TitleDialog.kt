@@ -242,7 +242,7 @@ fun TitlePickerDialog(authGate: AuthGate, onClose: () -> Unit, onChanged: () -> 
                         Text(text = current.name, color = Color(0xFF22C7E8), fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                     }
                 }
-                LazyColumn(
+                LazyColumn(overscrollEffect = rememberElasticOverscroll(), 
                     modifier = Modifier.weight(1f, fill = false),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {

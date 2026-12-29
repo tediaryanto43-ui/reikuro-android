@@ -155,7 +155,7 @@ fun SettingsScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState(), overscrollEffect = rememberElasticOverscroll())
                     .padding(horizontal = 16.dp)
             ) {
                 SectionLabel("Mode aplikasi")

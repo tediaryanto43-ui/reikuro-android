@@ -161,7 +161,7 @@ fun SearchScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit, onBack: () -
                 }
             }
         }
-        LazyColumn(
+        LazyColumn(overscrollEffect = rememberElasticOverscroll(), 
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)

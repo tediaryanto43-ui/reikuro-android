@@ -252,7 +252,7 @@ fun NotificationScreen(
             items.isEmpty() -> NotificationEmpty()
             else -> {
                 val now = remember(items) { System.currentTimeMillis() }
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(overscrollEffect = rememberElasticOverscroll(), modifier = Modifier.fillMaxSize()) {
                     items(items, key = { row -> row.id }) { row ->
                         NotificationRow(item = row, now = now, onClick = { openItem(row) })
                     }

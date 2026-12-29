@@ -178,7 +178,7 @@ fun ExploreScreen(onOpenAnime: (String) -> Unit) {
             ExModeButton(true, grid) { grid = true }
             ExModeButton(false, !grid) { grid = false }
         }
-        LazyColumn(
+        LazyColumn(overscrollEffect = rememberElasticOverscroll(), 
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 130.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -538,7 +538,7 @@ private fun ExSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 340.dp)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState(), overscrollEffect = rememberElasticOverscroll())
                     .padding(vertical = 12.dp)
             ) {
                 if (failed) {

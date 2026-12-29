@@ -175,7 +175,7 @@ fun ChatDialog(authGate: AuthGate, publicId: Int, name: String, onClose: () -> U
         LaunchedEffect(items.lastOrNull()?.id) {
             if (items.isNotEmpty()) listState.scrollToItem(items.size - 1)
         }
-        LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(overscrollEffect = rememberElasticOverscroll(), state = listState, modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(items, key = { it.id }) { m ->
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = if (m.mine) Alignment.CenterEnd else Alignment.CenterStart) {
                     Column(modifier = Modifier.widthIn(max = 280.dp).clip(RoundedCornerShape(16.dp)).background(if (m.mine) BlueTheme.Royal else BlueTheme.Panel).padding(10.dp)) {
@@ -245,7 +245,7 @@ fun InboxDialog(authGate: AuthGate, onClose: () -> Unit) {
         val chats = list
         val note = error ?: if (chats == null) "Memuat..." else if (chats.isEmpty()) "Belum ada percakapan. Buka profil teman yang saling mengikuti, lalu tekan tombol kirim." else null
         note?.let { Text(it, color = BlueTheme.Soft, fontSize = 14.sp, modifier = Modifier.padding(16.dp)) }
-        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        LazyColumn(overscrollEffect = rememberElasticOverscroll(), modifier = Modifier.weight(1f).fillMaxWidth()) {
             items(chats ?: emptyList(), key = { it.publicId }) { c ->
                 Row(modifier = Modifier.fillMaxWidth().clickable { open = c }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     RemoteImage(url = c.avatarUrl, modifier = Modifier.size(46.dp).clip(CircleShape))

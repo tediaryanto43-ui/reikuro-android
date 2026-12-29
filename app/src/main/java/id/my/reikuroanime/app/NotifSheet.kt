@@ -38,7 +38,7 @@ fun NotifSheet(
         containerColor = BlueTheme.BgAlt
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState(), overscrollEffect = rememberElasticOverscroll()).padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("Pengaturan Notifikasi", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)

@@ -116,7 +116,7 @@ private fun WarningCard(kind: String, reason: String, onClose: () -> Unit) {
 
     Column(
         modifier = Modifier
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState(), overscrollEffect = rememberElasticOverscroll())
             .padding(20.dp)
             .widthIn(max = 420.dp)
             .fillMaxWidth()

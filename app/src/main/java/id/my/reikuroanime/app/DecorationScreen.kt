@@ -130,7 +130,7 @@ fun DecorationScreen(authGate: AuthGate, onBack: () -> Unit) {
                 }
             }
         } else {
-            LazyVerticalGrid(
+            LazyVerticalGrid(overscrollEffect = rememberElasticOverscroll(), 
                 columns = GridCells.Fixed(if (tab == "border") 3 else 2),
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(12.dp),

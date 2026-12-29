@@ -247,7 +247,7 @@ fun InfoDialog(title: String, text: String, onClose: () -> Unit) {
             Column(
                 modifier = Modifier
                     .heightIn(max = 360.dp)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState(), overscrollEffect = rememberElasticOverscroll())
             ) {
                 Text(text = text, fontSize = 15.sp, lineHeight = 22.sp)
             }

@@ -157,7 +157,7 @@ fun QualitySheet(
         sheetState = state,
         containerColor = QsSheet,
     ) {
-        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState(), overscrollEffect = rememberElasticOverscroll())) {
             Text(
                 text = "Pilihan Kualitas Video",
                 color = Color.White,

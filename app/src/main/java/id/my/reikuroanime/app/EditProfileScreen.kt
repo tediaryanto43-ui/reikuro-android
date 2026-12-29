@@ -215,7 +215,7 @@ fun EditProfileScreen(
             epFade.animateTo(1f, tween(300))
         }
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-        Column(modifier = Modifier.fillMaxSize().verticalScroll(scroll)) {
+        Column(modifier = Modifier.fillMaxSize().verticalScroll(scroll, overscrollEffect = rememberElasticOverscroll())) {
             val chosen = rememberSelectedBackground(authGate)
             Box(modifier = Modifier.fillMaxWidth()) {
                 Box(

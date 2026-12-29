@@ -1027,7 +1027,7 @@ fun CommentSection(
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .verticalScroll(rememberScrollState())
+                                    .verticalScroll(rememberScrollState(), overscrollEffect = rememberElasticOverscroll())
                                     .padding(horizontal = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {

@@ -1142,7 +1142,7 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, mini: 
                             modifier = Modifier
                                 .fillMaxSize()
                                 .imePadding()
-                                .verticalScroll(rememberScrollState())
+                                .verticalScroll(rememberScrollState(), overscrollEffect = rememberElasticOverscroll())
                                 .navigationBarsPadding()
                         ) {
                             ReactionBar(

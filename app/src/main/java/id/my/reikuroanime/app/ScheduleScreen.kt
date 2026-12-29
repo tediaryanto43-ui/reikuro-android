@@ -315,7 +315,7 @@ fun ScheduleScreen(onOpenAnime: (String) -> Unit) {
                 val shown = list
                     .filter { it.dayOfWeek == day.iso }
                     .sortedWith(compareBy({ it.airTime }, { it.title }))
-                LazyColumn(
+                LazyColumn(overscrollEffect = rememberElasticOverscroll(), 
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 130.dp)
                 ) {

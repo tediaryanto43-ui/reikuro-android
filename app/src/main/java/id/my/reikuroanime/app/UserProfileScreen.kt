@@ -343,7 +343,7 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
             }
         } else {
             val p = d.profile
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
+            LazyColumn(overscrollEffect = rememberElasticOverscroll(), state = listState, modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
                 item {
                     Box(modifier = Modifier.fillMaxWidth()) {
                         val play by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
@@ -532,7 +532,7 @@ private fun UpReportDialog(onSend: (String, String) -> Unit, onClose: () -> Unit
     Dialog(onDismissRequest = onClose) {
         Column(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(BlueTheme.BgAlt)
-                .verticalScroll(rememberScrollState()).padding(18.dp),
+                .verticalScroll(rememberScrollState(), overscrollEffect = rememberElasticOverscroll()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text("Laporkan Pengguna", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)

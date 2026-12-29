@@ -175,7 +175,7 @@ fun EditBackgroundScreen(
                     }
                 }
             } else {
-                LazyVerticalGrid(
+                LazyVerticalGrid(overscrollEffect = rememberElasticOverscroll(), 
                     columns = GridCells.Fixed(3),
                     modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
