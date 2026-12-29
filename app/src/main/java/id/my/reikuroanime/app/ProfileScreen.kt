@@ -462,14 +462,6 @@ private fun PfHeader(
                 } else if (!title.isNullOrBlank()) {
                     TitlePlate(title)
                 }
-                PfPill {
-                    Image(painterResource(R.drawable.token), contentDescription = null, modifier = Modifier.size(14.dp))
-                    if (access.premiumActive) {
-                        PfInfinity(PfCyan, Modifier.size(width = 20.dp, height = 11.dp))
-                    } else {
-                        Text(access.tokenBalance.toString(), color = Color.White, fontSize = 12.sp)
-                    }
-                }
             }
         }
         Box(
