@@ -59,10 +59,10 @@ fun DeveloperPlate(modifier: Modifier = Modifier, small: Boolean = false, buka: 
         }
     }
 
-    val ukuran = if (small) Modifier.size(104.dp, 30.dp) else Modifier.size(150.dp, 46.dp)
+    val ukuran = if (small) Modifier.size(88.dp, 22.dp) else Modifier.size(104.dp, 26.dp)
     val sentuh = if (intro.value < 1f) Modifier.clickable { lewati = true; sudah = true } else Modifier
     Canvas(
-        modifier.padding(vertical = if (small) 0.dp else 10.dp).then(ukuran).then(sentuh).onGloballyPositioned { terlihat = it.boundsInWindow().height > 0f }
+        modifier.padding(vertical = if (small) 0.dp else 8.dp).then(ukuran).then(sentuh).onGloballyPositioned { terlihat = it.boundsInWindow().height > 0f }
     ) {
         val w = size.width
         val h = size.height
@@ -156,15 +156,11 @@ fun DeveloperPlate(modifier: Modifier = Modifier, small: Boolean = false, buka: 
             clipRect(right = w * (0.1f + 0.9f * tulis), top = -h, bottom = h * 2f) {
                 drawIntoCanvas {
                     teks.typeface = Typeface.DEFAULT_BOLD
-                    teks.textSize = h * 0.34f
+                    teks.textSize = h * 0.48f
                     teks.letterSpacing = 0.08f
                     teks.color = android.graphics.Color.WHITE
                     teks.setShadowLayer(h * (0.1f + 0.14f * denyut), 0f, 0f, 0xFF00E5FF.toInt())
-                    if (tulis > 0f) it.nativeCanvas.drawText("DEVELOPER", w * 0.5f, h * 0.6f, teks)
-                    teks.textSize = h * 0.17f
-                    teks.color = 0xFFB9E5FF.toInt()
-                    teks.clearShadowLayer()
-                    if (tulis > 0f) it.nativeCanvas.drawText("REIKURO ANIME", w * 0.5f, h * 0.83f, teks)
+                    if (tulis > 0f) it.nativeCanvas.drawText("DEVELOPER", w * 0.5f, h * 0.7f, teks)
                 }
             }
 
