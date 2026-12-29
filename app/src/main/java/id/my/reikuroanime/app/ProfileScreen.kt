@@ -505,7 +505,7 @@ private fun PfExpCard(exp: ProfileExpResponse) {
         fill.animateTo(target.coerceIn(0f, 1f), tween(1100))
     }
     // Mode Lite: tanpa kilau (-1 = di luar bar).
-    val shineState: androidx.compose.runtime.State<Float> = if (false) { // UJI1
+    val shineState: androidx.compose.runtime.State<Float> = if (!LiteMode.on) {
         rememberInfiniteTransition(label = "pfShine").animateFloat(
             initialValue = -0.3f,
             targetValue = 1.3f,
@@ -533,7 +533,7 @@ private fun PfExpCard(exp: ProfileExpResponse) {
             val w = size.width * fill.value
             drawRoundRect(Color(0x55000A1E), cornerRadius = r)
             drawRoundRect(Brush.horizontalGradient(listOf(PfBlue, PfCyan)), size = Size(w, size.height), cornerRadius = r)
-            if (false) clipRect(right = w) { // UJI1
+            if (!LiteMode.on) clipRect(right = w) {
                 val x = size.width * shine
                 drawRect(
                     Brush.horizontalGradient(listOf(Color.Transparent, Color(0xAAFFFFFF), Color.Transparent), startX = x - 60f, endX = x + 60f)

@@ -28,7 +28,7 @@ private fun a(v: Float) = v.coerceIn(0f, 1f)
 // Plat eksklusif developer. Hak akses ditentukan server (field developer).
 @Composable
 fun DeveloperPlate(modifier: Modifier = Modifier, small: Boolean = false, buka: Boolean = false) {
-    val lite = LiteMode.on
+    val lite = true
     var terlihat by remember { mutableStateOf(true) }
     var t by remember { mutableFloatStateOf(0f) }
     var sudah by rememberSaveable { mutableStateOf(false) }

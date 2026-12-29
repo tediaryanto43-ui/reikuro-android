@@ -371,7 +371,7 @@ fun TitlePlate(name: String, modifier: Modifier = Modifier, small: Boolean = fal
     // Ikut pengaturan HP: kalau animasi dimatikan, plat diam.
     val context = LocalContext.current
     val motion = remember {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f && !LiteMode.on
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f && false
     }
 
     // Animasi hanya berjalan saat plat terlihat di layar.
@@ -399,7 +399,7 @@ fun TitlePlate(name: String, modifier: Modifier = Modifier, small: Boolean = fal
                 val radius = h * 0.17f
                 val corner = CornerRadius(radius)
 
-                if (penuh && !LiteMode.on) {
+                if (penuh && false) {
                     val step = 1.5.dp.toPx()
                     val layers = if (tier >= 4) 3 else 2
                     for (i in 1..layers) {
@@ -424,13 +424,13 @@ fun TitlePlate(name: String, modifier: Modifier = Modifier, small: Boolean = fal
                 )
 
                 val shape = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, corner)) }
-                if (!LiteMode.on) {
+                if (false) {
                     clipPath(shape) { platEffect(index, p, glow, !penuh) }
                     tierDecor(index, tier, p, glow, !penuh)
                 }
 
                 drawRoundRect(color = glow.copy(alpha = 0.45f), cornerRadius = corner, style = Stroke(width = 1.dp.toPx()))
-                if (!LiteMode.on && penuh && tier >= 4 && index != 21) flowBorder(p, glow, corner, 1.2f)
+                if (false && penuh && tier >= 4 && index != 21) flowBorder(p, glow, corner, 1.2f)
             }
             .padding(horizontal = if (small) 9.dp else 12.dp),
         contentAlignment = Alignment.Center
