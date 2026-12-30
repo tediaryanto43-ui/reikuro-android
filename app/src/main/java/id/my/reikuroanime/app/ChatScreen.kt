@@ -289,6 +289,10 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
     var menuFor by remember { mutableStateOf<ChatMessage?>(null) }
     var reportFor by remember { mutableStateOf<ChatMessage?>(null) }
     var selected by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var developer by remember { mutableStateOf(false) }
+    var modFor by remember { mutableStateOf<ChatMessage?>(null) }
+    var step by remember { mutableStateOf<ChatModStep?>(null) }
+    var historyId by remember { mutableStateOf<Long?>(null) }
 
     fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 
@@ -343,6 +347,36 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
 
     BackHandler { if (selected.isNotEmpty()) selected = emptySet() else if (emoji) emoji = false else onBack() }
 
+    val send: (String, kotlinx.serialization.json.JsonObject) -> Unit = { action, body ->
+        scope.launch {
+            try {
+                authGate.call { token -> ChatApi.mod(token, action, body) }
+                selected = emptySet()
+                toast("Berhasil")
+            } catch (x: CancellationException) {
+                throw x
+            } catch (x: Exception) {
+                toast(pesanGalat(x))
+            }
+        }
+    }
+
+    modFor?.let { m ->
+        ChatModMenu(
+            m = m, pinned = pinned?.id == m.id, onDismiss = { modFor = null }, send = send,
+            onStep = { modFor = null; step = it },
+            onHistory = { modFor = null; historyId = it },
+        )
+    }
+    step?.let { s -> ChatInputDialog(s) { step = null } }
+    historyId?.let { who ->
+        ChatHistoryDialog(
+            load = { authGate.call { token -> ChatApi.history(token, who) } },
+            onLift = { kind -> historyId = null; step = chatLiftStep(who, kind, send) },
+            onDismiss = { historyId = null },
+        )
+    }
+
     menuFor?.let { target ->
         val m = messages.firstOrNull { it.id == target.id } ?: target
         ChatActionMenu(
@@ -354,6 +388,7 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
             onCopy = { menuFor = null; chatCopy(context, m.body); toast("Pesan disalin") },
             onSelect = { menuFor = null; selected = setOf(m.id) },
             onReport = { menuFor = null; reportFor = m },
+            onModerate = if (developer) { { menuFor = null; modFor = m } } else null,
         )
     }
 
@@ -394,6 +429,7 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
                             pinned = page.pinned
                             emojis = page.emojis
                             sanction = page.me.sanction
+                            developer = page.me.developer
                             loaded = true
                             error = null
                             ChatApi.listen(used) { handle(it) }
@@ -461,6 +497,12 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
                     if (error == null) Text("Online", color = ChatOnline, fontSize = 13.sp)
                 }
             }
+            if (developer) {
+                Box(Modifier.size(40.dp).clip(CircleShape).background(BlueTheme.Deep).clickable { step = chatAnnounceStep(send) }, contentAlignment = Alignment.Center) {
+                    Text("📢", fontSize = 18.sp)
+                }
+                Spacer(Modifier.width(8.dp))
+            }
             Box(Modifier.size(40.dp).clip(CircleShape).background(BlueTheme.Electric).clickable { toast("Coming soon") }, contentAlignment = Alignment.Center) {
                 ChatGlyph(ChatIcon.Palette, Color.White, Modifier.size(24.dp))
             }
@@ -472,6 +514,7 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
                 onCopy = { chatCopy(context, picked()); toast("Pesan disalin"); selected = emptySet() },
                 onForward = { chatShare(context, picked()); selected = emptySet() },
                 onCancel = { selected = emptySet() },
+                onDelete = if (developer) { { step = chatDeleteStep(selected.toList(), send) } } else null,
             )
         }
         pinned?.let { p -> ChatPinBar(p) { jump(p.id) } }

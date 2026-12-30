@@ -22,6 +22,7 @@ import io.ktor.websocket.readText
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 
 @Serializable
 data class ChatAuthor(
@@ -123,6 +124,23 @@ object ChatApi {
             setBody(ChatSendBody(text, replyTo))
         }
         check(response)
+    }
+
+    suspend fun mod(token: String, action: String, body: JsonObject) {
+        val response = client.post(BASE + "/chat/mod/" + action) {
+            header(HttpHeaders.Authorization, "Bearer " + token)
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+        check(response)
+    }
+
+    suspend fun history(token: String, publicId: Long): ChatHistory {
+        val response = client.get(BASE + "/chat/mod/history/" + publicId) {
+            header(HttpHeaders.Authorization, "Bearer " + token)
+        }
+        check(response)
+        return response.body<ChatHistory>()
     }
 
     suspend fun react(token: String, id: Long, emoji: String?) {
