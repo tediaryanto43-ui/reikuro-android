@@ -107,6 +107,7 @@ fun HomeScreen(
     var tab by rememberSaveable { mutableStateOf(0) }
     var showHistory by rememberSaveable { mutableStateOf(false) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
+    var showChat by rememberSaveable { mutableStateOf(false) }
     var editOpen by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableStateOf(0) }
     var state by remember { mutableStateOf<HomeState>(HomeState.Loading) }
@@ -156,6 +157,8 @@ fun HomeScreen(
 
     val soon = { Toast.makeText(context, "Coming soon", Toast.LENGTH_SHORT).show() }
     val haze = rememberHazeState()
+    ChatEntry.authGate = authGate
+    ChatEntry.open = { showChat = true }
     val acc = account
     val name = acc?.displayName?.takeIf { it.isNotBlank() }
         ?: acc?.email?.substringBefore("@")
@@ -168,7 +171,9 @@ fun HomeScreen(
             .background(HomeBg)
     ) {
         Box(Modifier.fillMaxSize().then(if (LiteMode.on) Modifier else Modifier.hazeSource(haze)).background(HomeBg)) {
-        if (showSearch) {
+        if (showChat) {
+            ChatScreen(authGate = authGate, onBack = { showChat = false })
+        } else if (showSearch) {
             SearchScreen(authGate = authGate, onOpenAnime = onOpenAnime, onBack = { showSearch = false })
         } else if (showHistory) {
             HistoryScreen(authGate = authGate, onOpenAnime = onOpenAnime, onBack = { showHistory = false })
@@ -213,7 +218,7 @@ fun HomeScreen(
             )
         }
         }
-        if (!showHistory && !showSearch && !(tab == 4 && editOpen)) Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+        if (!showHistory && !showSearch && !showChat && !(tab == 4 && editOpen)) Box(modifier = Modifier.align(Alignment.BottomCenter)) {
             HomeBottomBar(
                 selected = tab,
                 haze = haze,
@@ -322,6 +327,7 @@ private fun HomeList(
         contentPadding = PaddingValues(bottom = 112.dp)
     ) {
         item { HomeHero(data.featured, onOpenAnime, header) }
+        item { ChatBannerSlot() }
         if (data.resume.isNotEmpty()) {
             item { SectionTitle("Continue Watching", onOpenHistory, "Lihat Lainnya") }
             item { ContinueRow(data.resume, onOpenAnime) }

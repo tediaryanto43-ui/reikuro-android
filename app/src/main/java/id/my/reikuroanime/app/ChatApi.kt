@@ -1,0 +1,135 @@
+package id.my.reikuroanime.app
+
+import io.ktor.client.HttpClient
+import io.ktor.client.call.body
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.websocket.WebSockets
+import io.ktor.client.plugins.websocket.webSocket
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.parameter
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.contentType
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.websocket.Frame
+import io.ktor.websocket.readText
+import java.util.concurrent.TimeUnit
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+@Serializable
+data class ChatAuthor(
+    val publicId: Long = 0, val displayName: String = "Pengguna", val avatarUrl: String? = null,
+    val level: Int = 1, val titleName: String? = null, val developer: Boolean = false,
+)
+
+@Serializable
+data class ChatReply(val id: Long? = null, val name: String? = null, val body: String = "")
+
+@Serializable
+data class ChatMessage(
+    val id: Long = 0, val kind: String = "text", val body: String = "", val deleted: Boolean = false,
+    val createdAt: String = "", val reply: ChatReply? = null, val author: ChatAuthor = ChatAuthor(),
+)
+
+@Serializable
+data class ChatSanction(val kind: String = "", val until: String? = null)
+
+@Serializable
+data class ChatMe(val developer: Boolean = false, val sanction: ChatSanction? = null)
+
+@Serializable
+data class ChatPage(
+    val hasMore: Boolean = false, val items: List<ChatMessage> = emptyList(),
+    val online: Int = 0, val me: ChatMe = ChatMe(),
+)
+
+@Serializable
+data class ChatLast(val name: String = "Pengguna", val avatarUrl: String? = null, val body: String = "")
+
+@Serializable
+data class ChatSummary(val online: Int = 0, val last: ChatLast? = null)
+
+@Serializable
+data class ChatEvent(
+    val type: String = "", val count: Int = 0, val message: ChatMessage? = null, val ids: List<Long> = emptyList(),
+)
+
+@Serializable
+private data class ChatSendBody(val body: String, val replyTo: Long? = null)
+
+@Serializable
+private data class ChatAuthBody(val type: String, val token: String)
+
+@Serializable
+private data class ChatError(val message: String = "")
+
+object ChatApi {
+    private const val BASE = "https://api.reikuroanime.my.id"
+    private const val SOCKET = "wss://api.reikuroanime.my.id/chat/ws"
+    private val parser = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val client = HttpClient(OkHttp) {
+        engine { config { pingInterval(30, TimeUnit.SECONDS) } }
+        install(ContentNegotiation) { json(parser) }
+        install(WebSockets)
+    }
+
+    private suspend fun check(response: HttpResponse) {
+        val code = response.status.value
+        if (code in 200..299) return
+        val server = try {
+            response.body<ChatError>().message
+        } catch (e: Exception) {
+            ""
+        }
+        throw ApiException(server.ifBlank { "Gagal (kode " + code + ")." }, code)
+    }
+
+    suspend fun page(token: String, before: Long?): ChatPage {
+        val response = client.get(BASE + "/chat/messages") {
+            header(HttpHeaders.Authorization, "Bearer " + token)
+            if (before != null) parameter("before", before)
+        }
+        check(response)
+        return response.body<ChatPage>()
+    }
+
+    suspend fun summary(token: String): ChatSummary {
+        val response = client.get(BASE + "/chat/summary") {
+            header(HttpHeaders.Authorization, "Bearer " + token)
+        }
+        check(response)
+        return response.body<ChatSummary>()
+    }
+
+    suspend fun send(token: String, text: String, replyTo: Long?) {
+        val response = client.post(BASE + "/chat/messages") {
+            header(HttpHeaders.Authorization, "Bearer " + token)
+            contentType(ContentType.Application.Json)
+            setBody(ChatSendBody(text, replyTo))
+        }
+        check(response)
+    }
+
+    // Berjalan sampai sambungan ditutup server atau dibatalkan.
+    suspend fun listen(token: String, onEvent: (ChatEvent) -> Unit) {
+        client.webSocket(SOCKET) {
+            send(Frame.Text(parser.encodeToString(ChatAuthBody.serializer(), ChatAuthBody("auth", token))))
+            for (frame in incoming) {
+                if (frame is Frame.Text) {
+                    val event = try {
+                        parser.decodeFromString(ChatEvent.serializer(), frame.readText())
+                    } catch (e: Exception) {
+                        null
+                    }
+                    if (event != null) onEvent(event)
+                }
+            }
+        }
+    }
+}
