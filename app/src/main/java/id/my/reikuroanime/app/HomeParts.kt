@@ -1136,7 +1136,7 @@ internal fun HomeBackdrop(items: List<AnimeSummary>, pagerState: PagerState, lis
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(atas + 180.dp)
+            .height(atas + 315.dp)
             // Posisi dibaca di lapisan gambar, jadi gulir tidak menyusun ulang layar.
             .graphicsLayer {
                 val pertama = listState.firstVisibleItemIndex == 0
@@ -1155,10 +1155,10 @@ internal fun HomeBackdrop(items: List<AnimeSummary>, pagerState: PagerState, lis
                 val request = remember(url) {
                     ImageRequest.Builder(context)
                         .data(url)
-                        .size(96, 96)
+                        .size(64, 64)
                         .precision(Precision.EXACT)
                         .transformations(BlurLatar())
-                        .memoryCacheKey("bg96b:" + url)
+                        .memoryCacheKey("bg64:" + url)
                         .build()
                 }
                 AsyncImage(
@@ -1169,15 +1169,17 @@ internal fun HomeBackdrop(items: List<AnimeSummary>, pagerState: PagerState, lis
                 )
             }
         }
+        // Tint biru gelap supaya warna poster tenang.
+        Box(modifier = Modifier.fillMaxSize().background(BlueTheme.BgAlt.copy(alpha = 0.45f)))
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0f to HomeBg.copy(alpha = 0.70f),
-                        0.4f to HomeBg.copy(alpha = 0.50f),
-                        0.7f to HomeBg.copy(alpha = 0.80f),
-                        0.92f to HomeBg,
+                        0f to HomeBg.copy(alpha = 0.45f),
+                        0.45f to HomeBg.copy(alpha = 0.30f),
+                        0.75f to HomeBg.copy(alpha = 0.65f),
+                        0.95f to HomeBg,
                         1f to HomeBg
                     )
                 )
@@ -1187,7 +1189,7 @@ internal fun HomeBackdrop(items: List<AnimeSummary>, pagerState: PagerState, lis
 
 // Buramkan gambar kecil sekali saja; hasilnya disimpan di cache Coil.
 private class BlurLatar : Transformation() {
-    override val cacheKey: String = "blur-latar-7x3"
+    override val cacheKey: String = "blur-latar-10x3"
 
     override suspend fun transform(input: Bitmap, size: coil3.size.Size): Bitmap {
         val w = input.width
@@ -1196,8 +1198,8 @@ private class BlurLatar : Transformation() {
         val tmp = IntArray(w * h)
         input.getPixels(src, 0, w, 0, 0, w, h)
         repeat(3) {
-            blurBaris(src, tmp, w, h, 7)
-            blurBaris(tmp, src, h, w, 7)
+            blurBaris(src, tmp, w, h, 10)
+            blurBaris(tmp, src, h, w, 10)
         }
         return Bitmap.createBitmap(src, w, h, Bitmap.Config.ARGB_8888)
     }

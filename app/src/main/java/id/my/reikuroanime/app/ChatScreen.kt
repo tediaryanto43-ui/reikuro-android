@@ -137,7 +137,7 @@ fun ChatBannerSlot() {
     }
     val last = summary?.last
     val garis = BlueTheme.Electric.copy(alpha = 0.35f)
-    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable { ChatEntry.open() }) {
+    Box(Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp).clickable { ChatEntry.open() }) {
         Row(
             Modifier.padding(top = 21.dp).fillMaxWidth().clip(RoundedCornerShape(50))
                 .background(BlueTheme.BgAlt).border(1.dp, garis, RoundedCornerShape(50))
