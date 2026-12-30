@@ -114,8 +114,10 @@ fun NotificationScreen(
 
     BackHandler(onBack = onBack)
 
+    var refreshing by remember { mutableStateOf(false) }
+    val refreshCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(reloadKey) {
-        loading = true
+        if (!refreshing) loading = true
         error = null
         try {
             val result = authGate.call { token -> NotificationApi.getNotifications(token) }
@@ -124,9 +126,10 @@ fun NotificationScreen(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = pesanGalat(e)
+            if (refreshing) toastGalat(refreshCtx, pesanGalat(e)) else error = pesanGalat(e)
         }
         loading = false
+        refreshing = false
     }
 
     val markAll = {
@@ -217,7 +220,8 @@ fun NotificationScreen(
         }
 
         val err = error
-        when {
+        RefreshBox(refreshing = refreshing, onRefresh = { refreshing = true; reloadKey += 1 }) {
+when {
             loading -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = HomeGold)
@@ -249,7 +253,7 @@ fun NotificationScreen(
                     }
                 }
             }
-            items.isEmpty() -> NotificationEmpty()
+            items.isEmpty() -> LazyColumn(modifier = Modifier.fillMaxSize()) { item { Box(modifier = Modifier.fillParentMaxSize()) { NotificationEmpty() } } }
             else -> {
                 val now = remember(items) { System.currentTimeMillis() }
                 LazyColumn(overscrollEffect = rememberElasticOverscroll(), modifier = Modifier.fillMaxSize()) {
@@ -259,6 +263,7 @@ fun NotificationScreen(
                 }
             }
         }
+}
     }
 
     if (confirmClear) {

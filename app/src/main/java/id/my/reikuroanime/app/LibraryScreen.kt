@@ -1,5 +1,9 @@
 package id.my.reikuroanime.app
 
+import androidx.compose.foundation.verticalScroll
+
+import androidx.compose.foundation.rememberScrollState
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -172,16 +176,19 @@ fun LibraryScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit) {
     var reload by remember { mutableIntStateOf(0) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
+    var refreshing by remember { mutableStateOf(false) }
+    val refreshCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(reload) {
-        items = null
-        error = null
+        if (items == null) error = null
         try {
             items = authGate.call { token -> AnimeApi.getBookmarks(token) }
+            error = null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = pesanGalat(e)
+            if (items == null) error = pesanGalat(e) else toastGalat(refreshCtx, pesanGalat(e))
         }
+        refreshing = false
     }
 
     Column(modifier = Modifier.fillMaxSize().background(LibBg).statusBarsPadding()) {
@@ -206,7 +213,8 @@ fun LibraryScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit) {
         }
         Spacer(modifier = Modifier.height(14.dp))
         val list = items
-        when {
+        RefreshBox(refreshing = refreshing, onRefresh = { refreshing = true; reload += 1 }) {
+when {
             error != null -> {
                 Column(
                     modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -236,7 +244,7 @@ fun LibraryScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit) {
                     else -> list
                 }
                 if (shown.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
                         Text(
                             text = "Belum ada anime di perpustakaan.",
                             color = LibSoft,
@@ -268,5 +276,6 @@ fun LibraryScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit) {
                 }
             }
         }
+}
     }
 }

@@ -262,16 +262,19 @@ fun ScheduleScreen(onOpenAnime: (String) -> Unit) {
     var reload by remember { mutableIntStateOf(0) }
     var selected by rememberSaveable { mutableIntStateOf(0) }
 
+    var refreshing by remember { mutableStateOf(false) }
+    val refreshCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(reload) {
-        items = null
-        error = null
+        if (items == null) error = null
         try {
             items = AnimeApi.getSchedules()
+            error = null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = pesanGalat(e)
+            if (items == null) error = pesanGalat(e) else toastGalat(refreshCtx, pesanGalat(e))
         }
+        refreshing = false
     }
 
     val days = remember { schDays() }
@@ -287,7 +290,8 @@ fun ScheduleScreen(onOpenAnime: (String) -> Unit) {
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp)
         )
         val list = items
-        when {
+        RefreshBox(refreshing = refreshing, onRefresh = { refreshing = true; reload += 1 }) {
+when {
             error != null -> {
                 Column(
                     modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -361,5 +365,6 @@ fun ScheduleScreen(onOpenAnime: (String) -> Unit) {
                 }
             }
         }
+}
     }
 }

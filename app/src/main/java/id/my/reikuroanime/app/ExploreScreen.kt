@@ -111,6 +111,8 @@ fun ExploreScreen(onOpenAnime: (String) -> Unit) {
         }
     }
 
+    var refreshing by remember { mutableStateOf(false) }
+    val refreshCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(query, page, reload) {
         loading = true
         error = null
@@ -121,9 +123,10 @@ fun ExploreScreen(onOpenAnime: (String) -> Unit) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = pesanGalat(e)
+            if (refreshing && items.isNotEmpty()) toastGalat(refreshCtx, pesanGalat(e)) else error = pesanGalat(e)
         }
         loading = false
+        refreshing = false
     }
 
     Column(modifier = Modifier.fillMaxSize().background(ExBg).statusBarsPadding()) {
@@ -178,7 +181,8 @@ fun ExploreScreen(onOpenAnime: (String) -> Unit) {
             ExModeButton(true, grid) { grid = true }
             ExModeButton(false, !grid) { grid = false }
         }
-        LazyColumn(overscrollEffect = rememberElasticOverscroll(), 
+        RefreshBox(refreshing = refreshing, onRefresh = { refreshing = true; page = 1; reload += 1; filterReload += 1 }) {
+LazyColumn(overscrollEffect = rememberElasticOverscroll(), 
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 130.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -220,6 +224,7 @@ fun ExploreScreen(onOpenAnime: (String) -> Unit) {
                 }
             }
         }
+}
     }
 
     val name = sheet

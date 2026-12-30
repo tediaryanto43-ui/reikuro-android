@@ -1,5 +1,9 @@
 package id.my.reikuroanime.app
 
+import androidx.compose.foundation.verticalScroll
+
+import androidx.compose.foundation.rememberScrollState
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -67,20 +71,24 @@ fun HistoryScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit, onBack: () 
 
     BackHandler(onBack = onBack)
 
+    var refreshing by remember { mutableStateOf(false) }
+    val refreshCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(request) {
         loading = true
+        val target = if (refreshing) 1 else page
         error = null
         try {
-            val result = authGate.call { token -> AnimeApi.getHistory(token, page) }
-            items = (items + result.items).distinctBy { it.episode.id }
-            done = result.items.isEmpty() || page * result.limit >= result.total
-            page += 1
+            val result = authGate.call { token -> AnimeApi.getHistory(token, target) }
+            items = if (target == 1) result.items else (items + result.items).distinctBy { it.episode.id }
+            done = result.items.isEmpty() || target * result.limit >= result.total
+            page = target + 1
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = pesanGalat(e)
+            if (refreshing && items.isNotEmpty()) toastGalat(refreshCtx, pesanGalat(e)) else error = pesanGalat(e)
         }
         loading = false
+        refreshing = false
     }
 
     Column(
@@ -110,9 +118,10 @@ fun HistoryScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit, onBack: () 
             Text("Riwayat Tonton", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
         }
 
-        if (items.isEmpty()) {
+        RefreshBox(refreshing = refreshing, onRefresh = { refreshing = true; request += 1 }) {
+if (items.isEmpty()) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(24.dp),
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -149,13 +158,14 @@ fun HistoryScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit, onBack: () 
                                 Button(onClick = { request += 1 }) { Text("Coba lagi") }
                             } else {
                                 CircularProgressIndicator(color = HisGold)
-                                LaunchedEffect(page) { if (!loading) request += 1 }
+                                LaunchedEffect(page, loading) { if (!loading) request += 1 }
                             }
                         }
                     }
                 }
             }
         }
+}
     }
 }
 

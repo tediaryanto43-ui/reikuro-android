@@ -1,5 +1,9 @@
 package id.my.reikuroanime.app
 
+import androidx.compose.foundation.verticalScroll
+
+import androidx.compose.foundation.rememberScrollState
+
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
@@ -125,15 +129,19 @@ fun HomeScreen(
         }
     }
 
+    val refreshCtx = androidx.compose.ui.platform.LocalContext.current
+    HomeRefresh.go = { HomeRefresh.active = true; reloadKey += 1 }
     LaunchedEffect(reloadKey) {
-        state = HomeState.Loading
-        state = try {
-            HomeState.Ready(loadHome(authGate))
+        if (state !is HomeState.Ready) state = HomeState.Loading
+        try {
+            state = HomeState.Ready(loadHome(authGate))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            HomeState.Failure(pesanGalat(e))
+            if (state is HomeState.Ready) toastGalat(refreshCtx, pesanGalat(e))
+            else state = HomeState.Failure(pesanGalat(e))
         }
+        HomeRefresh.active = false
     }
 
     val appContext = LocalContext.current.applicationContext
@@ -291,7 +299,9 @@ private fun HomeContent(
                     }
                 }
             }
-            is HomeState.Ready -> HomeList(state.data, header, onOpenAnime, onSoon, onOpenSchedule, onOpenHistory)
+            is HomeState.Ready -> RefreshBox(refreshing = HomeRefresh.active, onRefresh = { HomeRefresh.go() }) {
+                Column(modifier = Modifier.fillMaxSize()) { HomeList(state.data, header, onOpenAnime, onSoon, onOpenSchedule, onOpenHistory) }
+            }
         }
     }
 }
@@ -309,7 +319,7 @@ private fun HomeList(
     val empty = data.featured.isEmpty() && data.latest.isEmpty() && data.newest.isEmpty()
     if (empty) {
         Box(modifier = Modifier.statusBarsPadding()) { header() }
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
             Text(text = "Belum ada anime.", color = BlueTheme.Soft, fontSize = 14.sp)
         }
         return
