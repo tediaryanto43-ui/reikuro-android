@@ -26,7 +26,7 @@ private const val MAX_STRETCH = 0.2f
 private const val STIFFNESS = 500f
 
 @Composable
-fun rememberElasticOverscroll(): OverscrollEffect = remember { ElasticOverscroll() }
+fun rememberElasticOverscroll(): OverscrollEffect? = null
 
 private class ElasticOverscroll : OverscrollEffect {
     private var pull by mutableFloatStateOf(0f)
