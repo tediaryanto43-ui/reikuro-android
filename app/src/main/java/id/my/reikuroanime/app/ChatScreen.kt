@@ -137,46 +137,48 @@ fun ChatBannerSlot() {
     }
     val last = summary?.last
     val garis = BlueTheme.Electric.copy(alpha = 0.35f)
-    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clickable { ChatEntry.open() }) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable { ChatEntry.open() }) {
         Row(
-            Modifier.padding(top = 29.dp).fillMaxWidth().clip(RoundedCornerShape(50))
+            Modifier.padding(top = 21.dp).fillMaxWidth().clip(RoundedCornerShape(50))
                 .background(BlueTheme.BgAlt).border(1.dp, garis, RoundedCornerShape(50))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
                 val bingkai = last?.decoBorder
                 if (last != null && bingkai != null) {
-                    DecorAvatar(bingkai, last.avatarUrl, 32.dp, last.name, BlueTheme.BgAlt)
+                    DecorAvatar(bingkai, last.avatarUrl, 26.dp, last.name, BlueTheme.BgAlt)
                 } else {
-                    RemoteImage(last?.avatarUrl, Modifier.size(32.dp).clip(CircleShape))
+                    RemoteImage(last?.avatarUrl, Modifier.size(26.dp).clip(CircleShape))
                 }
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             if (last != null) {
-                Box(Modifier.widthIn(max = 130.dp)) {
+                Box(Modifier.widthIn(max = 115.dp)) {
                     val efek = last.decoName
                     if (efek != null) {
-                        NameText(efek, last.name, 13.sp)
+                        NameText(efek, last.name, 12.sp)
                     } else {
-                        Text(last.name, color = BlueTheme.Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        Text(last.name, color = BlueTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Text(":", color = BlueTheme.Cyan, fontSize = 13.sp)
-                Spacer(Modifier.width(6.dp))
+                Text(":", color = BlueTheme.Cyan, fontSize = 12.sp)
+                Spacer(Modifier.width(4.dp))
             }
-            Text(last?.body ?: "Ayo mulai obrolan", color = Color.White, fontSize = 13.sp, maxLines = 1,
+            Text(last?.body ?: "Ayo mulai obrolan", color = Color.White, fontSize = 12.sp, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            ChatGlyph(ChatIcon.Next, BlueTheme.Electric, Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            ChatGlyph(ChatIcon.Next, BlueTheme.Electric, Modifier.size(16.dp))
+            Spacer(Modifier.width(4.dp))
         }
         // Tab menutupi 1 dp garis kotak supaya keduanya menyatu.
         Row(
-            Modifier.padding(start = 30.dp).height(30.dp)
-                .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+            Modifier.padding(start = 26.dp).height(22.dp)
+                .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
                 .background(BlueTheme.BgAlt)
                 .drawBehind {
-                    val r = 12.dp.toPx()
+                    val r = 10.dp.toPx()
                     val s = 0.5.dp.toPx()
                     val tepi = Path().apply {
                         moveTo(s, size.height)
@@ -188,17 +190,17 @@ fun ChatBannerSlot() {
                     }
                     drawPath(tepi, garis, style = Stroke(1.dp.toPx()))
                 }
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ChatGlyph(ChatIcon.Bubbles, BlueTheme.Electric, Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Global chat", color = BlueTheme.Electric, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            ChatGlyph(ChatIcon.Bubbles, BlueTheme.Electric, Modifier.size(13.dp))
+            Spacer(Modifier.width(5.dp))
+            Text("Global chat", color = BlueTheme.Electric, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             summary?.let {
-                Spacer(Modifier.width(8.dp))
-                Box(Modifier.size(6.dp).clip(CircleShape).background(ChatOnline))
-                Spacer(Modifier.width(4.dp))
-                Text(it.online.toString() + " online", color = ChatOnline, fontSize = 11.sp)
+                Spacer(Modifier.width(6.dp))
+                Box(Modifier.size(5.dp).clip(CircleShape).background(ChatOnline))
+                Spacer(Modifier.width(3.dp))
+                Text(it.online.toString() + " online", color = ChatOnline, fontSize = 10.sp)
             }
         }
     }

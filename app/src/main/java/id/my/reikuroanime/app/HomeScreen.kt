@@ -321,12 +321,14 @@ private fun HomeList(
         }
     }
     Box(modifier = Modifier.fillMaxSize()) {
+    val heroPager = androidx.compose.foundation.pager.rememberPagerState(pageCount = { data.featured.size })
+    HomeBackdrop(data.featured, heroPager, homeListState)
     LazyColumn(overscrollEffect = rememberElasticOverscroll(), 
         state = homeListState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 112.dp)
     ) {
-        item { HomeHero(data.featured, onOpenAnime, header) }
+        item { HomeHero(data.featured, heroPager, onOpenAnime, header) }
         item { ChatBannerSlot() }
         if (data.resume.isNotEmpty()) {
             item { SectionTitle("Continue Watching", onOpenHistory, "Lihat Lainnya") }

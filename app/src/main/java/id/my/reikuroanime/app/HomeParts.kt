@@ -1,8 +1,12 @@
 package id.my.reikuroanime.app
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import android.graphics.Bitmap
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import coil3.request.transformations
 import coil3.transform.Transformation
 import androidx.compose.foundation.Canvas
@@ -1111,32 +1115,41 @@ internal fun NavIcon(kind: Int, color: Color) {
 @Composable
 internal fun HomeHero(
     items: List<AnimeSummary>,
+    pagerState: PagerState,
     onOpen: (String) -> Unit,
     header: @Composable () -> Unit
 ) {
-    val pagerState = rememberPagerState(pageCount = { items.size })
-    Box(modifier = Modifier.fillMaxWidth()) {
-        HomeBackdrop(items, pagerState, Modifier.matchParentSize())
-        Column(modifier = Modifier.fillMaxWidth().statusBarsPadding()) {
-            header()
-            if (items.isNotEmpty()) {
-                FeaturedBanner(items, pagerState, onOpen)
-                Spacer(modifier = Modifier.height(20.dp))
-            }
+    Column(modifier = Modifier.fillMaxWidth().statusBarsPadding()) {
+        header()
+        if (items.isNotEmpty()) {
+            FeaturedBanner(items, pagerState, onOpen)
         }
     }
 }
 
-// Latar dipisah supaya geser slide tidak menyusun ulang header.
+// Latar di BELAKANG daftar: ikut tergulir, tetapi tidak ikut ditarik saat mentok.
 @Composable
-private fun HomeBackdrop(items: List<AnimeSummary>, pagerState: PagerState, modifier: Modifier) {
+internal fun HomeBackdrop(items: List<AnimeSummary>, pagerState: PagerState, listState: LazyListState) {
     val active = items.getOrNull(pagerState.currentPage)
     val context = LocalContext.current
-    Box(modifier = modifier) {
+    val atas = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(atas + 180.dp)
+            // Posisi dibaca di lapisan gambar, jadi gulir tidak menyusun ulang layar.
+            .graphicsLayer {
+                val pertama = listState.firstVisibleItemIndex == 0
+                translationY = if (pertama) -listState.firstVisibleItemScrollOffset.toFloat() else 0f
+                alpha = if (pertama) 1f else 0f
+            }
+            .clipToBounds()
+    ) {
         Crossfade(
             targetState = active?.let { it.bannerUrl ?: it.posterUrl },
             animationSpec = tween(500),
-            label = "latar"
+            label = "latar",
+            modifier = Modifier.fillMaxSize().padding(bottom = 2.dp)
         ) { url ->
             if (url != null) {
                 val request = remember(url) {
@@ -1145,15 +1158,14 @@ private fun HomeBackdrop(items: List<AnimeSummary>, pagerState: PagerState, modi
                         .size(96, 96)
                         .precision(Precision.EXACT)
                         .transformations(BlurLatar())
-                        .memoryCacheKey("bg96:" + url)
+                        .memoryCacheKey("bg96b:" + url)
                         .build()
                 }
                 AsyncImage(
                     model = request,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    // Android 12+ memakai RenderEffect; versi lama mengabaikannya.
-                    modifier = Modifier.fillMaxSize().blur(24.dp, BlurredEdgeTreatment.Rectangle)
+                    modifier = Modifier.fillMaxSize()
                 )
             }
         }
@@ -1162,9 +1174,10 @@ private fun HomeBackdrop(items: List<AnimeSummary>, pagerState: PagerState, modi
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0f to HomeBg.copy(alpha = 0.72f),
-                        0.35f to HomeBg.copy(alpha = 0.35f),
-                        0.7f to HomeBg.copy(alpha = 0.55f),
+                        0f to HomeBg.copy(alpha = 0.70f),
+                        0.4f to HomeBg.copy(alpha = 0.50f),
+                        0.7f to HomeBg.copy(alpha = 0.80f),
+                        0.92f to HomeBg,
                         1f to HomeBg
                     )
                 )
@@ -1174,7 +1187,7 @@ private fun HomeBackdrop(items: List<AnimeSummary>, pagerState: PagerState, modi
 
 // Buramkan gambar kecil sekali saja; hasilnya disimpan di cache Coil.
 private class BlurLatar : Transformation() {
-    override val cacheKey: String = "blur-latar-4x3"
+    override val cacheKey: String = "blur-latar-7x3"
 
     override suspend fun transform(input: Bitmap, size: coil3.size.Size): Bitmap {
         val w = input.width
@@ -1183,8 +1196,8 @@ private class BlurLatar : Transformation() {
         val tmp = IntArray(w * h)
         input.getPixels(src, 0, w, 0, 0, w, h)
         repeat(3) {
-            blurBaris(src, tmp, w, h, 4)
-            blurBaris(tmp, src, h, w, 4)
+            blurBaris(src, tmp, w, h, 7)
+            blurBaris(tmp, src, h, w, 7)
         }
         return Bitmap.createBitmap(src, w, h, Bitmap.Config.ARGB_8888)
     }
