@@ -192,7 +192,10 @@ private fun ChatTag(text: String, color: Color = BlueTheme.Deep) {
 }
 
 @Composable
-private fun ChatBubble(m: ChatMessage, mine: Boolean, onReply: () -> Unit, onQuote: (Long) -> Unit) {
+@OptIn(ExperimentalFoundationApi::class)
+private fun ChatBubble(m: ChatMessage, mine: Boolean, onReply: () -> Unit, onQuote: (Long) -> Unit,
+    selected: Boolean, onLong: () -> Unit, onTap: () -> Unit, onReact: (String) -> Unit,
+) {
     var drag by remember(m.id) { mutableFloatStateOf(0f) }
     val shift by animateFloatAsState(drag, label = "geser")
     val reply by rememberUpdatedState(onReply)
@@ -223,7 +226,8 @@ private fun ChatBubble(m: ChatMessage, mine: Boolean, onReply: () -> Unit, onQuo
             }
             Column(
                 Modifier.widthIn(max = 270.dp).clip(RoundedCornerShape(16.dp))
-                    .background(if (mine) BlueTheme.Royal else BlueTheme.Panel)
+                    .background(if (selected) BlueTheme.Electric else if (mine) BlueTheme.Royal else BlueTheme.Panel)
+                    .combinedClickable(onClick = onTap, onLongClick = { if (!m.deleted) onLong() })
                     .border(1.dp, if (m.kind == "announcement") BlueTheme.Cyan else BlueTheme.Electric.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
@@ -250,6 +254,7 @@ private fun ChatBubble(m: ChatMessage, mine: Boolean, onReply: () -> Unit, onQuo
                 }
                 Text(if (m.deleted) "Pesan dihapus moderator" else m.body,
                     color = if (m.deleted) BlueTheme.Soft else Color.White, fontSize = 15.sp)
+                ChatReactions(m, onReact)
                 Text(chatTime(m.createdAt), color = BlueTheme.Ice, fontSize = 10.sp, modifier = Modifier.align(Alignment.End))
             }
             if (mine) {
@@ -279,6 +284,11 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
     var text by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var emoji by remember { mutableStateOf(false) }
+    var pinned by remember { mutableStateOf<ChatMessage?>(null) }
+    var emojis by remember { mutableStateOf<List<String>>(emptyList()) }
+    var menuFor by remember { mutableStateOf<ChatMessage?>(null) }
+    var reportFor by remember { mutableStateOf<ChatMessage?>(null) }
+    var selected by remember { mutableStateOf<Set<Long>>(emptySet()) }
 
     fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 
@@ -287,12 +297,81 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
         when (event.type) {
             "online" -> online = event.count
             "new" -> if (m != null && messages.none { it.id == m.id }) messages = (messages + m).sortedBy { it.id }
-            "update" -> if (m != null) messages = messages.map { if (it.id == m.id) m else it }
-            "remove" -> messages = messages.filter { it.id !in event.ids }
+            "update" -> if (m != null) {
+                messages = messages.map { if (it.id == m.id) m.copy(myReaction = it.myReaction) else it }
+                if (pinned?.id == m.id) pinned = m
+            }
+            "pin" -> scope.launch {
+                try {
+                    pinned = authGate.call { token -> ChatApi.page(token, null) }.pinned
+                } catch (x: CancellationException) {
+                    throw x
+                } catch (x: Exception) {
+                    // Pin diperbarui saat tersambung lagi.
+                }
+            }
+            "remove" -> {
+                messages = messages.filter { it.id !in event.ids }
+                selected = selected.filter { it !in event.ids }.toSet()
+                if (pinned?.id in event.ids) pinned = null
+            }
         }
     }
 
-    BackHandler { if (emoji) emoji = false else onBack() }
+    fun jump(id: Long) {
+        val index = messages.asReversed().indexOfFirst { it.id == id }
+        if (index >= 0) scope.launch { listState.animateScrollToItem(index) }
+        else toast("Gulir ke atas untuk memuat pesan itu.")
+    }
+
+    fun react(m: ChatMessage, e: String) {
+        val next = if (m.myReaction == e) null else e
+        scope.launch {
+            try {
+                authGate.call { token -> ChatApi.react(token, m.id, next) }
+                messages = messages.map { if (it.id == m.id) it.copy(myReaction = next) else it }
+            } catch (x: CancellationException) {
+                throw x
+            } catch (x: Exception) {
+                toast(pesanGalat(x))
+            }
+        }
+    }
+
+    fun picked(): String = messages.filter { it.id in selected && !it.deleted }
+        .joinToString("\n") { it.author.displayName + ": " + it.body }
+
+    BackHandler { if (selected.isNotEmpty()) selected = emptySet() else if (emoji) emoji = false else onBack() }
+
+    menuFor?.let { target ->
+        val m = messages.firstOrNull { it.id == target.id } ?: target
+        ChatActionMenu(
+            m = m, mine = m.author.publicId.toString() == myId, emojis = emojis,
+            onDismiss = { menuFor = null },
+            onReact = { e -> menuFor = null; react(m, e) },
+            onReply = { menuFor = null; replyTo = m },
+            onForward = { menuFor = null; chatShare(context, m.body) },
+            onCopy = { menuFor = null; chatCopy(context, m.body); toast("Pesan disalin") },
+            onSelect = { menuFor = null; selected = setOf(m.id) },
+            onReport = { menuFor = null; reportFor = m },
+        )
+    }
+
+    reportFor?.let { target ->
+        ChatReportDialog(onDismiss = { reportFor = null }) { reason ->
+            reportFor = null
+            scope.launch {
+                try {
+                    authGate.call { token -> ChatApi.report(token, target.id, reason) }
+                    toast("Laporan terkirim")
+                } catch (x: CancellationException) {
+                    throw x
+                } catch (x: Exception) {
+                    toast(pesanGalat(x))
+                }
+            }
+        }
+    }
 
     // Sambungan real-time hanya saat layar terlihat; tersambung ulang otomatis.
     LaunchedEffect(Unit) {
@@ -312,6 +391,8 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
                             if (older.isEmpty()) hasMore = page.hasMore
                             messages = older + page.items
                             online = page.online
+                            pinned = page.pinned
+                            emojis = page.emojis
                             sanction = page.me.sanction
                             loaded = true
                             error = null
@@ -385,6 +466,16 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
             }
         }
 
+        if (selected.isNotEmpty()) {
+            ChatSelectBar(
+                count = selected.size,
+                onCopy = { chatCopy(context, picked()); toast("Pesan disalin"); selected = emptySet() },
+                onForward = { chatShare(context, picked()); selected = emptySet() },
+                onCancel = { selected = emptySet() },
+            )
+        }
+        pinned?.let { p -> ChatPinBar(p) { jump(p.id) } }
+
         Box(
             Modifier.weight(1f).fillMaxWidth().drawBehind {
                 val step = 44.dp.toPx()
@@ -414,6 +505,14 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
                         m = m,
                         mine = m.author.publicId.toString() == myId,
                         onReply = { replyTo = m },
+                        selected = m.id in selected,
+                        onLong = { if (selected.isEmpty()) menuFor = m },
+                        onTap = {
+                            if (selected.isNotEmpty() && !m.deleted) {
+                                selected = if (m.id in selected) selected - m.id else selected + m.id
+                            }
+                        },
+                        onReact = { e -> react(m, e) },
                         onQuote = { id ->
                             val index = shown.indexOfFirst { it.id == id }
                             if (index >= 0) scope.launch { listState.animateScrollToItem(index) }

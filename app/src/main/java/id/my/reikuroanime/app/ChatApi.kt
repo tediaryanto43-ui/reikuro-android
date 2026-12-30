@@ -10,6 +10,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
@@ -35,6 +36,7 @@ data class ChatReply(val id: Long? = null, val name: String? = null, val body: S
 data class ChatMessage(
     val id: Long = 0, val kind: String = "text", val body: String = "", val deleted: Boolean = false,
     val createdAt: String = "", val reply: ChatReply? = null, val author: ChatAuthor = ChatAuthor(),
+    val pinned: Boolean = false, val reactions: Map<String, Int> = emptyMap(), val myReaction: String? = null,
 )
 
 @Serializable
@@ -47,6 +49,7 @@ data class ChatMe(val developer: Boolean = false, val sanction: ChatSanction? = 
 data class ChatPage(
     val hasMore: Boolean = false, val items: List<ChatMessage> = emptyList(),
     val online: Int = 0, val me: ChatMe = ChatMe(),
+    val pinned: ChatMessage? = null, val emojis: List<String> = emptyList(),
 )
 
 @Serializable
@@ -62,6 +65,12 @@ data class ChatEvent(
 
 @Serializable
 private data class ChatSendBody(val body: String, val replyTo: Long? = null)
+
+@Serializable
+private data class ChatReactBody(val emoji: String?)
+
+@Serializable
+private data class ChatReportBody(val reason: String)
 
 @Serializable
 private data class ChatAuthBody(val type: String, val token: String)
@@ -112,6 +121,24 @@ object ChatApi {
             header(HttpHeaders.Authorization, "Bearer " + token)
             contentType(ContentType.Application.Json)
             setBody(ChatSendBody(text, replyTo))
+        }
+        check(response)
+    }
+
+    suspend fun react(token: String, id: Long, emoji: String?) {
+        val response = client.put(BASE + "/chat/messages/" + id + "/reaction") {
+            header(HttpHeaders.Authorization, "Bearer " + token)
+            contentType(ContentType.Application.Json)
+            setBody(ChatReactBody(emoji))
+        }
+        check(response)
+    }
+
+    suspend fun report(token: String, id: Long, reason: String) {
+        val response = client.post(BASE + "/chat/messages/" + id + "/report") {
+            header(HttpHeaders.Authorization, "Bearer " + token)
+            contentType(ContentType.Application.Json)
+            setBody(ChatReportBody(reason))
         }
         check(response)
     }
