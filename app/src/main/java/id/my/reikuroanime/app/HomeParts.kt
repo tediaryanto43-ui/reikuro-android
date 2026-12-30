@@ -1,5 +1,10 @@
 package id.my.reikuroanime.app
 
+import android.graphics.Bitmap
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import coil3.request.transformations
+import coil3.transform.Transformation
 import androidx.compose.foundation.Canvas
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -1110,47 +1115,96 @@ internal fun HomeHero(
     header: @Composable () -> Unit
 ) {
     val pagerState = rememberPagerState(pageCount = { items.size })
-    val active = items.getOrNull(pagerState.currentPage)
     Box(modifier = Modifier.fillMaxWidth()) {
-        Box(modifier = Modifier.matchParentSize()) {
-            Crossfade(
-                targetState = active?.let { it.bannerUrl ?: it.posterUrl },
-                animationSpec = tween(500),
-                label = "latar"
-            ) { url ->
-                if (url != null) {
-                    val context = LocalContext.current
-                    val request = remember(url) {
-                        ImageRequest.Builder(context)
-                            .data(url)
-                            .size(32, 32)
-                            .precision(Precision.EXACT)
-                            .memoryCacheKey("bg:" + url)
-                            .build()
-                    }
-                    AsyncImage(
-                        model = request,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color(0x99000000), Color(0x80000000), HomeBg)
-                        )
-                    )
-            )
-        }
+        HomeBackdrop(items, pagerState, Modifier.matchParentSize())
         Column(modifier = Modifier.fillMaxWidth().statusBarsPadding()) {
             header()
             if (items.isNotEmpty()) {
                 FeaturedBanner(items, pagerState, onOpen)
+                Spacer(modifier = Modifier.height(20.dp))
             }
+        }
+    }
+}
+
+// Latar dipisah supaya geser slide tidak menyusun ulang header.
+@Composable
+private fun HomeBackdrop(items: List<AnimeSummary>, pagerState: PagerState, modifier: Modifier) {
+    val active = items.getOrNull(pagerState.currentPage)
+    val context = LocalContext.current
+    Box(modifier = modifier) {
+        Crossfade(
+            targetState = active?.let { it.bannerUrl ?: it.posterUrl },
+            animationSpec = tween(500),
+            label = "latar"
+        ) { url ->
+            if (url != null) {
+                val request = remember(url) {
+                    ImageRequest.Builder(context)
+                        .data(url)
+                        .size(96, 96)
+                        .precision(Precision.EXACT)
+                        .transformations(BlurLatar())
+                        .memoryCacheKey("bg96:" + url)
+                        .build()
+                }
+                AsyncImage(
+                    model = request,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    // Android 12+ memakai RenderEffect; versi lama mengabaikannya.
+                    modifier = Modifier.fillMaxSize().blur(24.dp, BlurredEdgeTreatment.Rectangle)
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to HomeBg.copy(alpha = 0.72f),
+                        0.35f to HomeBg.copy(alpha = 0.35f),
+                        0.7f to HomeBg.copy(alpha = 0.55f),
+                        1f to HomeBg
+                    )
+                )
+        )
+    }
+}
+
+// Buramkan gambar kecil sekali saja; hasilnya disimpan di cache Coil.
+private class BlurLatar : Transformation() {
+    override val cacheKey: String = "blur-latar-4x3"
+
+    override suspend fun transform(input: Bitmap, size: coil3.size.Size): Bitmap {
+        val w = input.width
+        val h = input.height
+        val src = IntArray(w * h)
+        val tmp = IntArray(w * h)
+        input.getPixels(src, 0, w, 0, 0, w, h)
+        repeat(3) {
+            blurBaris(src, tmp, w, h, 4)
+            blurBaris(tmp, src, h, w, 4)
+        }
+        return Bitmap.createBitmap(src, w, h, Bitmap.Config.ARGB_8888)
+    }
+}
+
+// Rata-rata tiap baris; hasil ditulis terbalik sumbu (baris jadi kolom).
+private fun blurBaris(src: IntArray, dst: IntArray, w: Int, h: Int, r: Int) {
+    val n = r * 2 + 1
+    for (y in 0 until h) {
+        for (x in 0 until w) {
+            var merah = 0
+            var hijau = 0
+            var biru = 0
+            for (k in -r..r) {
+                val c = src[y * w + (x + k).coerceIn(0, w - 1)]
+                merah += c shr 16 and 0xFF
+                hijau += c shr 8 and 0xFF
+                biru += c and 0xFF
+            }
+            dst[x * h + y] = (0xFF shl 24) or (merah / n shl 16) or (hijau / n shl 8) or (biru / n)
         }
     }
 }

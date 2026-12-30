@@ -66,7 +66,7 @@ data class ChatPage(
 )
 
 @Serializable
-data class ChatLast(val name: String = "Pengguna", val avatarUrl: String? = null, val body: String = "")
+data class ChatLast(val name: String = "Pengguna", val avatarUrl: String? = null, val body: String = "", val decoBorder: String? = null, val decoName: String? = null)
 
 @Serializable
 data class ChatSummary(val online: Int = 0, val last: ChatLast? = null)

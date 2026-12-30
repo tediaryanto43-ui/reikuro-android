@@ -1,5 +1,7 @@
 package id.my.reikuroanime.app
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import android.view.View
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -134,37 +136,70 @@ fun ChatBannerSlot() {
         }
     }
     val last = summary?.last
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp).clickable { ChatEntry.open() }) {
+    val garis = BlueTheme.Electric.copy(alpha = 0.35f)
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clickable { ChatEntry.open() }) {
         Row(
-            Modifier.padding(start = 12.dp).clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-                .background(BlueTheme.Royal).padding(horizontal = 12.dp, vertical = 6.dp),
+            Modifier.padding(top = 29.dp).fillMaxWidth().clip(RoundedCornerShape(50))
+                .background(BlueTheme.BgAlt).border(1.dp, garis, RoundedCornerShape(50))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ChatGlyph(ChatIcon.Bubbles, Color.White, Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Global chat", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            summary?.let {
-                Spacer(Modifier.width(10.dp))
-                Box(Modifier.size(7.dp).clip(CircleShape).background(ChatOnline))
-                Spacer(Modifier.width(4.dp))
-                Text(it.online.toString() + " online", color = ChatOnline, fontSize = 11.sp)
+            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                val bingkai = last?.decoBorder
+                if (last != null && bingkai != null) {
+                    DecorAvatar(bingkai, last.avatarUrl, 32.dp, last.name, BlueTheme.BgAlt)
+                } else {
+                    RemoteImage(last?.avatarUrl, Modifier.size(32.dp).clip(CircleShape))
+                }
             }
-        }
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(BlueTheme.Panel)
-                .border(1.dp, BlueTheme.Electric, RoundedCornerShape(50)).padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RemoteImage(last?.avatarUrl, Modifier.size(34.dp).clip(CircleShape))
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
             if (last != null) {
-                Text(last.name + ":", color = BlueTheme.Cyan, fontSize = 14.sp, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 120.dp))
+                Box(Modifier.widthIn(max = 130.dp)) {
+                    val efek = last.decoName
+                    if (efek != null) {
+                        NameText(efek, last.name, 13.sp)
+                    } else {
+                        Text(last.name, color = BlueTheme.Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Text(":", color = BlueTheme.Cyan, fontSize = 13.sp)
                 Spacer(Modifier.width(6.dp))
             }
             Text(last?.body ?: "Ayo mulai obrolan", color = Color.White, fontSize = 13.sp, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            ChatGlyph(ChatIcon.Next, ChatOnline, Modifier.size(20.dp))
+            ChatGlyph(ChatIcon.Next, BlueTheme.Electric, Modifier.size(18.dp))
+        }
+        // Tab menutupi 1 dp garis kotak supaya keduanya menyatu.
+        Row(
+            Modifier.padding(start = 30.dp).height(30.dp)
+                .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                .background(BlueTheme.BgAlt)
+                .drawBehind {
+                    val r = 12.dp.toPx()
+                    val s = 0.5.dp.toPx()
+                    val tepi = Path().apply {
+                        moveTo(s, size.height)
+                        lineTo(s, r)
+                        quadraticTo(s, s, r, s)
+                        lineTo(size.width - r, s)
+                        quadraticTo(size.width - s, s, size.width - s, r)
+                        lineTo(size.width - s, size.height)
+                    }
+                    drawPath(tepi, garis, style = Stroke(1.dp.toPx()))
+                }
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ChatGlyph(ChatIcon.Bubbles, BlueTheme.Electric, Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Global chat", color = BlueTheme.Electric, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            summary?.let {
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.size(6.dp).clip(CircleShape).background(ChatOnline))
+                Spacer(Modifier.width(4.dp))
+                Text(it.online.toString() + " online", color = ChatOnline, fontSize = 11.sp)
+            }
         }
     }
 }
