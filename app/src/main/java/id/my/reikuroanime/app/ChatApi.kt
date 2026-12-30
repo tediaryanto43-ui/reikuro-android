@@ -48,6 +48,7 @@ data class ChatMessage(
     val id: Long = 0, val kind: String = "text", val body: String = "", val deleted: Boolean = false,
     val createdAt: String = "", val reply: ChatReply? = null, val author: ChatAuthor = ChatAuthor(),
     val giveaway: ChatGiveaway? = null, val myClaim: Boolean = false,
+    val voice: ChatVoiceInfo? = null,
     val pinned: Boolean = false, val reactions: Map<String, Int> = emptyMap(), val myReaction: String? = null,
 )
 
@@ -219,6 +220,25 @@ object ChatApi {
         return response.body<ChatClaimers>().items
     }
 
+    suspend fun sendVoice(token: String, data: ByteArray, wave: String, replyTo: Long?) {
+        val response = client.post(BASE + "/chat/voice") {
+            header(HttpHeaders.Authorization, "Bearer " + token)
+            parameter("wave", wave)
+            if (replyTo != null) parameter("replyTo", replyTo)
+            contentType(ContentType("audio", "mp4"))
+            setBody(data)
+        }
+        check(response)
+    }
+
+    suspend fun voiceFile(token: String, id: Long): ByteArray {
+        val response = client.get(BASE + "/chat/voice/" + id) {
+            header(HttpHeaders.Authorization, "Bearer " + token)
+        }
+        check(response)
+        return response.body<ByteArray>()
+    }
+
     // Berjalan sampai sambungan ditutup server atau dibatalkan.
     suspend fun listen(token: String, onEvent: (ChatEvent) -> Unit) {
         client.webSocket(SOCKET) {
@@ -236,3 +256,6 @@ object ChatApi {
         }
     }
 }
+
+@Serializable
+data class ChatVoiceInfo(val durationMs: Int = 0, val wave: List<Int> = emptyList())

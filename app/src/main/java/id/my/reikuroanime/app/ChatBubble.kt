@@ -135,6 +135,7 @@ fun ChatBubble(
                         }
                     }
                     if (m.deleted) Text("🚫 Pesan dihapus moderator", color = BlueTheme.Soft, fontSize = 12.sp, fontStyle = FontStyle.Italic)
+                    else if (m.voice != null) ChatVoiceBubble(m.id, m.voice)
                     else Text(m.body, color = Color.White, fontSize = 15.sp, lineHeight = 20.sp)
                     if (!m.deleted) m.giveaway?.let { ChatGiveawayCard(it, mine, m.myClaim, claiming, onClaim, onClaimers) }
                     Text(chatTime(m.createdAt), color = BlueTheme.Ice.copy(alpha = 0.7f), fontSize = 9.sp,

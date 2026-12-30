@@ -218,6 +218,11 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
     var giftOpen by remember { mutableStateOf(false) }
     var claiming by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var claimersFor by remember { mutableStateOf<Long?>(null) }
+    val rec = rememberChatRecorder(authGate, { replyTo?.id }) { replyTo = null }
+    LaunchedEffect(messages) {
+        val playingId = ChatVoicePlayer.id
+        if (playingId != 0L && messages.none { it.id == playingId && !it.deleted }) ChatVoicePlayer.stop()
+    }
 
     fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 
@@ -573,8 +578,9 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
                 color = BlueTheme.Ice, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().background(BlueTheme.Panel).padding(16.dp))
         } else {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.Bottom) {
+                Box(Modifier.weight(1f)) {
                 Row(
-                    Modifier.weight(1f).clip(RoundedCornerShape(26.dp)).background(BlueTheme.Panel)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(BlueTheme.Panel)
                         .border(1.dp, BlueTheme.Electric.copy(alpha = 0.5f), RoundedCornerShape(26.dp))
                         .padding(start = 6.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -603,7 +609,10 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
                         contentAlignment = Alignment.Center,
                     ) { ChatGlyph(ChatIcon.Smile, BlueTheme.Cyan, Modifier.size(24.dp)) }
                 }
+                ChatRecordOverlay(rec, Modifier.matchParentSize())
+                }
                 Spacer(Modifier.width(8.dp))
+                if (text.isBlank() && !sending) ChatMicButton(rec) else {
                 val ready = text.isNotBlank() && !sending
                 Box(
                     Modifier.size(52.dp).clip(CircleShape).background(if (ready) BlueTheme.Electric else BlueTheme.Deep)
@@ -626,6 +635,7 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
                         },
                     contentAlignment = Alignment.Center,
                 ) { ChatGlyph(ChatIcon.Send, Color.White, Modifier.size(22.dp)) }
+                }
             }
             if (emoji) {
                 Column(Modifier.fillMaxWidth().background(BlueTheme.BgAlt).padding(6.dp)) {
