@@ -84,8 +84,8 @@ fun ChatBubble(
             horizontalArrangement = if (announce) Arrangement.Center else if (mine) Arrangement.End else Arrangement.Start,
         ) {
             if (!mine && !announce) {
-                if (grouped) Spacer(Modifier.width(32.dp))
-                else RemoteImage(m.author.avatarUrl, Modifier.size(32.dp).clip(CircleShape))
+                if (grouped) Spacer(Modifier.width(40.dp))
+                else ChatAvatar(m.author)
                 Spacer(Modifier.width(7.dp))
             }
             Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
@@ -104,12 +104,14 @@ fun ChatBubble(
                     if (announce) Text("📢 Pengumuman", color = BlueTheme.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     if (pinned) Text("📌 Disematkan", color = BlueTheme.Cyan, fontSize = 10.sp)
                     if (!grouped) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(if (mine) "Kamu" else m.author.displayName, color = if (mine) Color.White else BlueTheme.Cyan,
+                        val nama = if (mine) "Kamu" else m.author.displayName
+                        if (m.author.decoName != null) NameText(m.author.decoName, nama, 13.sp)
+                        else Text(nama, color = if (mine) Color.White else BlueTheme.Cyan,
                             fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        BubbleTag("Lv " + m.author.level)
-                        m.author.titleName?.let { BubbleTag(it) }
+                        LevelPlate(m.author.level, small = true)
+                        if (m.author.developer) DeveloperPlate(small = true)
+                        else m.author.titleName?.let { TitlePlate(it, small = true, penuh = true, bergerak = !LiteMode.on) }
                         if (m.author.premium) BubbleTag("★ Premium", Color(0xFFB7791F))
-                        if (m.author.developer) BubbleTag("DEV", BlueTheme.Electric)
                     }
                     if (!m.deleted) m.reply?.let { q ->
                         Row(
@@ -133,9 +135,19 @@ fun ChatBubble(
             }
             if (mine && !announce) {
                 Spacer(Modifier.width(7.dp))
-                if (grouped) Spacer(Modifier.width(32.dp))
-                else RemoteImage(m.author.avatarUrl, Modifier.size(32.dp).clip(CircleShape))
+                if (grouped) Spacer(Modifier.width(40.dp))
+                else ChatAvatar(m.author)
             }
         }
+    }
+}
+
+// Lebar tetap 40.dp supaya bubble sejajar, dengan atau tanpa border.
+@Composable
+private fun ChatAvatar(a: ChatAuthor) {
+    Box(Modifier.width(40.dp), contentAlignment = Alignment.TopCenter) {
+        val border = a.decoBorder
+        if (border != null) DecorAvatar(border, a.avatarUrl, 29.dp, a.displayName, BlueTheme.Panel)
+        else RemoteImage(a.avatarUrl, Modifier.size(32.dp).clip(CircleShape))
     }
 }

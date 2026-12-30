@@ -30,6 +30,7 @@ data class ChatAuthor(
     val publicId: Long = 0, val displayName: String = "Pengguna", val avatarUrl: String? = null,
     val level: Int = 1, val titleName: String? = null, val developer: Boolean = false,
     val premium: Boolean = false,
+    val decoBorder: String? = null, val decoName: String? = null,
 )
 
 @Serializable
