@@ -48,7 +48,8 @@ fun ChatBubble(
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.97f else 1f, label = "tekan")
     val announce = m.kind == "announcement"
-    val maxWidth = (LocalConfiguration.current.screenWidthDp * if (announce) 0.9f else 0.74f).dp
+    val maxWidth = (LocalConfiguration.current.screenWidthDp * if (announce) 0.9f else 0.80f).dp
+    val minWidth = (LocalConfiguration.current.screenWidthDp * 0.62f).dp
     val shape = RoundedCornerShape(18.dp)
     val fill = when {
         selected -> listOf(BlueTheme.Electric, BlueTheme.Electric)
@@ -59,7 +60,7 @@ fun ChatBubble(
     val edge = if (pinned || announce) BlueTheme.Cyan else BlueTheme.Electric.copy(alpha = 0.35f)
 
     Box(
-        modifier.fillMaxWidth().padding(top = if (grouped) 0.dp else 7.dp)
+        modifier.fillMaxWidth().padding(top = if (grouped) 4.dp else 7.dp)
             .graphicsLayer {
                 alpha = appear.value
                 translationY = (1f - appear.value) * 24.dp.toPx()
@@ -84,13 +85,12 @@ fun ChatBubble(
             horizontalArrangement = if (announce) Arrangement.Center else if (mine) Arrangement.End else Arrangement.Start,
         ) {
             if (!mine && !announce) {
-                if (grouped) Spacer(Modifier.width(40.dp))
-                else ChatAvatar(m.author)
+                ChatAvatar(m.author)
                 Spacer(Modifier.width(7.dp))
             }
             Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
                 Column(
-                    Modifier.widthIn(max = maxWidth)
+                    Modifier.widthIn(min = minWidth, max = maxWidth).width(IntrinsicSize.Max)
                         .graphicsLayer {
                             scaleX = scale
                             scaleY = scale
@@ -103,26 +103,33 @@ fun ChatBubble(
                 ) {
                     if (announce) Text("📢 Pengumuman", color = BlueTheme.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     if (pinned) Text("📌 Disematkan", color = BlueTheme.Cyan, fontSize = 10.sp)
-                    if (!grouped) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        val nama = if (mine) "Kamu" else m.author.displayName
-                        if (m.author.decoName != null) NameText(m.author.decoName, nama, 13.sp)
-                        else Text(nama, color = if (mine) Color.White else BlueTheme.Cyan,
-                            fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        LevelPlate(m.author.level, small = true)
+                    Row(
+                        Modifier.padding(vertical = 3.dp).height(24.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        // Nama dipotong lebih dulu kalau sempit, plat tetap utuh.
+                        Box(Modifier.weight(1f, fill = false)) {
+                            val nama = if (mine) "Kamu" else m.author.displayName
+                            if (m.author.decoName != null) NameText(m.author.decoName, nama, 13.sp)
+                            else Text(nama, color = if (mine) Color.White else BlueTheme.Cyan, fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (m.author.premium) Text("★", color = Color(0xFFFFC94D), fontSize = 12.sp,
+                            modifier = Modifier.padding(start = 3.dp))
+                        LevelPlate(m.author.level, Modifier.height(24.dp).wrapContentHeight(unbounded = true), small = true)
                         if (m.author.developer) DeveloperPlate(small = true)
                         else m.author.titleName?.let { TitlePlate(it, small = true, penuh = true, bergerak = !LiteMode.on) }
-                        if (m.author.premium) BubbleTag("★ Premium", Color(0xFFB7791F))
                     }
                     if (!m.deleted) m.reply?.let { q ->
                         Row(
-                            Modifier.padding(vertical = 4.dp).clip(RoundedCornerShape(8.dp))
+                            Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(8.dp))
                                 .background(BlueTheme.Bg.copy(alpha = 0.45f))
                                 .clickable { q.id?.let(onQuote) }.height(IntrinsicSize.Min),
                         ) {
                             Box(Modifier.width(3.dp).fillMaxHeight().background(BlueTheme.Cyan))
-                            Column(Modifier.padding(horizontal = 8.dp, vertical = 3.dp)) {
-                                q.name?.let { Text(it, color = BlueTheme.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-                                Text(q.body, color = BlueTheme.Ice, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Column(Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 3.dp)) {
+                                q.name?.let { Text(it, color = BlueTheme.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                Text(q.body, color = BlueTheme.Ice, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -135,8 +142,7 @@ fun ChatBubble(
             }
             if (mine && !announce) {
                 Spacer(Modifier.width(7.dp))
-                if (grouped) Spacer(Modifier.width(40.dp))
-                else ChatAvatar(m.author)
+                ChatAvatar(m.author)
             }
         }
     }
