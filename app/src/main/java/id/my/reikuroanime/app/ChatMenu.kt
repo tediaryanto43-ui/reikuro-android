@@ -4,6 +4,10 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
@@ -71,45 +75,126 @@ fun ChatReactions(m: ChatMessage, onReact: (String) -> Unit) {
 }
 
 @Composable
+private fun MenuRow(text: String, icon: String, color: Color = Color.White, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(text, color = color, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(icon, color = color, fontSize = 17.sp)
+    }
+}
+
+@Composable
 fun ChatActionMenu(
     m: ChatMessage, mine: Boolean, emojis: List<String>, onDismiss: () -> Unit, onReact: (String) -> Unit,
     onReply: () -> Unit, onForward: () -> Unit, onCopy: () -> Unit, onSelect: () -> Unit, onReport: () -> Unit,
-    onModerate: (() -> Unit)? = null,
+    onModerate: (() -> Unit)? = null, onDelete: () -> Unit,
 ) {
     var more by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { open = true }
+    val grow by animateFloatAsState(if (open) 1f else 0f, label = "menu")
+    val side = if (mine) Alignment.End else Alignment.Start
     Dialog(onDismissRequest = onDismiss) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).graphicsLayer {
+                alpha = grow
+                scaleX = 0.92f + 0.08f * grow
+                scaleY = 0.92f + 0.08f * grow
+            },
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Panel {
                 val list = if (more) emojis else emojis.take(6)
                 list.chunked(6).forEachIndexed { index, row ->
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         row.forEach { e ->
-                            Box(Modifier.weight(1f).clip(RoundedCornerShape(50))
+                            Box(Modifier.weight(1f).clip(CircleShape)
                                 .background(if (m.myReaction == e) BlueTheme.Electric else Color.Transparent)
-                                .clickable { onReact(e) }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                                .clickable { onReact(e) }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                                 Text(e, fontSize = 22.sp)
                             }
                         }
                         if (index == 0 && !more) {
-                            Text("+", color = Color.White, fontSize = 24.sp,
-                                modifier = Modifier.clickable { more = true }.padding(10.dp))
+                            Text("+", color = Color.White, fontSize = 22.sp,
+                                modifier = Modifier.clip(CircleShape).background(BlueTheme.Deep)
+                                    .clickable { more = true }.padding(horizontal = 11.dp, vertical = 3.dp))
                         }
                     }
                 }
             }
-            Panel {
-                Text(m.author.displayName, color = BlueTheme.Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = 18.dp, top = 10.dp))
-                Text(m.body, color = Color.White, fontSize = 14.sp, maxLines = 4, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 10.dp))
+            Column(Modifier.align(side).widthIn(max = 260.dp).clip(RoundedCornerShape(18.dp))
+                .background(if (mine) BlueTheme.Royal else BlueTheme.Panel).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(if (mine) "Kamu" else m.author.displayName, color = BlueTheme.Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(m.body, color = Color.White, fontSize = 14.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
             }
-            Panel {
-                Item("Balas", onClick = onReply)
-                Item("Teruskan", onClick = onForward)
-                Item("Salin", onClick = onCopy)
-                Item("Pilih banyak", onClick = onSelect)
-                if (!mine) Item("Laporkan", Color(0xFFFF6B6B), onReport)
-                if (onModerate != null) Item("Moderasi", BlueTheme.Cyan, onModerate)
+            Column(Modifier.align(side).fillMaxWidth(0.82f)) {
+                Panel {
+                    MenuRow("Balas", "↩", onClick = onReply)
+                    MenuRow("Teruskan", "↪", onClick = onForward)
+                    MenuRow("Salin", "⧉", onClick = onCopy)
+                    MenuRow("Pilih banyak", "✓", onClick = onSelect)
+                    if (onModerate != null) MenuRow("Moderasi", "⚙", BlueTheme.Cyan, onModerate)
+                    if (mine) MenuRow("Hapus", "🗑", Color(0xFFFF6B6B), onDelete)
+                    else MenuRow("Laporkan", "⚑", Color(0xFFFF6B6B), onReport)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ChatReactionSheet(
+    m: ChatMessage, emojis: List<String>, load: suspend () -> List<ChatReactor>,
+    onReact: (String) -> Unit, onDismiss: () -> Unit,
+) {
+    var people by remember { mutableStateOf<List<ChatReactor>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var filter by remember { mutableStateOf<String?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    LaunchedEffect(m.reactions, m.myReaction) {
+        try {
+            people = load()
+            error = null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = pesanGalat(e)
+        }
+    }
+    @Composable
+    fun chip(text: String, active: Boolean, onClick: () -> Unit) {
+        Text(text, color = Color.White, fontSize = 15.sp,
+            modifier = Modifier.padding(end = 8.dp).clip(CircleShape)
+                .background(if (active) BlueTheme.Electric else BlueTheme.Deep)
+                .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp))
+    }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().clickable(onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .background(BlueTheme.Panel).clickable {}.padding(18.dp)) {
+                Text(m.reactions.values.sum().toString() + " reaksi", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.padding(vertical = 12.dp).horizontalScroll(rememberScrollState())) {
+                    chip("☺+", adding) { adding = !adding }
+                    m.reactions.forEach { (e, n) -> chip(e + " " + n, filter == e) { filter = if (filter == e) null else e } }
+                }
+                if (adding) Row(Modifier.padding(bottom = 10.dp).horizontalScroll(rememberScrollState())) {
+                    emojis.forEach { e -> chip(e, m.myReaction == e) { adding = false; if (m.myReaction != e) onReact(e) } }
+                }
+                Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
+                    val list = people
+                    if (list == null) Text(error ?: "Memuat...", color = BlueTheme.Soft)
+                    else list.filter { filter == null || it.emoji == filter }.forEach { p ->
+                        Row(Modifier.fillMaxWidth().clickable(enabled = p.mine) { onReact(p.emoji) }.padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            RemoteImage(p.avatarUrl, Modifier.size(38.dp).clip(CircleShape))
+                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                Text(if (p.mine) "Anda" else p.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                if (p.mine) Text("Ketuk untuk menghapus", color = BlueTheme.Soft, fontSize = 12.sp)
+                            }
+                            Text(p.emoji, fontSize = 22.sp)
+                        }
+                    }
+                }
             }
         }
     }

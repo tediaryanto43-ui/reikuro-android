@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -168,7 +169,7 @@ fun ChatBannerSlot() {
     }
 }
 
-private fun chatTime(iso: String): String = try {
+internal fun chatTime(iso: String): String = try {
     val input = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
     input.timeZone = TimeZone.getTimeZone("UTC")
     val date: Date = input.parse(iso.take(19))!!
@@ -183,87 +184,6 @@ private val CHAT_EMOJI = listOf(
     "👍", "👎", "👏", "🙏", "💪", "👀", "🤝", "✌️",
     "❤️", "💔", "🔥", "✨", "🎉", "💯", "⭐", "🌸",
 )
-
-@Composable
-private fun ChatTag(text: String, color: Color = BlueTheme.Deep) {
-    Text(text, color = Color.White, fontSize = 10.sp, maxLines = 1,
-        modifier = Modifier.padding(start = 5.dp).clip(RoundedCornerShape(50)).background(color)
-            .padding(horizontal = 7.dp, vertical = 1.dp))
-}
-
-@Composable
-@OptIn(ExperimentalFoundationApi::class)
-private fun ChatBubble(m: ChatMessage, mine: Boolean, onReply: () -> Unit, onQuote: (Long) -> Unit,
-    selected: Boolean, onLong: () -> Unit, onTap: () -> Unit, onReact: (String) -> Unit,
-) {
-    var drag by remember(m.id) { mutableFloatStateOf(0f) }
-    val shift by animateFloatAsState(drag, label = "geser")
-    val reply by rememberUpdatedState(onReply)
-    val canReply by rememberUpdatedState(!m.deleted)
-    Box(
-        Modifier.fillMaxWidth().pointerInput(m.id) {
-            val max = 80.dp.toPx()
-            detectHorizontalDragGestures(
-                onDragEnd = {
-                    if (drag >= max * 0.7f && canReply) reply()
-                    drag = 0f
-                },
-                onDragCancel = { drag = 0f },
-            ) { change, amount ->
-                change.consume()
-                drag = (drag + amount).coerceIn(0f, max)
-            }
-        },
-    ) {
-        if (shift > 8f) ChatGlyph(ChatIcon.Reply, BlueTheme.Cyan, Modifier.align(Alignment.CenterStart).size(22.dp))
-        Row(
-            Modifier.fillMaxWidth().graphicsLayer { translationX = shift },
-            horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
-        ) {
-            if (!mine) {
-                RemoteImage(m.author.avatarUrl, Modifier.size(34.dp).clip(CircleShape))
-                Spacer(Modifier.width(8.dp))
-            }
-            Column(
-                Modifier.widthIn(max = 270.dp).clip(RoundedCornerShape(16.dp))
-                    .background(if (selected) BlueTheme.Electric else if (mine) BlueTheme.Royal else BlueTheme.Panel)
-                    .combinedClickable(onClick = onTap, onLongClick = { if (!m.deleted) onLong() })
-                    .border(1.dp, if (m.kind == "announcement") BlueTheme.Cyan else BlueTheme.Electric.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            ) {
-                if (m.kind == "announcement") Text("Pengumuman", color = BlueTheme.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (mine) "Kamu" else m.author.displayName, color = Color.White, fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false))
-                    ChatTag("Lv " + m.author.level)
-                    m.author.titleName?.let { ChatTag(it) }
-                    if (m.author.developer) ChatTag("DEV", BlueTheme.Electric)
-                }
-                m.reply?.let { q ->
-                    Row(
-                        Modifier.padding(vertical = 4.dp).clip(RoundedCornerShape(8.dp)).background(BlueTheme.Bg.copy(alpha = 0.45f))
-                            .clickable { q.id?.let(onQuote) }.height(IntrinsicSize.Min),
-                    ) {
-                        Box(Modifier.width(4.dp).fillMaxHeight().background(BlueTheme.Cyan))
-                        Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-                            q.name?.let { Text(it, color = BlueTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                            Text(q.body, color = BlueTheme.Ice, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-                Text(if (m.deleted) "Pesan dihapus moderator" else m.body,
-                    color = if (m.deleted) BlueTheme.Soft else Color.White, fontSize = 15.sp)
-                ChatReactions(m, onReact)
-                Text(chatTime(m.createdAt), color = BlueTheme.Ice, fontSize = 10.sp, modifier = Modifier.align(Alignment.End))
-            }
-            if (mine) {
-                Spacer(Modifier.width(8.dp))
-                RemoteImage(m.author.avatarUrl, Modifier.size(34.dp).clip(CircleShape))
-            }
-        }
-    }
-}
 
 @Composable
 fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
@@ -293,6 +213,8 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
     var modFor by remember { mutableStateOf<ChatMessage?>(null) }
     var step by remember { mutableStateOf<ChatModStep?>(null) }
     var historyId by remember { mutableStateOf<Long?>(null) }
+    var reactFor by remember { mutableStateOf<ChatMessage?>(null) }
+    var freshId by remember { mutableLongStateOf(0L) }
 
     fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 
@@ -300,7 +222,10 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
         val m = event.message
         when (event.type) {
             "online" -> online = event.count
-            "new" -> if (m != null && messages.none { it.id == m.id }) messages = (messages + m).sortedBy { it.id }
+            "new" -> if (m != null && messages.none { it.id == m.id }) {
+                freshId = m.id
+                messages = (messages + m).sortedBy { it.id }
+            }
             "update" -> if (m != null) {
                 messages = messages.map { if (it.id == m.id) m.copy(myReaction = it.myReaction) else it }
                 if (pinned?.id == m.id) pinned = m
@@ -315,7 +240,9 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
                 }
             }
             "remove" -> {
-                messages = messages.filter { it.id !in event.ids }
+                messages = messages.filter { it.id !in event.ids }.map {
+                    if (it.reply?.id in event.ids) it.copy(reply = ChatReply(null, null, "Pesan sudah tidak tersedia")) else it
+                }
                 selected = selected.filter { it !in event.ids }.toSet()
                 if (pinned?.id in event.ids) pinned = null
             }
@@ -377,6 +304,18 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
         )
     }
 
+    reactFor?.let { target ->
+        val m = messages.firstOrNull { it.id == target.id }
+        if (m != null && !m.deleted) {
+            ChatReactionSheet(
+                m = m, emojis = emojis,
+                load = { authGate.call { token -> ChatApi.reactors(token, m.id) } },
+                onReact = { e -> react(m, e) },
+                onDismiss = { reactFor = null },
+            )
+        }
+    }
+
     menuFor?.let { target ->
         val m = messages.firstOrNull { it.id == target.id } ?: target
         ChatActionMenu(
@@ -388,6 +327,21 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
             onCopy = { menuFor = null; chatCopy(context, m.body); toast("Pesan disalin") },
             onSelect = { menuFor = null; selected = setOf(m.id) },
             onReport = { menuFor = null; reportFor = m },
+            onDelete = {
+                menuFor = null
+                step = ChatModStep("Hapus pesan ini?") { _, _ ->
+                    scope.launch {
+                        try {
+                            authGate.call { token -> ChatApi.remove(token, m.id) }
+                            toast("Pesan dihapus")
+                        } catch (x: CancellationException) {
+                            throw x
+                        } catch (x: Exception) {
+                            toast(pesanGalat(x))
+                        }
+                    }
+                }
+            },
             onModerate = if (developer) { { menuFor = null; modFor = m } } else null,
         )
     }
@@ -541,26 +495,28 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
                 reverseLayout = true,
                 modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
                 contentPadding = PaddingValues(vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
+                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.Bottom),
             ) {
-                items(shown, key = { it.id }) { m ->
+                itemsIndexed(shown, key = { _, it -> it.id }) { index, m ->
+                    val older = shown.getOrNull(index + 1)
                     ChatBubble(
                         m = m,
                         mine = m.author.publicId.toString() == myId,
-                        onReply = { replyTo = m },
+                        grouped = older != null && !older.deleted && older.kind == m.kind &&
+                            older.author.publicId == m.author.publicId,
+                        pinned = pinned?.id == m.id,
+                        fresh = m.id == freshId,
                         selected = m.id in selected,
+                        modifier = Modifier.animateItem(),
+                        onReply = { replyTo = m },
+                        onQuote = { id -> jump(id) },
                         onLong = { if (selected.isEmpty()) menuFor = m },
                         onTap = {
                             if (selected.isNotEmpty() && !m.deleted) {
                                 selected = if (m.id in selected) selected - m.id else selected + m.id
                             }
                         },
-                        onReact = { e -> react(m, e) },
-                        onQuote = { id ->
-                            val index = shown.indexOfFirst { it.id == id }
-                            if (index >= 0) scope.launch { listState.animateScrollToItem(index) }
-                            else toast("Gulir ke atas untuk memuat pesan itu.")
-                        },
+                        onReactions = { reactFor = m },
                     )
                 }
             }

@@ -7,6 +7,7 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.get
+import io.ktor.client.request.delete
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
@@ -28,7 +29,15 @@ import kotlinx.serialization.json.JsonObject
 data class ChatAuthor(
     val publicId: Long = 0, val displayName: String = "Pengguna", val avatarUrl: String? = null,
     val level: Int = 1, val titleName: String? = null, val developer: Boolean = false,
+    val premium: Boolean = false,
 )
+
+@Serializable
+data class ChatReactor(val publicId: Long = 0, val name: String = "Pengguna", val avatarUrl: String? = null,
+    val emoji: String = "", val mine: Boolean = false)
+
+@Serializable
+data class ChatReactors(val items: List<ChatReactor> = emptyList())
 
 @Serializable
 data class ChatReply(val id: Long? = null, val name: String? = null, val body: String = "")
@@ -141,6 +150,21 @@ object ChatApi {
         }
         check(response)
         return response.body<ChatHistory>()
+    }
+
+    suspend fun remove(token: String, id: Long) {
+        val response = client.delete(BASE + "/chat/messages/" + id) {
+            header(HttpHeaders.Authorization, "Bearer " + token)
+        }
+        check(response)
+    }
+
+    suspend fun reactors(token: String, id: Long): List<ChatReactor> {
+        val response = client.get(BASE + "/chat/messages/" + id + "/reactions") {
+            header(HttpHeaders.Authorization, "Bearer " + token)
+        }
+        check(response)
+        return response.body<ChatReactors>().items
     }
 
     suspend fun react(token: String, id: Long, emoji: String?) {
