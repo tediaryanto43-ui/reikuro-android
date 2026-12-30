@@ -37,6 +37,7 @@ fun ChatBubble(
     m: ChatMessage, mine: Boolean, grouped: Boolean, pinned: Boolean, fresh: Boolean, selected: Boolean,
     modifier: Modifier, onReply: () -> Unit, onQuote: (Long) -> Unit, onLong: () -> Unit, onTap: () -> Unit,
     onReactions: () -> Unit,
+    claiming: Boolean = false, onClaim: () -> Unit = {}, onClaimers: () -> Unit = {},
 ) {
     var drag by remember(m.id) { mutableFloatStateOf(0f) }
     val shift by animateFloatAsState(drag, label = "geser")
@@ -135,6 +136,7 @@ fun ChatBubble(
                     }
                     if (m.deleted) Text("🚫 Pesan dihapus moderator", color = BlueTheme.Soft, fontSize = 12.sp, fontStyle = FontStyle.Italic)
                     else Text(m.body, color = Color.White, fontSize = 15.sp, lineHeight = 20.sp)
+                    if (!m.deleted) m.giveaway?.let { ChatGiveawayCard(it, mine, m.myClaim, claiming, onClaim, onClaimers) }
                     Text(chatTime(m.createdAt), color = BlueTheme.Ice.copy(alpha = 0.7f), fontSize = 9.sp,
                         modifier = Modifier.align(Alignment.End))
                 }

@@ -47,6 +47,7 @@ data class ChatReply(val id: Long? = null, val name: String? = null, val body: S
 data class ChatMessage(
     val id: Long = 0, val kind: String = "text", val body: String = "", val deleted: Boolean = false,
     val createdAt: String = "", val reply: ChatReply? = null, val author: ChatAuthor = ChatAuthor(),
+    val giveaway: ChatGiveaway? = null, val myClaim: Boolean = false,
     val pinned: Boolean = false, val reactions: Map<String, Int> = emptyMap(), val myReaction: String? = null,
 )
 
@@ -184,6 +185,38 @@ object ChatApi {
             setBody(ChatReportBody(reason))
         }
         check(response)
+    }
+
+    suspend fun giveawayMe(token: String): ChatGiveawayMe {
+        val response = client.get(BASE + "/chat/giveaway/me") {
+            header(HttpHeaders.Authorization, "Bearer " + token)
+        }
+        check(response)
+        return response.body<ChatGiveawayMe>()
+    }
+
+    suspend fun giveawayCreate(token: String, body: ChatGiveawayBody) {
+        val response = client.post(BASE + "/chat/giveaway") {
+            header(HttpHeaders.Authorization, "Bearer " + token)
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+        check(response)
+    }
+
+    suspend fun claim(token: String, id: Long) {
+        val response = client.post(BASE + "/chat/giveaway/" + id + "/claim") {
+            header(HttpHeaders.Authorization, "Bearer " + token)
+        }
+        check(response)
+    }
+
+    suspend fun claimers(token: String, id: Long): List<ChatClaimer> {
+        val response = client.get(BASE + "/chat/giveaway/" + id + "/claims") {
+            header(HttpHeaders.Authorization, "Bearer " + token)
+        }
+        check(response)
+        return response.body<ChatClaimers>().items
     }
 
     // Berjalan sampai sambungan ditutup server atau dibatalkan.

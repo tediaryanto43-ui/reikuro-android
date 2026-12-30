@@ -215,6 +215,9 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
     var historyId by remember { mutableStateOf<Long?>(null) }
     var reactFor by remember { mutableStateOf<ChatMessage?>(null) }
     var freshId by remember { mutableLongStateOf(0L) }
+    var giftOpen by remember { mutableStateOf(false) }
+    var claiming by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var claimersFor by remember { mutableStateOf<Long?>(null) }
 
     fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 
@@ -227,7 +230,7 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
                 messages = (messages + m).sortedBy { it.id }
             }
             "update" -> if (m != null) {
-                messages = messages.map { if (it.id == m.id) m.copy(myReaction = it.myReaction) else it }
+                messages = messages.map { if (it.id == m.id) m.copy(myReaction = it.myReaction, myClaim = it.myClaim) else it }
                 if (pinned?.id == m.id) pinned = m
             }
             "pin" -> scope.launch {
@@ -266,6 +269,24 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
             } catch (x: Exception) {
                 toast(pesanGalat(x))
             }
+        }
+    }
+
+    fun claim(m: ChatMessage) {
+        val g = m.giveaway ?: return
+        if (g.id in claiming) return
+        claiming = claiming + g.id
+        scope.launch {
+            try {
+                authGate.call { token -> ChatApi.claim(token, g.id) }
+                messages = messages.map { if (it.id == m.id) it.copy(myClaim = true) else it }
+                toast("Premium " + g.days + " hari masuk ke akunmu")
+            } catch (x: CancellationException) {
+                throw x
+            } catch (x: Exception) {
+                toast(pesanGalat(x))
+            }
+            claiming = claiming - g.id
         }
     }
 
@@ -345,6 +366,11 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
             onModerate = if (developer) { { menuFor = null; modFor = m } } else null,
         )
     }
+
+    if (giftOpen) {
+        ChatGiveawaySheet(authGate, onDismiss = { giftOpen = false }, onSent = { giftOpen = false; toast("Giveaway dibagikan") })
+    }
+    claimersFor?.let { id -> ChatClaimersDialog(authGate, id) { claimersFor = null } }
 
     reportFor?.let { target ->
         ChatReportDialog(onDismiss = { reportFor = null }) { reason ->
@@ -517,6 +543,9 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
                             }
                         },
                         onReactions = { reactFor = m },
+                        claiming = m.giveaway?.let { it.id in claiming } == true,
+                        onClaim = { claim(m) },
+                        onClaimers = { claimersFor = m.giveaway?.id },
                     )
                 }
             }
@@ -547,9 +576,14 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
                 Row(
                     Modifier.weight(1f).clip(RoundedCornerShape(26.dp)).background(BlueTheme.Panel)
                         .border(1.dp, BlueTheme.Electric.copy(alpha = 0.5f), RoundedCornerShape(26.dp))
-                        .padding(start = 16.dp, end = 6.dp),
+                        .padding(start = 6.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    ChatGiftButton {
+                        emoji = false
+                        focus.clearFocus()
+                        giftOpen = true
+                    }
                     Box(Modifier.weight(1f).padding(vertical = 14.dp)) {
                         if (text.isEmpty()) Text("ketik.....", color = BlueTheme.Soft, fontSize = 15.sp)
                         BasicTextField(
