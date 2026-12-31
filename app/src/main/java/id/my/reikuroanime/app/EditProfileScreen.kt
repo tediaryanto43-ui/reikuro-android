@@ -298,7 +298,7 @@ fun EditProfileScreen(
                     EpLine()
                     EpRow("Plat gelar custom", "Segera hadir", enabled = false) {}
                     EpLine()
-                    EpRow("Dekorasi Profil dll", "Buka") { showDecoration = true }
+                    EpRow("Koleksi Saya", "Buka") { showDecoration = true }
                 }
                 Spacer(Modifier.height(8.dp))
             val source = remember { MutableInteractionSource() }

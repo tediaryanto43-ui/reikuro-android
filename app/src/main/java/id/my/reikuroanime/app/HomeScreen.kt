@@ -125,6 +125,7 @@ fun HomeScreen(
     var showSearch by rememberSaveable { mutableStateOf(false) }
     var showChat by rememberSaveable { mutableStateOf(false) }
     var editOpen by remember { mutableStateOf(false) }
+    var showStore by rememberSaveable { mutableStateOf(false) }
     var reloadKey by remember { mutableStateOf(0) }
     var state by remember { mutableStateOf<HomeState>(HomeState.Loading) }
     var account by remember { mutableStateOf<Account?>(null) }
@@ -160,7 +161,7 @@ fun HomeScreen(
     LaunchedEffect(Unit) { prefetchBackground(appContext, authGate) }
 
     // Border dan efek nama milik sendiri.
-    LaunchedEffect(reloadKey, tab) {
+    LaunchedEffect(reloadKey, tab, showStore) {
         if (tab == 0 || tab == 4) MyDecor.refresh(authGate)
     }
 
@@ -179,8 +180,10 @@ fun HomeScreen(
     val haze = rememberHazeState()
     ChatEntry.authGate = authGate
     ChatEntry.open = { showChat = true }
-    ExitGuard(atHome = tab == 0 && !showChat && !showSearch && !showHistory) {
-        if (showChat) showChat = false
+    StoreNav.open = { showStore = true }
+    ExitGuard(atHome = tab == 0 && !showChat && !showSearch && !showHistory && !showStore) {
+        if (showStore) showStore = false
+        else if (showChat) showChat = false
         else if (showSearch) showSearch = false
         else if (showHistory) showHistory = false
         else tab = 0
@@ -197,7 +200,9 @@ fun HomeScreen(
             .background(HomeBg)
     ) {
         Box(Modifier.fillMaxSize().then(if (LiteMode.on) Modifier else Modifier.hazeSource(haze)).background(HomeBg)) {
-        if (showChat) {
+        if (showStore) {
+            DecorationScreen(authGate = authGate, onBack = { showStore = false }, startStore = true)
+        } else if (showChat) {
             ChatScreen(authGate = authGate, onBack = { showChat = false })
         } else if (showSearch) {
             SearchScreen(authGate = authGate, onOpenAnime = onOpenAnime, onBack = { showSearch = false })
@@ -244,7 +249,7 @@ fun HomeScreen(
             )
         }
         }
-        if (!showHistory && !showSearch && !showChat && !(tab == 4 && editOpen)) Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+        if (!showStore && !showHistory && !showSearch && !showChat && !(tab == 4 && editOpen)) Box(modifier = Modifier.align(Alignment.BottomCenter)) {
             HomeBottomBar(
                 selected = tab,
                 haze = haze,

@@ -390,7 +390,7 @@ private fun PfContent(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PfMenuCard(Modifier.weight(1f), 7, "Mini Game", true, onSoon)
                 PfMenuCard(Modifier.weight(1f), 8, "Marga", true, onSoon)
-                PfMenuCard(Modifier.weight(1f), 5, "Shop", true, onSoon)
+                PfMenuCard(Modifier.weight(1f), 5, "Store", false, StoreNav.open)
             }
             PfWideRow("Pusat Bantuan") { onOpenDialog("help") }
             PfWideRow("Kebijakan Privasi") { onOpenDialog("privacy") }
