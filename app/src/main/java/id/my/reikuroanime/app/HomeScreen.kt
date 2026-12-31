@@ -179,6 +179,12 @@ fun HomeScreen(
     val haze = rememberHazeState()
     ChatEntry.authGate = authGate
     ChatEntry.open = { showChat = true }
+    ExitGuard(atHome = tab == 0 && !showChat && !showSearch && !showHistory) {
+        if (showChat) showChat = false
+        else if (showSearch) showSearch = false
+        else if (showHistory) showHistory = false
+        else tab = 0
+    }
     val acc = account
     val name = acc?.displayName?.takeIf { it.isNotBlank() }
         ?: acc?.email?.substringBefore("@")

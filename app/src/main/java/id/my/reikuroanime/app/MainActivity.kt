@@ -255,6 +255,7 @@ fun AppRoot() {
                 NewAnimeScreen(newGridState, onOpen = { openSlug = it })
             }
             if (showSettings) {
+                androidx.activity.compose.BackHandler { showSettings = false }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
