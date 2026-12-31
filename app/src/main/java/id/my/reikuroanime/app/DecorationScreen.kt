@@ -367,7 +367,7 @@ fun DecorationScreen(authGate: AuthGate, onBack: () -> Unit, startStore: Boolean
         all.firstOrNull { it.code == opened }?.let { item ->
             Box(Modifier.fillMaxSize().background(Color(0xB3000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { opened = null })
             Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.82f)
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().statusBarsPadding().padding(top = 48.dp)
                     .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                     .background(StSurface)
                     .pointerInput(Unit) { detectTapGestures { } }
