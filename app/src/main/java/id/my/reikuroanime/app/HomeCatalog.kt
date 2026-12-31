@@ -156,7 +156,7 @@ internal fun PosterScrim() {
 }
 
 @Composable
-internal fun TrendingRow(list: List<AnimeSummary>, onOpen: (String) -> Unit) {
+internal fun TrendingRow(list: List<WeekAnime>, onOpen: (String) -> Unit) {
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         itemsIndexed(list) { index, anime ->
             Column(Modifier.width(124.dp).clickable { onOpen(anime.slug) }) {

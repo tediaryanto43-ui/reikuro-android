@@ -53,7 +53,7 @@ import kotlinx.coroutines.coroutineScope
 private class HomeData(
     val featured: List<AnimeSummary>,
     val popular: List<PopularAnime>,
-    val trending: List<AnimeSummary>,
+    val trending: List<WeekAnime>,
     val newest: List<AnimeSummary>,
     val latest: List<LatestEpisode>,
     val resume: List<WatchItem>,
@@ -88,12 +88,21 @@ private suspend fun loadHome(authGate: AuthGate): HomeData = coroutineScope {
             emptyList<WatchItem>()
         }
     }
+    val weekTop = async {
+        try {
+            PopularWeekApi.get().take(10)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList<WeekAnime>()
+        }
+    }
     val items = popular.await().items
     val featured = items.filter { it.isFeatured }.ifEmpty { items }.take(5)
     HomeData(
         featured = featured,
         popular = popularNow.await(),
-        trending = items.take(5),
+        trending = weekTop.await(),
         newest = newest.await().items,
         latest = latest.await(),
         resume = resume.await(),
@@ -373,7 +382,7 @@ private fun HomeList(
             item { PopularSection(data.popular, onOpenAnime) }
         }
         if (data.trending.isNotEmpty()) {
-            item { CatalogHeader(HomeCatalogSections.Week, onSoon) }
+            item { CatalogHeader(HomeCatalogSections.Week, { PopularWeek.open = true }) }
             item { TrendingRow(data.trending, onOpenAnime) }
         }
         if (data.newest.isNotEmpty()) {
