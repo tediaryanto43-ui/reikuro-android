@@ -2,6 +2,7 @@ package id.my.reikuroanime.app
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -11,10 +12,10 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -150,7 +152,66 @@ private fun StoreTabs(tab: String, labels: List<String>, onSelect: (String) -> U
     }
 }
 
+private val Tiers = listOf("common", "epic", "legendary")
+
+// Kartu kecil: pratinjau, nama, lalu harga atau status. Beli dan pakai lewat popup.
+@Composable
+private fun StoreCard(
+    item: DecorationItem,
+    avatarUrl: String?,
+    displayName: String,
+    store: Boolean,
+    order: Int,
+    intro: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    val appear = remember { Animatable(if (intro) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (appear.value < 1f) {
+            delay(order * 45L)
+            appear.animateTo(1f, tween(260))
+        }
+    }
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val press by animateFloatAsState(if (pressed && !LiteMode.on) 0.95f else 1f, label = "press")
+    Column(
+        modifier
+            .graphicsLayer {
+                alpha = appear.value
+                translationY = (1f - appear.value) * 18.dp.toPx()
+                scaleX = press
+                scaleY = press
+            }
+            .stGlass(14.dp, line = if (item.equipped) StCyan else StLine)
+            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .padding(8.dp)
+    ) {
+        Box(Modifier.fillMaxWidth().height(84.dp).clipToBounds(), contentAlignment = Alignment.Center) {
+            if (item.category == "border") BorderAvatar(item.code, avatarUrl, 56.dp)
+            if (item.category == "name") NameText(item.code, displayName, 14.sp)
+            if (item.category == "entrance") EntranceThumb(item.code)
+        }
+        Text(item.name, color = StIce, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+        Row(
+            Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp))
+                .background(if (item.owned) StCyan.copy(alpha = 0.14f) else StGold.copy(alpha = 0.14f))
+                .height(22.dp).padding(horizontal = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (item.owned) {
+                Text(if (!store && item.equipped) "Dipakai" else "Di Koleksi", color = StCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            } else {
+                StoreCoin(14.dp)
+                Text(" " + item.price, color = StGold, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        }
+    }
+}
+
 // Halaman Reikuro Store dan Koleksi Saya memakai data yang sama.
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DecorationScreen(authGate: AuthGate, onBack: () -> Unit, startStore: Boolean = false) {
     val context = LocalContext.current
@@ -169,11 +230,45 @@ fun DecorationScreen(authGate: AuthGate, onBack: () -> Unit, startStore: Boolean
     var confirm by remember { mutableStateOf<DecorationItem?>(null) }
     var bought by remember { mutableStateOf<String?>(null) }
 
+    var expanded by remember { mutableStateOf<String?>(null) }
+    var intro by remember { mutableStateOf(!LiteMode.on) }
+    var leaving by remember { mutableStateOf(false) }
+    val page = remember { Animatable(if (LiteMode.on) 1f else 0f) }
+    val sheet = remember { Animatable(0f) }
+    var sheetCode by remember { mutableStateOf<String?>(null) }
+    var drag by remember { mutableStateOf(0f) }
+
+    LaunchedEffect(Unit) { page.animateTo(1f, tween(280, easing = FastOutSlowInEasing)) }
+    LaunchedEffect(data != null) {
+        if (data != null) {
+            delay(900)
+            intro = false
+        }
+    }
+    LaunchedEffect(opened) {
+        if (opened != null) {
+            sheetCode = opened
+            drag = 0f
+            if (LiteMode.on) sheet.snapTo(1f) else sheet.animateTo(1f, tween(300, easing = FastOutSlowInEasing))
+        } else {
+            if (LiteMode.on) sheet.snapTo(0f) else sheet.animateTo(0f, tween(220))
+            sheetCode = null
+        }
+    }
+
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
     fun back() {
         if (opened != null) opened = null
+        else if (expanded != null) expanded = null
         else if (store != startStore) store = startStore
-        else onBack()
+        else if (LiteMode.on) onBack()
+        else if (!leaving) {
+            leaving = true
+            scope.launch {
+                page.animateTo(0f, tween(200))
+                onBack()
+            }
+        }
     }
 
     BackHandler { back() }
@@ -238,7 +333,14 @@ fun DecorationScreen(authGate: AuthGate, onBack: () -> Unit, startStore: Boolean
         else if (!item.equipped) act("Dipasang") { DecorationApi.equip(it, item.category, item.code) }
     }
 
-    Box(Modifier.fillMaxSize().background(StBg).pointerInput(Unit) { detectTapGestures { } }) {
+    Box(
+        Modifier.fillMaxSize()
+            .graphicsLayer {
+                alpha = page.value
+                translationX = (1f - page.value) * size.width * 0.15f
+            }
+            .background(StBg).pointerInput(Unit) { detectTapGestures { } }
+    ) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 StoreBack { back() }
@@ -255,7 +357,7 @@ fun DecorationScreen(authGate: AuthGate, onBack: () -> Unit, startStore: Boolean
                     }
                 } else {
                     Text("Koleksi Saya", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                    StoreButton("Store", Modifier, primary = true) { store = true; filter = "" }
+                    StoreButton("Store", Modifier, primary = true) { store = true; filter = ""; expanded = null }
                 }
             }
 
@@ -269,25 +371,23 @@ fun DecorationScreen(authGate: AuthGate, onBack: () -> Unit, startStore: Boolean
                     }
                 }
             } else {
-                LazyVerticalGrid(
+                LazyColumn(
                     overscrollEffect = rememberElasticOverscroll(),
-                    columns = GridCells.Fixed(2),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = 12.dp, end = 12.dp, top = 4.dp,
                         bottom = 24.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                     ),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
+                    item {
                         if (store) {
                             Column(Modifier.fillMaxWidth().stGlass(18.dp, line = StCyan.copy(alpha = 0.45f)).padding(12.dp)) {
                                 Text("STORE RESMI", color = StCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.stGlass(10.dp, line = StCyan.copy(alpha = 0.5f)).padding(horizontal = 14.dp, vertical = 8.dp))
                                 Spacer(Modifier.height(16.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                     StoreButton("+  Top Up Coin", Modifier.weight(1f), primary = true, onClick = soon)
-                                    StoreButton("Koleksi Saya", Modifier.weight(1f), primary = false) { store = false; filter = "" }
+                                    StoreButton("Koleksi Saya", Modifier.weight(1f), primary = false) { store = false; filter = ""; expanded = null }
                                 }
                             }
                         } else {
@@ -307,75 +407,104 @@ fun DecorationScreen(authGate: AuthGate, onBack: () -> Unit, startStore: Boolean
                             }
                         }
                     }
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        StoreTabs(tab, DecorTabs.map { (key, label) ->
-                            if (store) label else (if (key == "entrance") "Animasi" else if (key == "name") "Efek" else "Border") + " " + all.count { it.category == key && it.owned }
-                        }) { tab = it; filter = "" }
-                    }
-                    if (filters.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            filters.forEach { f ->
-                                Text(
-                                    if (f.isEmpty()) "Semua" else f.replaceFirstChar { it.uppercase() },
-                                    color = if (filter == f) Color.White else StSoft, fontSize = 12.sp,
-                                    modifier = Modifier.stGlass(14.dp, line = if (filter == f) StCyan else StLine)
-                                        .clickable { filter = f }.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
+                    stickyHeader {
+                        Column(Modifier.fillMaxWidth().background(StBg).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            StoreTabs(tab, DecorTabs.map { (key, label) ->
+                                if (store) label else (if (key == "entrance") "Animasi" else if (key == "name") "Efek" else "Border") + " " + all.count { it.category == key && it.owned }
+                            }) { tab = it; filter = ""; expanded = null }
+                            if (filters.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                filters.forEach { f ->
+                                    Text(
+                                        if (f.isEmpty()) "Semua" else f.replaceFirstChar { it.uppercase() },
+                                        color = if (filter == f) Color.White else StSoft, fontSize = 12.sp,
+                                        modifier = Modifier.stGlass(14.dp, line = if (filter == f) StCyan else StLine)
+                                            .clickable { filter = f; expanded = null }.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
                             }
                         }
                     }
-                    if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                    if (shown.isEmpty()) item {
                         Column(Modifier.fillMaxWidth().stGlass(18.dp).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(if (store) "Belum ada produk" else "Belum ada dekorasi di Koleksi", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                             if (!store) {
                                 Text("Dapatkan dekorasi di Reikuro Store.", color = StSoft, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 10.dp))
-                                StoreButton("Jelajahi Store", Modifier, primary = true) { store = true }
+                                StoreButton("Jelajahi Store", Modifier, primary = true) { store = true; filter = ""; expanded = null }
                             }
                         }
                     }
-                    items(shown, key = { it.code }) { item ->
-                        Column(
-                            Modifier.stGlass(16.dp, line = if (item.equipped) StCyan else StLine)
-                                .clickable { opened = item.code }.padding(10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Box(Modifier.fillMaxWidth().height(96.dp), contentAlignment = Alignment.Center) {
-                                if (tab == "border") BorderAvatar(item.code, profile?.avatarUrl, 60.dp)
-                                if (tab == "name") NameText(item.code, profile?.displayName ?: "", 18.sp)
-                                if (tab == "entrance") EntranceThumb(item.code)
-                            }
-                            Text(item.name, color = StIce, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(item.rarity.uppercase(), color = StSoft, fontSize = 10.sp)
-                            Row(Modifier.padding(vertical = 6.dp).height(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (item.owned) {
-                                    Text("Dimiliki", color = StCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    val groups = shown.groupBy { it.rarity.lowercase() }
+                        .toList().sortedBy { (tier, _) -> Tiers.indexOf(tier).let { if (it < 0) Tiers.size else it } }
+                    groups.forEachIndexed { section, (tier, list) ->
+                        item(key = tab + "-" + tier) {
+                            val full = expanded == tier
+                            Column(Modifier.fillMaxWidth().animateContentSize(if (LiteMode.on) snap() else tween(260))) {
+                                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.width(3.dp).height(16.dp).clip(RoundedCornerShape(2.dp)).background(StCyan))
+                                    Text(tier.replaceFirstChar { it.uppercase() }, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
+                                    Text(list.size.toString(), color = StSoft, fontSize = 11.sp, modifier = Modifier.stGlass(8.dp).padding(horizontal = 7.dp, vertical = 2.dp))
+                                    Spacer(Modifier.weight(1f))
+                                    if (list.size > 3) Text(
+                                        if (full) "Tutup" else "Semua >", color = StCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { expanded = if (full) null else tier }.padding(6.dp)
+                                    )
+                                }
+                                val name = profile?.displayName ?: ""
+                                if (full) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        list.chunked(3).forEach { row ->
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                row.forEach { item ->
+                                                    StoreCard(item, profile?.avatarUrl, name, store, 0, false, Modifier.weight(1f)) { opened = item.code }
+                                                }
+                                                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                                            }
+                                        }
+                                    }
                                 } else {
-                                    StoreCoin(16.dp)
-                                    Text(" " + item.price, color = StGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        list.forEachIndexed { i, item ->
+                                            key(item.code) {
+                                                StoreCard(item, profile?.avatarUrl, name, store, section * 2 + minOf(i, 3), intro, Modifier.width(112.dp)) { opened = item.code }
+                                            }
+                                        }
+                                    }
                                 }
                             }
-                            StoreButton(
-                                if (!item.owned) "Beli" else if (item.equipped) "Dipakai" else "Pakai",
-                                Modifier.fillMaxWidth(), primary = true, enabled = !busy && !item.equipped
-                            ) { use(item) }
                         }
                     }
                 }
             }
         }
 
-        all.firstOrNull { it.code == opened }?.let { item ->
-            Box(Modifier.fillMaxSize().background(Color(0xB3000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { opened = null })
+        all.firstOrNull { it.code == sheetCode }?.let { item ->
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = sheet.value }.background(Color(0xB3000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { opened = null })
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().statusBarsPadding().padding(top = 48.dp)
+                    .graphicsLayer { translationY = (1f - sheet.value) * size.height + drag }
                     .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                     .background(StSurface)
                     .pointerInput(Unit) { detectTapGestures { } }
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
-                    .padding(16.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // Garis pegangan: tarik ke bawah untuk menutup.
+                Box(
+                    Modifier.fillMaxWidth().height(32.dp).pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onDragEnd = { if (drag > 80.dp.toPx()) opened = null else drag = 0f },
+                            onDragCancel = { drag = 0f }
+                        ) { change, amount ->
+                            change.consume()
+                            drag = (drag + amount).coerceAtLeast(0f)
+                        }
+                    },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(Modifier.width(44.dp).height(4.dp).clip(CircleShape).background(StOff))
+                }
                 Column(Modifier.fillMaxWidth().stGlass(18.dp).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     val nameCode = if (item.category == "name") item.code else worn("name")
                     val borderCode = if (item.category == "border") item.code else worn("border")
