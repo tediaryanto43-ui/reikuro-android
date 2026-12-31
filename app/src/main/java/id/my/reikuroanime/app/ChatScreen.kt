@@ -198,9 +198,9 @@ fun ChatBannerSlot() {
             Text("Global chat", color = BlueTheme.Electric, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             summary?.let {
                 Spacer(Modifier.width(6.dp))
-                Box(Modifier.size(5.dp).clip(CircleShape).background(ChatOnline))
+                Box(Modifier.size(5.dp).clip(CircleShape).background(if (it.online > 0) ChatOnline else BlueTheme.Soft))
                 Spacer(Modifier.width(3.dp))
-                Text(it.online.toString() + " online", color = ChatOnline, fontSize = 10.sp)
+                Text(it.online.toString() + " online", color = if (it.online > 0) ChatOnline else BlueTheme.Soft, fontSize = 10.sp)
             }
         }
     }
