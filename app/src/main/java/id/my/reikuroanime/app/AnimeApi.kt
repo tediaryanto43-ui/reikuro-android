@@ -36,6 +36,7 @@ data class AnimeSummary(
     val isFeatured: Boolean = false,
     val rating: Double? = null,
     val genres: List<Genre> = emptyList(),
+    val isNew: Boolean = false,
 )
 
 @Serializable

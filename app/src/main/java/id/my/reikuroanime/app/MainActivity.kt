@@ -113,6 +113,7 @@ fun AppRoot() {
     var watchMini by rememberSaveable { mutableStateOf(false) }
     var showNotif by rememberSaveable { mutableStateOf(false) }
     val weekListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val newGridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var unread by remember { mutableStateOf(0) }
     // Saklar Update Anime di Pengaturan: kalau mati, titik di lonceng beranda tidak tampil.
@@ -249,6 +250,9 @@ fun AppRoot() {
             )
             if (PopularWeek.open) {
                 PopularWeekScreen(weekListState, onBack = { PopularWeek.open = false }, onOpen = { openSlug = it })
+            }
+            if (NewAnime.open) {
+                NewAnimeScreen(newGridState, onOpen = { openSlug = it })
             }
             if (showSettings) {
                 Box(

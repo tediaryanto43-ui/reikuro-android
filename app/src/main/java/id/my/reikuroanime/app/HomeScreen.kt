@@ -68,7 +68,7 @@ private sealed interface HomeState {
 // Memuat semua bagian sekaligus. Continue Watching tidak wajib: kalau gagal, dianggap kosong.
 private suspend fun loadHome(authGate: AuthGate): HomeData = coroutineScope {
     val popular = async { AnimeApi.getAnimeList(limit = 20) }
-    val newest = async { AnimeApi.getAnimeList(limit = 12, sort = "newest") }
+    val newest = async { AnimeApi.getAnimeList(limit = 10, sort = "released") }
     val latest = async { AnimeApi.getLatestEpisodes(72) }
     val popularNow = async {
         try {
@@ -386,7 +386,7 @@ private fun HomeList(
             item { TrendingRow(data.trending, onOpenAnime) }
         }
         if (data.newest.isNotEmpty()) {
-            item { CatalogHeader(HomeCatalogSections.Newest, onSoon) }
+            item { CatalogHeader(HomeCatalogSections.Newest, { NewAnime.show() }) }
             item { NewArrivalsGrid(data.newest, onOpenAnime) }
         }
     }
