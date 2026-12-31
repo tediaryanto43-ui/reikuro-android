@@ -47,7 +47,7 @@ private val PopCard = BlueTheme.BgAlt
 internal fun PopularSection(list: List<PopularAnime>, onOpen: (String) -> Unit) {
     if (list.isEmpty()) return
     Column(modifier = Modifier.fillMaxWidth()) {
-        PopTitle()
+        CatalogHeader(HomeCatalogSections.Popular)
         PopFirstCard(list.first(), onOpen)
         val rest = list.drop(1).take(9)
         if (rest.isNotEmpty()) {
@@ -63,24 +63,6 @@ internal fun PopularSection(list: List<PopularAnime>, onOpen: (String) -> Unit) 
 }
 
 @Composable
-private fun PopTitle() {
-    Row(
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 26.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .width(4.dp)
-                .height(18.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(HomeGold)
-        )
-        Spacer(modifier = Modifier.width(10.dp))
-        Text("Popular Now", color = HomeGold, fontSize = 18.sp, fontWeight = FontWeight.Black)
-    }
-}
-
-@Composable
 private fun PopFirstCard(anime: PopularAnime, onOpen: (String) -> Unit) {
     Row(
         modifier = Modifier
@@ -92,13 +74,11 @@ private fun PopFirstCard(anime: PopularAnime, onOpen: (String) -> Unit) {
             .clickable { onOpen(anime.slug) }
             .padding(10.dp)
     ) {
-        RemoteImage(
-            anime.posterUrl,
-            Modifier
-                .width(118.dp)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(10.dp))
-        )
+        Box(Modifier.width(118.dp).fillMaxHeight().clip(RoundedCornerShape(10.dp))) {
+            RemoteImage(anime.posterUrl, Modifier.fillMaxSize())
+            PosterScrim()
+            anime.rating?.let { RatingBadge(it, Modifier.align(Alignment.TopEnd)) }
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -120,7 +100,6 @@ private fun PopFirstCard(anime: PopularAnime, onOpen: (String) -> Unit) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            anime.rating?.let { PopRating(it, 16) }
             anime.episodeCount?.let {
                 Text("$it Eps", color = HomeGold, fontSize = 16.sp, fontWeight = FontWeight.Black)
             }
@@ -145,11 +124,8 @@ private fun PopSmallCard(anime: PopularAnime, onOpen: (String) -> Unit) {
                     .background(PopCard)
             ) {
                 RemoteImage(anime.posterUrl, Modifier.fillMaxSize())
-                anime.rating?.let {
-                    Box(modifier = Modifier.align(Alignment.TopEnd).popChip()) {
-                        PopRating(it, 12)
-                    }
-                }
+                PosterScrim()
+                anime.rating?.let { RatingBadge(it, Modifier.align(Alignment.TopEnd)) }
                 anime.episodeCount?.let {
                     Box(modifier = Modifier.align(Alignment.BottomEnd).popChip()) {
                         Text("$it Eps", color = HomeGold, fontSize = 12.sp, fontWeight = FontWeight.Black)
@@ -179,10 +155,10 @@ private fun Modifier.popChip(): Modifier = this
 // Angka peringkat besar, tebal, miring, menimpa kiri bawah poster.
 @Composable
 private fun PopRankNumber(rank: Int, modifier: Modifier) {
-    Canvas(modifier = modifier.size(width = 64.dp, height = 62.dp)) {
+    Canvas(modifier = modifier.size(width = 36.dp, height = 38.dp)) {
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             color = HomeGold.toArgb()
-            textSize = 76.dp.toPx()
+            textSize = 40.dp.toPx()
             typeface = android.graphics.Typeface.create(
                 "sans-serif-condensed",
                 android.graphics.Typeface.BOLD_ITALIC
@@ -195,33 +171,3 @@ private fun PopRankNumber(rank: Int, modifier: Modifier) {
     }
 }
 
-@Composable
-private fun PopRating(rating: Double, textSize: Int) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        PopStar(textSize.dp)
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(
-            text = String.format(Locale.US, "%.2f", rating),
-            color = HomeGold,
-            fontSize = textSize.sp,
-            fontWeight = FontWeight.Black
-        )
-    }
-}
-
-@Composable
-private fun PopStar(iconSize: Dp) {
-    Canvas(modifier = Modifier.size(iconSize)) {
-        val center = size.width / 2f
-        val path = Path()
-        for (i in 0 until 10) {
-            val radius = if (i % 2 == 0) center else center * 0.45f
-            val angle = -PI / 2 + i * PI / 5
-            val x = center + radius * cos(angle).toFloat()
-            val y = center + radius * sin(angle).toFloat()
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        path.close()
-        drawPath(path, HomeGold)
-    }
-}

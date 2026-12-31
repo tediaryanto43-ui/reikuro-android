@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_resume">Terakhir Nonton</string>
+    <string name="home_history">Lihat History</string>
+    <string name="home_update">Anime Update</string>
+    <string name="home_popular">Populer Terbaru</string>
+    <string name="home_week">Populer Minggu Ini</string>
+    <string name="home_newest">Anime Baru</string>
+    <string name="home_see_all">Lihat Semua</string>
+    <string name="home_show_all">Tampilkan Semua</string>
+    <string name="home_show_less">Tampilkan Sedikit</string>
+    <string name="home_empty">Belum ada anime.</string>
+    <string name="home_retry">Coba lagi</string>
+</resources>

@@ -749,16 +749,7 @@ private fun NewUpdateCard(
                 .background(HomeCard)
         ) {
             RemoteImage(ep.anime.posterUrl ?: ep.thumbnailUrl, Modifier.fillMaxSize())
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color.Transparent, Color(0xCC000000)),
-                            startY = 200f
-                        )
-                    )
-            )
+            PosterScrim()
             if (fresh) {
                 Box(
                     modifier = Modifier
@@ -776,24 +767,7 @@ private fun NewUpdateCard(
                 }
             }
             if (rating != null) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .clip(RoundedCornerShape(bottomStart = 10.dp))
-                        .background(Color(0x99000000))
-                        .padding(horizontal = 6.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    StarIcon(HomeGold, 12.dp)
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Text(
-                        text = String.format(Locale.US, "%.2f", rating),
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1
-                    )
-                }
+                RatingBadge(rating, Modifier.align(Alignment.TopEnd))
             }
             Text(
                 text = "Eps " + ep.number,
@@ -904,106 +878,6 @@ internal fun PopularRow(list: List<AnimeSummary>, onOpen: (String) -> Unit) {
                             fontSize = 11.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-// Trending This Week: poster dengan nomor peringkat besar berwarna emas.
-@Composable
-internal fun TrendingRow(list: List<AnimeSummary>, onOpen: (String) -> Unit) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        itemsIndexed(list) { index, anime ->
-            Column(
-                modifier = Modifier
-                    .width(124.dp)
-                    .clickable { onOpen(anime.slug) }
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(176.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(HomeCard)
-                ) {
-                    RemoteImage(anime.posterUrl, Modifier.fillMaxSize())
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color.Transparent, Color(0xCC000000))
-                                )
-                            )
-                    )
-                    Text(
-                        text = "" + (index + 1),
-                        color = HomeGold,
-                        fontSize = 54.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(start = 10.dp, bottom = 2.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = anime.title,
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    lineHeight = 15.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
-// New Arrivals: kartu landscape dalam dua baris, bisa digeser ke samping.
-@Composable
-internal fun NewArrivalsGrid(list: List<AnimeSummary>, onOpen: (String) -> Unit) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        items(list.chunked(2)) { pair ->
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                pair.forEach { anime ->
-                    Box(
-                        modifier = Modifier
-                            .width(200.dp)
-                            .height(112.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(HomeCard)
-                            .clickable { onOpen(anime.slug) }
-                    ) {
-                        RemoteImage(anime.posterUrl, Modifier.fillMaxSize())
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(Color(0x22000000), Color(0xE6000000))
-                                    )
-                                )
-                        )
-                        Text(
-                            text = anime.title,
-                            color = Color.White,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(start = 10.dp, end = 10.dp, bottom = 10.dp)
                         )
                     }
                 }

@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import android.widget.Toast
+import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -295,7 +298,7 @@ private fun HomeContent(
                             contentColor = BlueTheme.Text
                         )
                     ) {
-                        Text("Coba lagi")
+                        Text(stringResource(R.string.home_retry))
                     }
                 }
             }
@@ -320,7 +323,7 @@ private fun HomeList(
     if (empty) {
         Box(modifier = Modifier.statusBarsPadding()) { header() }
         Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
-            Text(text = "Belum ada anime.", color = BlueTheme.Soft, fontSize = 14.sp)
+            Text(text = stringResource(R.string.home_empty), color = BlueTheme.Soft, fontSize = 14.sp)
         }
         return
     }
@@ -336,18 +339,18 @@ private fun HomeList(
     LazyColumn(overscrollEffect = rememberElasticOverscroll(), 
         state = homeListState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 112.dp)
+        contentPadding = PaddingValues(bottom = 112.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
     ) {
         item { HomeHero(data.featured, heroPager, onOpenAnime, header) }
         item { ChatBannerSlot() }
         if (data.resume.isNotEmpty()) {
-            item { SectionTitle("Continue Watching", onOpenHistory, "Lihat Lainnya") }
+            item { CatalogHeader(HomeCatalogSections.Resume, onOpenHistory) }
             item { ContinueRow(data.resume, onOpenAnime) }
         }
         if (data.latest.isNotEmpty()) {
             val cols = 3
             val shown = if (showAll) data.latest else data.latest.take(12)
-            item { SectionTitle("New Update Anime", onOpenSchedule, "Lihat Jadwal") }
+            item { CatalogHeader(HomeCatalogSections.Update, onOpenSchedule) }
             items(shown.chunked(cols)) { rowItems ->
                 NewEpisodeRow(rowItems, cols, onOpenAnime)
             }
@@ -361,7 +364,7 @@ private fun HomeList(
                         border = androidx.compose.foundation.BorderStroke(1.dp, HomeGold),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = HomeGold)
                     ) {
-                        Text(if (showAll) "Tampilkan Sedikit" else "Tampilkan Semua")
+                        Text(stringResource(if (showAll) R.string.home_show_less else R.string.home_show_all))
                     }
                 }
             }
@@ -370,11 +373,11 @@ private fun HomeList(
             item { PopularSection(data.popular, onOpenAnime) }
         }
         if (data.trending.isNotEmpty()) {
-            item { SectionTitle("Trending This Week", onSoon) }
+            item { CatalogHeader(HomeCatalogSections.Week, onSoon) }
             item { TrendingRow(data.trending, onOpenAnime) }
         }
         if (data.newest.isNotEmpty()) {
-            item { SectionTitle("New Arrivals", onSoon) }
+            item { CatalogHeader(HomeCatalogSections.Newest, onSoon) }
             item { NewArrivalsGrid(data.newest, onOpenAnime) }
         }
     }
