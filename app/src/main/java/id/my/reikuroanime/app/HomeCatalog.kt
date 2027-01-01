@@ -139,7 +139,7 @@ internal fun RatingBadge(rating: Double, modifier: Modifier = Modifier, pad: and
             drawPath(p, BlueTheme.Gold)
         }
         Spacer(Modifier.width(3.dp))
-        Text(String.format(Locale.US, "%.2f", rating), color = BlueTheme.Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text(String.format(Locale.US, "%.2f", rating), color = androidx.compose.ui.graphics.Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

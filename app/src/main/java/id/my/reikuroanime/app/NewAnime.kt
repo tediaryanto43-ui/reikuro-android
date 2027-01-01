@@ -211,7 +211,7 @@ private fun CornerRating(rating: Double, modifier: Modifier) {
                 if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
             }
             p.close()
-            drawPath(p, Color(0xFFFACC15))
+            drawPath(p, BlueTheme.Gold)
         }
         Spacer(Modifier.width(3.dp))
         Text(String.format(Locale.US, "%.2f", rating), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)

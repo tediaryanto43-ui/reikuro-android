@@ -759,8 +759,24 @@ private fun upAgo(iso: String): String {
 @Composable
 private fun UpTag(icon: String, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        RkIcon(icon, Modifier.size(14.dp))
-        Text(text, color = BlueTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        if (icon == "star") {
+            androidx.compose.foundation.Canvas(Modifier.size(14.dp)) {
+                val c = size.width / 2f
+                val p = androidx.compose.ui.graphics.Path()
+                for (i in 0 until 10) {
+                    val r = if (i % 2 == 0) c else c * 0.45f
+                    val a = -Math.PI / 2 + i * Math.PI / 5
+                    val x = c + r * kotlin.math.cos(a).toFloat()
+                    val y = c + r * kotlin.math.sin(a).toFloat()
+                    if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+                }
+                p.close()
+                drawPath(p, BlueTheme.Gold)
+            }
+        } else {
+            RkIcon(icon, Modifier.size(14.dp))
+        }
+        Text(text, color = if (icon == "star") androidx.compose.ui.graphics.Color.White else BlueTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 

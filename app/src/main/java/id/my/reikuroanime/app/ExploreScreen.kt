@@ -384,7 +384,7 @@ private fun ExStarText(rating: Double) {
             drawPath(path, BlueTheme.Gold)
         }
         Spacer(modifier = Modifier.width(3.dp))
-        Text(exRating(rating), color = BlueTheme.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(exRating(rating), color = androidx.compose.ui.graphics.Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 

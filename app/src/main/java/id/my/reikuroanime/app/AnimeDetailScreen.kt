@@ -744,7 +744,7 @@ private fun RatingChip(rating: Double) {
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = String.format(java.util.Locale.US, "%.1f", rating),
-            color = BlueTheme.Gold,
+            color = androidx.compose.ui.graphics.Color.White,
             fontSize = 14.sp
         )
     }

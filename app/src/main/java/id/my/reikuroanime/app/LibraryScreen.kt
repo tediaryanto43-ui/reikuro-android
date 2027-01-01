@@ -129,7 +129,7 @@ private fun LibCard(entry: BookmarkEntry, modifier: Modifier, onOpen: (String) -
             }
             if (rating != null) {
                 LibBadge(Modifier.align(Alignment.TopEnd).padding(5.dp)) {
-                    LibStar(LibGold, 10.dp)
+                    LibStar(BlueTheme.Gold, 10.dp)
                     Spacer(modifier = Modifier.width(2.dp))
                     Text(String.format(Locale.US, "%.2f", rating), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
