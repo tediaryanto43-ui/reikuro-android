@@ -75,7 +75,7 @@ import kotlin.math.sin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-private val DetailBg = Color(0xFF000000)
+private val DetailBg = Color(0xFF050B16)
 private val CardBg = Color(0xFF0A2E63)
 private val ChipBg = Color(0xFF163A5F)
 private val SoftText = Color(0xFF9AAAC0)

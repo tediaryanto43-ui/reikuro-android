@@ -1,5 +1,12 @@
 package id.my.reikuroanime.app
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -61,8 +68,12 @@ import kotlinx.coroutines.CancellationException
 private val ExBg = BlueTheme.Bg
 private val ExCard = BlueTheme.Panel
 private val ExChip = BlueTheme.Deep
-private val ExGold = BlueTheme.Electric
-private val ExInk = Color.White
+private val ExAccent = Color(0xFF00D9FF)
+private val ExGold = ExAccent
+private val ExInk = Color(0xFF050B16)
+private val ExText = BlueTheme.Ice
+private val ExIdle = Color(0xFF5F7391)
+private val ExGlass = Brush.verticalGradient(listOf(Color(0xCC0A2E63), Color(0xCC071B38)))
 private val ExSoft = BlueTheme.Soft
 
 private fun exEps(a: ExploreAnime): Int? =
@@ -132,7 +143,7 @@ fun ExploreScreen(onOpenAnime: (String) -> Unit) {
     Column(modifier = Modifier.fillMaxSize().background(ExBg).statusBarsPadding()) {
         Text(
             text = "Explore",
-            color = Color.White,
+            color = ExText,
             fontSize = 24.sp,
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 12.dp)
@@ -271,12 +282,19 @@ LazyColumn(overscrollEffect = rememberElasticOverscroll(),
 
 @Composable
 private fun ExFilterPill(label: String, active: Boolean, onClick: () -> Unit) {
-    val color = if (active) ExInk else Color.White
+    val spec = tween<Color>(if (LiteMode.on) 0 else 200)
+    val color by animateColorAsState(if (active) ExInk else ExText, spec, label = "pillInk")
+    val fill by animateColorAsState(if (active) ExAccent else Color.Transparent, spec, label = "pillFill")
+    val src = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
+            .bluePress(src)
+            .shadow(if (active && !LiteMode.on) 6.dp else 0.dp, CircleShape, ambientColor = ExAccent, spotColor = ExAccent)
             .clip(CircleShape)
-            .background(if (active) ExGold else ExChip)
-            .clickable(onClick = onClick)
+            .background(ExGlass)
+            .background(fill)
+            .border(1.dp, if (active) ExAccent else BlueTheme.Deep, CircleShape)
+            .clickable(src, LocalIndication.current, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -292,12 +310,14 @@ private fun ExFilterPill(label: String, active: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun ExModeButton(isGrid: Boolean, selected: Boolean, onClick: () -> Unit) {
-    val color = if (selected) ExGold else ExSoft
+    val color by animateColorAsState(if (selected) ExAccent else ExIdle, tween(if (LiteMode.on) 0 else 200), label = "mode")
+    val src = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
+            .bluePress(src)
             .clip(CircleShape)
             .background(if (selected) ExChip else Color.Transparent)
-            .clickable(onClick = onClick)
+            .clickable(src, LocalIndication.current, onClick = onClick)
             .padding(9.dp)
     ) {
         Canvas(modifier = Modifier.size(18.dp)) {
@@ -318,11 +338,13 @@ private fun ExModeButton(isGrid: Boolean, selected: Boolean, onClick: () -> Unit
 
 @Composable
 private fun ExButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val src = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
+            .bluePress(src)
             .clip(CircleShape)
-            .background(ExGold)
-            .clickable(onClick = onClick)
+            .background(ExAccent)
+            .clickable(src, LocalIndication.current, onClick = onClick)
             .padding(horizontal = 28.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -369,13 +391,15 @@ private fun ExStarText(rating: Double) {
 @Composable
 private fun ExGridCard(anime: ExploreAnime, modifier: Modifier, onOpen: (String) -> Unit) {
     val eps = exEps(anime)
-    Column(modifier = modifier.clickable { onOpen(anime.slug) }) {
+    val src = remember { MutableInteractionSource() }
+    Column(modifier = modifier.bluePress(src).clickable(src, LocalIndication.current) { onOpen(anime.slug) }) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
                 .clip(RoundedCornerShape(14.dp))
                 .background(ExCard)
+                .border(1.dp, BlueTheme.Deep, RoundedCornerShape(14.dp))
         ) {
             RemoteImage(anime.posterUrl, Modifier.fillMaxSize())
             Box(
@@ -413,7 +437,7 @@ private fun ExGridCard(anime: ExploreAnime, modifier: Modifier, onOpen: (String)
         }
         Text(
             anime.title,
-            color = Color.White,
+            color = ExText,
             fontSize = 13.sp,
             maxLines = 2,
             minLines = 2,
@@ -425,12 +449,15 @@ private fun ExGridCard(anime: ExploreAnime, modifier: Modifier, onOpen: (String)
 
 @Composable
 private fun ExListCard(anime: ExploreAnime, onOpen: (String) -> Unit) {
+    val src = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .bluePress(src)
             .clip(RoundedCornerShape(14.dp))
-            .background(ExCard)
-            .clickable { onOpen(anime.slug) }
+            .background(ExGlass)
+            .border(1.dp, BlueTheme.Deep, RoundedCornerShape(14.dp))
+            .clickable(src, LocalIndication.current) { onOpen(anime.slug) }
     ) {
         Box(
             modifier = Modifier
@@ -444,7 +471,7 @@ private fun ExListCard(anime: ExploreAnime, onOpen: (String) -> Unit) {
         Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp)) {
             Text(
                 anime.title,
-                color = Color.White,
+                color = ExText,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
@@ -490,6 +517,7 @@ private fun ExSheet(
 ) {
     var picked by remember { mutableStateOf(selected) }
     var search by remember { mutableStateOf("") }
+    var focused by remember { mutableStateOf(false) }
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -515,13 +543,14 @@ private fun ExSheet(
                 singleLine = true,
                 textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
                 cursorBrush = SolidColor(ExGold),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
                 decorationBox = { inner ->
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(CircleShape)
-                            .background(ExChip)
+                            .background(ExGlass)
+                            .border(1.dp, if (focused) ExAccent else BlueTheme.Deep, CircleShape)
                             .padding(horizontal = 16.dp, vertical = 11.dp)
                     ) {
                         if (search.isEmpty()) {
@@ -563,7 +592,7 @@ private fun ExSheet(
                             fontSize = 14.sp,
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(if (on) ExGold else ExChip)
+                                .background(if (on) ExAccent else ExChip)
                                 .clickable {
                                     picked = when {
                                         on -> picked - option.first

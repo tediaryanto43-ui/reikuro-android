@@ -83,7 +83,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val WsBg = Color(0xFF000000)
+private val WsBg = Color(0xFF050B16)
 private val WsCard = Color(0xFF0A2E63)
 private val WsSoft = Color(0xFF9AAAC0)
 private val WsDark = Color(0xFF111111)

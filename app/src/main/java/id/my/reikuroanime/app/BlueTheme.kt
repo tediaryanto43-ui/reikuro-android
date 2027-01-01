@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 
 // REIKURO FLAT: pusat warna dan permukaan
 object BlueTheme {
-    val Bg = Color(0xFF000000)
+    val Bg = Color(0xFF050B16)
     val BgAlt = Color(0xFF071B38)
     val Panel = Color(0xFF0A2E63)
     val Deep = Color(0xFF163A5F)

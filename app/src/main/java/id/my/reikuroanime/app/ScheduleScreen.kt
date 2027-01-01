@@ -1,5 +1,16 @@
 package id.my.reikuroanime.app
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,7 +66,10 @@ import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
 
 private val SchBg = BlueTheme.Bg
-private val SchGold = BlueTheme.Electric
+private val SchGold = Color(0xFF00D9FF)
+private val SchInk = Color(0xFF050B16)
+private val SchText = BlueTheme.Ice
+private val SchGlass = Brush.verticalGradient(listOf(Color(0xCC0A2E63), Color(0xCC071B38)))
 private val SchCard = BlueTheme.Panel
 private val SchSoft = BlueTheme.Soft
 private val SchLine = BlueTheme.Deep
@@ -122,20 +136,18 @@ private fun SchPlusMinus(color: Color, iconSize: androidx.compose.ui.unit.Dp) {
 
 @Composable
 private fun SchDayChip(day: SchDay, count: Int, selected: Boolean, today: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(33.dp)
+    val src = remember { MutableInteractionSource() }
     var m = Modifier
         .width(66.dp)
+        .bluePress(src)
         .clip(shape)
-    m = if (selected) {
-        m.background(SchGold)
-    } else if (today) {
-        m.border(1.5.dp, SchGold, shape)
-    } else {
-        m.border(1.dp, SchLine, shape)
+    if (!selected) {
+        m = m.background(SchCard.copy(alpha = 0.55f)).border(if (today) 1.5.dp else 1.dp, if (today) SchGold else SchLine, shape)
     }
-    val ink = if (selected) Color.White else Color.White
+    val ink = if (selected) SchInk else SchText
     Column(
-        modifier = m.clickable(onClick = onClick).padding(vertical = 10.dp),
+        modifier = m.clickable(src, LocalIndication.current, onClick = onClick).padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(day.label, color = if (selected) ink else SchGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -146,7 +158,7 @@ private fun SchDayChip(day: SchDay, count: Int, selected: Boolean, today: Boolea
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(if (selected) Color(0x33FFFFFF) else Color(0x332563EB))
+                        .background(if (selected) Color(0x33050B16) else Color(0x3300D9FF))
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text("Hari ini", color = if (selected) ink else SchGold, fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -166,6 +178,7 @@ private fun SchDayChip(day: SchDay, count: Int, selected: Boolean, today: Boolea
 @Composable
 private fun SchRow(entry: ScheduleEntry, aired: Boolean, onOpen: (String) -> Unit) {
     val badgeColor = if (aired) SchGreen else SchRed
+    val src = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -185,9 +198,13 @@ private fun SchRow(entry: ScheduleEntry, aired: Boolean, onOpen: (String) -> Uni
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .bluePress(src)
+                    .shadow(if (LiteMode.on) 0.dp else 4.dp, RoundedCornerShape(14.dp), ambientColor = SchGold, spotColor = SchGold)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(SchCard)
-                    .clickable { onOpen(entry.slug) }
+                    .background(SchInk)
+                    .background(SchGlass)
+                    .border(1.dp, SchLine, RoundedCornerShape(14.dp))
+                    .clickable(src, LocalIndication.current) { onOpen(entry.slug) }
                     .padding(8.dp)
             ) {
                 Box(
@@ -220,7 +237,7 @@ private fun SchRow(entry: ScheduleEntry, aired: Boolean, onOpen: (String) -> Uni
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = entry.title,
-                        color = Color.White,
+                        color = SchText,
                         fontSize = 14.sp,
                         lineHeight = 18.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -233,7 +250,7 @@ private fun SchRow(entry: ScheduleEntry, aired: Boolean, onOpen: (String) -> Uni
                         Row(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(Color(0x332563EB))
+                                .background(Color(0x2200D9FF))
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -278,17 +295,36 @@ fun ScheduleScreen(onOpenAnime: (String) -> Unit) {
     }
 
     val days = remember { schDays() }
+    val pos by animateFloatAsState(selected.toFloat(), tween(if (LiteMode.on) 0 else 250), label = "hari")
+    val fade = remember { Animatable(1f) }
+    LaunchedEffect(selected) {
+        if (!LiteMode.on) {
+            fade.snapTo(0.2f)
+            fade.animateTo(1f, tween(220))
+        }
+    }
     val now = schWib()
     val nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
 
     Column(modifier = Modifier.fillMaxSize().background(SchBg).statusBarsPadding()) {
-        Text(
-            text = "JADWAL ANIME",
-            color = Color.White,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp)
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Brush.horizontalGradient(listOf(Color(0x660A2E63), Color.Transparent)))
+                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Canvas(modifier = Modifier.size(20.dp)) {
+                val w = size.width
+                val sw = w * 0.09f
+                drawRoundRect(SchGold, Offset(sw, w * 0.16f), Size(w - sw * 2, w * 0.76f), CornerRadius(w * 0.16f), style = Stroke(sw))
+                drawLine(SchGold, Offset(sw, w * 0.4f), Offset(w - sw, w * 0.4f), sw)
+                drawLine(SchGold, Offset(w * 0.32f, w * 0.06f), Offset(w * 0.32f, w * 0.24f), sw, StrokeCap.Round)
+                drawLine(SchGold, Offset(w * 0.68f, w * 0.06f), Offset(w * 0.68f, w * 0.24f), sw, StrokeCap.Round)
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(text = "JADWAL ANIME", color = SchText, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+        }
         val list = items
         RefreshBox(refreshing = refreshing, onRefresh = { refreshing = true; reload += 1 }) {
 when {
@@ -304,7 +340,7 @@ when {
                         onClick = { reload += 1 },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = SchGold,
-                            contentColor = Color.White
+                            contentColor = SchInk
                         )
                     ) { Text("Coba lagi") }
                 }
@@ -328,7 +364,17 @@ when {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 16.dp),
+                                .padding(horizontal = 16.dp)
+                                .drawBehind {
+                                    val w = 66.dp.toPx()
+                                    val x = pos * (w + 8.dp.toPx())
+                                    val r = CornerRadius(w / 2f)
+                                    if (!LiteMode.on) {
+                                        val g = 3.dp.toPx()
+                                        drawRoundRect(SchGold.copy(alpha = 0.2f), Offset(x - g, -g), Size(w + g * 2, size.height + g * 2), CornerRadius(w / 2f + g))
+                                    }
+                                    drawRoundRect(SchGold, Offset(x, 0f), Size(w, size.height), r)
+                                },
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             days.forEachIndexed { i, d ->
@@ -342,7 +388,7 @@ when {
                             }
                         }
                         Spacer(modifier = Modifier.height(14.dp))
-                        Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(SchGold))
+                        Box(modifier = Modifier.fillMaxWidth().height(2.dp).background(SchLine))
                         Spacer(modifier = Modifier.height(12.dp))
                     }
                     if (shown.isEmpty()) {
@@ -359,7 +405,7 @@ when {
                         items(shown) { entry ->
                             val t = schMinutes(entry.airTime)
                             val aired = selected == 0 && t != null && nowMin >= t
-                            SchRow(entry, aired, onOpenAnime)
+                            Box(modifier = Modifier.graphicsLayer { alpha = fade.value }) { SchRow(entry, aired, onOpenAnime) }
                         }
                     }
                 }

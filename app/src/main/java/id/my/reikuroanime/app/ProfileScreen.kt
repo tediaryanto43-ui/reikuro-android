@@ -130,7 +130,7 @@ private val LocalPfBanner = androidx.compose.runtime.compositionLocalOf { PfBann
 private data class PfDecor(val border: String? = null, val name: String? = null)
 private val LocalPfDecor = androidx.compose.runtime.compositionLocalOf { PfDecor() }
 
-private val PfNavy = Color(0xFF000000)
+private val PfNavy = Color(0xFF050B16)
 private val PfBlue = Color(0xFF2563EB)
 private val PfCyan = Color(0xFF22C7E8)
 private val PfDim = Color(0xFF9AAAC0)
