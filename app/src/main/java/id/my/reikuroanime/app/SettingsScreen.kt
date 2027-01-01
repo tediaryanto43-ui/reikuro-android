@@ -140,7 +140,9 @@ fun SettingsScreen(
         if (sub != 0) sub = 0 else onBack()
     }
 
-    if (sub == 2) {
+    if (sub == 3) {
+        BlockedScreen(authGate = authGate, onBack = { sub = 0 })
+    } else if (sub == 2) {
         DeleteAccountScreen(authGate = authGate, onBack = { sub = 0 }, onDeleted = onLogout)
     } else if (sub == 1) {
         LinkedAccountScreen(authGate = authGate, onBack = { sub = 0 })
@@ -184,6 +186,13 @@ fun SettingsScreen(
                         title = "Akun Terhubung",
                         subtitle = null,
                         onClick = { sub = 1 }
+                    )
+                    RowDivider()
+                    SettingRow(
+                        kind = 9,
+                        title = "Akun diblokir",
+                        subtitle = null,
+                        onClick = { sub = 3 }
                     )
                 }
                 Spacer(modifier = Modifier.height(16.dp))
@@ -732,6 +741,10 @@ private fun SettingIcon(kind: Int, tint: Color) {
                     lineTo(w * 0.86f, h * 0.3f)
                 }
                 drawPath(v, tint, style = stroke)
+            }
+            9 -> {
+                drawCircle(color = tint, radius = w * 0.38f, center = Offset(w * 0.5f, h * 0.5f), style = stroke)
+                drawLine(color = tint, start = Offset(w * 0.23f, h * 0.23f), end = Offset(w * 0.77f, h * 0.77f), strokeWidth = sw, cap = StrokeCap.Round)
             }
             8 -> {
                 val p = Path().apply {
