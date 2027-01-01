@@ -218,7 +218,8 @@ internal fun HomeHeader(
     avatarUrl: String?,
     onSearch: () -> Unit,
     onBell: () -> Unit,
-    unread: Int = 0
+    unread: Int = 0,
+    onOpenProfile: () -> Unit = {}
 ) {
     Row(
         modifier = Modifier
@@ -226,6 +227,15 @@ internal fun HomeHeader(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Area profil: ketuk untuk membuka My Profil.
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(onClick = onOpenProfile)
+                .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
         val border = MyDecor.border
         if (border != null) DecorAvatar(border, avatarUrl, 40.dp, name, HomeGold)
         else Box(
@@ -252,14 +262,25 @@ internal fun HomeHeader(
         }
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = homeGreeting(), color = Color(0xCCFFFFFF), fontSize = 12.sp)
+            // Jarak kiri 8dp sama dengan jarak bawaan efek nama, supaya sejajar.
+            Text(text = homeGreeting(), color = Color(0xCCFFFFFF), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
+            val shortName = if (name.length > 8) name.take(8).trimEnd() + "..." else name
+            // Tinggi tetap supaya nama dengan dan tanpa efek tidak berbeda posisi.
+            val nameHeight = with(androidx.compose.ui.platform.LocalDensity.current) { 26.sp.toDp() } + 12.dp
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.weight(1f, fill = false)) { NameText(MyDecor.name, name, 16.sp) }
+                Box(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .height(nameHeight)
+                        .padding(horizontal = if (MyDecor.name == null) 8.dp else 0.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) { NameText(MyDecor.name, shortName, 17.sp) }
                 if (premium) {
                     Spacer(modifier = Modifier.width(6.dp))
                     PremiumBadge()
                 }
             }
+        }
         }
         Spacer(modifier = Modifier.width(8.dp))
         Row(

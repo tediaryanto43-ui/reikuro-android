@@ -127,6 +127,9 @@ fun HomeScreen(
     var editOpen by remember { mutableStateOf(false) }
     var showStore by rememberSaveable { mutableStateOf(false) }
     var reloadKey by remember { mutableStateOf(0) }
+    // My Profil yang dibuka dari header Home.
+    var myProfileId by remember { mutableStateOf(0) }
+    if (myProfileId > 0) UserProfileDialog(authGate, myProfileId, onChanged = { reloadKey += 1 }) { myProfileId = 0 }
     var state by remember { mutableStateOf<HomeState>(HomeState.Loading) }
     var account by remember { mutableStateOf<Account?>(null) }
     var premium by remember { mutableStateOf(false) }
@@ -245,7 +248,12 @@ fun HomeScreen(
                 onSoon = soon,
                 onOpenSchedule = { tab = 1 },
                 onOpenHistory = { showHistory = true },
-                onOpenSearch = { showSearch = true }
+                onOpenSearch = { showSearch = true },
+                onOpenProfile = {
+                    val id = acc?.publicId ?: 0
+                    if (id > 0) myProfileId = id
+                    else Toast.makeText(context, "Profil belum termuat", Toast.LENGTH_SHORT).show()
+                }
             )
         }
         }
@@ -274,7 +282,8 @@ private fun HomeContent(
     onSoon: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenSchedule: () -> Unit,
-    onOpenHistory: () -> Unit
+    onOpenHistory: () -> Unit,
+    onOpenProfile: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         val header: @Composable () -> Unit = {
@@ -284,7 +293,8 @@ private fun HomeContent(
                 avatarUrl = avatarUrl,
                 onSearch = onOpenSearch,
                 onBell = onOpenNotifications,
-                unread = unreadCount
+                unread = unreadCount,
+                onOpenProfile = onOpenProfile
             )
         }
         if (state !is HomeState.Ready) {
