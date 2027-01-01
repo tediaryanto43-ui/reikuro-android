@@ -68,7 +68,7 @@ import kotlinx.coroutines.CancellationException
 private val ExBg = BlueTheme.Bg
 private val ExCard = BlueTheme.Panel
 private val ExChip = BlueTheme.Deep
-private val ExAccent = Color(0xFF00D9FF)
+private val ExAccent = BlueTheme.Cyan
 private val ExGold = ExAccent
 private val ExInk = Color(0xFF050B16)
 private val ExText = BlueTheme.Ice
@@ -381,10 +381,10 @@ private fun ExStarText(rating: Double) {
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
             path.close()
-            drawPath(path, ExGold)
+            drawPath(path, BlueTheme.Gold)
         }
         Spacer(modifier = Modifier.width(3.dp))
-        Text(exRating(rating), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(exRating(rating), color = BlueTheme.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -412,7 +412,7 @@ private fun ExGridCard(anime: ExploreAnime, modifier: Modifier, onOpen: (String)
                     )
             )
             if (!anime.ongoing) {
-                ExBadge("END", ExGold, ExInk, Modifier.align(Alignment.TopStart).padding(6.dp))
+                ExBadge("END", BlueTheme.Success, ExInk, Modifier.align(Alignment.TopStart).padding(6.dp))
             }
             val rating = anime.rating
             if (rating != null) {

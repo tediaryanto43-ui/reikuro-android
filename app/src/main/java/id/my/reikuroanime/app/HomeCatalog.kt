@@ -119,9 +119,9 @@ private fun CatalogIcon(kind: Int, tint: Color) {
 }
 
 @Composable
-internal fun RatingBadge(rating: Double, modifier: Modifier = Modifier) {
+internal fun RatingBadge(rating: Double, modifier: Modifier = Modifier, pad: androidx.compose.ui.unit.Dp = 5.dp) {
     Row(
-        modifier = modifier.padding(5.dp).clip(RoundedCornerShape(6.dp))
+        modifier = modifier.padding(pad).clip(RoundedCornerShape(6.dp))
             .background(Color(0xCC070B14)).padding(horizontal = 5.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -136,10 +136,10 @@ internal fun RatingBadge(rating: Double, modifier: Modifier = Modifier) {
                 if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
             }
             p.close()
-            drawPath(p, Color(0xFFFACC15))
+            drawPath(p, BlueTheme.Gold)
         }
         Spacer(Modifier.width(3.dp))
-        Text(String.format(Locale.US, "%.2f", rating), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text(String.format(Locale.US, "%.2f", rating), color = BlueTheme.Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

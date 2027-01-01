@@ -79,7 +79,7 @@ private val DetailBg = Color(0xFF050B16)
 private val CardBg = Color(0xFF0A2E63)
 private val ChipBg = Color(0xFF163A5F)
 private val SoftText = Color(0xFF9AAAC0)
-private val GoldBorder = Color(0xFF1D4ED8)
+private val GoldBorder = Color(0x9900D9FF)
 private val DarkInk = Color(0xFF000000)
 private val LockGray = Color(0xFF64748B)
 
@@ -396,7 +396,11 @@ private fun DetailContent(
                     if (year != null) InfoChip(year.toString())
                     val typeName = detail.type
                     if (!typeName.isNullOrBlank()) InfoChip(typeName)
-                    InfoChip(statusLabel(detail.status))
+                    InfoChip(statusLabel(detail.status), tone = when (detail.status.lowercase()) {
+                        "ongoing" -> BlueTheme.Cyan
+                        "completed" -> BlueTheme.Success
+                        else -> SoftText
+                    })
                     if (totalViews > 0) InfoChip(fmtCount(totalViews) + " tonton")
                 }
             }
@@ -512,7 +516,7 @@ private fun DetailContent(
                         if (overflow || expanded) {
                             Text(
                                 text = if (expanded) "Tutup" else "Selengkapnya",
-                                color = OnbGold,
+                                color = BlueTheme.Cyan,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier
@@ -664,27 +668,27 @@ private fun ScheduleCard(line1: String, line2: String?) {
             Canvas(modifier = Modifier.size(22.dp)) {
                 val sw = 2.dp.toPx()
                 drawRoundRect(
-                    color = OnbGold,
+                    color = BlueTheme.Cyan,
                     topLeft = Offset(sw / 2f, sw * 1.5f),
                     size = Size(size.width - sw, size.height - sw * 2f),
                     cornerRadius = CornerRadius(4.dp.toPx()),
                     style = Stroke(width = sw)
                 )
                 drawLine(
-                    OnbGold,
+                    BlueTheme.Cyan,
                     Offset(sw / 2f, size.height * 0.38f),
                     Offset(size.width - sw / 2f, size.height * 0.38f),
                     strokeWidth = sw
                 )
                 drawLine(
-                    OnbGold,
+                    BlueTheme.Cyan,
                     Offset(size.width * 0.3f, 0f),
                     Offset(size.width * 0.3f, sw * 2.5f),
                     strokeWidth = sw,
                     cap = StrokeCap.Round
                 )
                 drawLine(
-                    OnbGold,
+                    BlueTheme.Cyan,
                     Offset(size.width * 0.7f, 0f),
                     Offset(size.width * 0.7f, sw * 2.5f),
                     strokeWidth = sw,
@@ -701,7 +705,7 @@ private fun ScheduleCard(line1: String, line2: String?) {
                 fontWeight = FontWeight.Bold
             )
             if (line2 != null) {
-                Text(text = line2, color = OnbGold, fontSize = 15.sp)
+                Text(text = line2, color = BlueTheme.Cyan, fontSize = 15.sp)
             }
         }
     }
@@ -736,18 +740,18 @@ private fun RatingChip(rating: Double) {
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        DetailStar(Color(0xFF2563EB))
+        DetailStar(BlueTheme.Gold)
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = String.format(java.util.Locale.US, "%.1f", rating),
-            color = Color(0xFF2563EB),
+            color = BlueTheme.Gold,
             fontSize = 14.sp
         )
     }
 }
 
 @Composable
-private fun InfoChip(text: String, outlined: Boolean = false) {
+private fun InfoChip(text: String, outlined: Boolean = false, tone: Color? = null) {
     val shape = RoundedCornerShape(percent = 50)
     val base = Modifier.clip(shape)
     val styled = if (outlined) {
@@ -758,7 +762,7 @@ private fun InfoChip(text: String, outlined: Boolean = false) {
     Box(modifier = styled.padding(horizontal = 14.dp, vertical = 8.dp)) {
         Text(
             text = text,
-            color = if (outlined) Color(0xFF2563EB) else Color(0xFFB9E5FF),
+            color = tone ?: if (outlined) BlueTheme.Cyan else Color(0xFFB9E5FF),
             fontSize = 14.sp
         )
     }
@@ -771,7 +775,7 @@ private fun WatchButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .height(54.dp)
             .clip(RoundedCornerShape(27.dp))
-            .background(OnbGold)
+            .background(BlueTheme.Cyan)
             .clickable(onClick = onClick),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
@@ -784,7 +788,7 @@ private fun WatchButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
                 lineTo(size.width * 0.72f, size.height * 0.5f)
                 close()
             }
-            drawPath(triangle, OnbGold)
+            drawPath(triangle, BlueTheme.Cyan)
         }
         Spacer(modifier = Modifier.width(8.dp))
         Text(
@@ -806,13 +810,13 @@ private fun SubscribeButton(
 ) {
     val isOn = subscribed == true
     val shape = RoundedCornerShape(27.dp)
-    val tint = if (isOn) OnbGold else Color.White
+    val tint = if (isOn) BlueTheme.Cyan else Color.White
     val surface = if (isOn) {
         Modifier
             .background(Color(0xFF0A2A52))
             .border(1.dp, GoldBorder, shape)
     } else {
-        Modifier.background(ChipBg)
+        Modifier.background(Color(0xCC0A2E63)).border(1.dp, ChipBg, shape)
     }
     Row(
         modifier = modifier
@@ -881,7 +885,7 @@ private fun SortPill(ascending: Boolean, onClick: () -> Unit) {
             fontSize = 14.sp
         )
         Spacer(modifier = Modifier.width(8.dp))
-        SmallChevron(up = ascending, color = OnbGold)
+        SmallChevron(up = ascending, color = BlueTheme.Cyan)
     }
 }
 
@@ -936,7 +940,7 @@ private fun LockIcon(color: Color) {
 @Composable
 private fun PlayDot() {
     Canvas(modifier = Modifier.size(20.dp)) {
-        drawCircle(OnbGold)
+        drawCircle(BlueTheme.Cyan)
         val triangle = Path().apply {
             moveTo(size.width * 0.42f, size.height * 0.3f)
             lineTo(size.width * 0.42f, size.height * 0.7f)
@@ -992,7 +996,7 @@ private fun TokenCounter(access: AccessResponse, modifier: Modifier = Modifier) 
         )
         Spacer(modifier = Modifier.width(10.dp))
         if (access.premiumActive) {
-            InfinityIcon(color = OnbGold)
+            InfinityIcon(color = BlueTheme.Cyan)
         } else {
             Text(
                 text = access.tokenBalance.toString(),
@@ -1011,6 +1015,7 @@ private fun EpisodeCard(episode: Episode, now: Long, state: EpisodeState, onClic
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(CardBg)
+            .border(1.dp, ChipBg, RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1054,7 +1059,7 @@ private fun EpisodeCard(episode: Episode, now: Long, state: EpisodeState, onClic
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Buka",
-                            color = OnbGold,
+                            color = BlueTheme.Cyan,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -1073,7 +1078,7 @@ private fun EpisodeCard(episode: Episode, now: Long, state: EpisodeState, onClic
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Putar",
-                            color = OnbGold,
+                            color = BlueTheme.Cyan,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -1092,7 +1097,7 @@ private fun RetryButton(onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(percent = 50))
-            .background(OnbGold)
+            .background(BlueTheme.Cyan)
             .clickable(onClick = onClick)
             .padding(horizontal = 24.dp, vertical = 12.dp)
     ) {

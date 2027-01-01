@@ -38,7 +38,7 @@ private val DlSheet = Color(0xFF071B38)
 private val DlCard = Color(0xFF0A2E63)
 private val DlLine = Color(0xFF163A5F)
 private val DlSoft = Color(0xFF9AAAC0)
-private val DlGold = Color(0xFF2563EB)
+private val DlGold = BlueTheme.Cyan
 
 private fun dlTitle(q: Int): String = when (q) {
     1080 -> "1080p (Terbaik)"

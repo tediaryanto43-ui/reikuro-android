@@ -1,5 +1,7 @@
 package id.my.reikuroanime.app
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.focus.onFocusChanged
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
@@ -37,7 +39,7 @@ import kotlinx.coroutines.launch
 
 private val SBg = BlueTheme.Bg
 private val SCard = BlueTheme.Panel
-private val SGold = BlueTheme.Electric
+private val SGold = BlueTheme.Cyan
 private val SSoft = BlueTheme.Soft
 
 @Composable
@@ -110,6 +112,7 @@ fun SearchScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit, onBack: () -
     Column(
         modifier = Modifier.fillMaxSize().background(SBg).statusBarsPadding().navigationBarsPadding().imePadding()
     ) {
+        var focused by remember { mutableStateOf(false) }
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -124,7 +127,7 @@ fun SearchScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit, onBack: () -
                 }
             }
             Row(
-                modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(SCard).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0xCC0A2E63)).border(1.dp, if (focused) SGold else BlueTheme.Deep, RoundedCornerShape(14.dp)).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.weight(1f)) {
@@ -139,13 +142,13 @@ fun SearchScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit, onBack: () -
                         cursorBrush = SolidColor(SGold),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { search() }),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }
                     )
                 }
                 Box(
                     Modifier.clip(RoundedCornerShape(10.dp)).background(SGold).clickable { search() }.padding(horizontal = 14.dp, vertical = 8.dp)
                 ) {
-                    Text("Cari", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Cari", color = SBg, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -157,7 +160,7 @@ fun SearchScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit, onBack: () -
                     Modifier.weight(1f).clip(CircleShape).background(if (tab == index) SGold else Color.Transparent).clickable { pick(index) }.padding(vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(label, color = if (tab == index) Color.White else SSoft, fontWeight = FontWeight.Bold)
+                    Text(label, color = if (tab == index) SBg else SSoft, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -191,7 +194,7 @@ fun SearchScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit, onBack: () -
                     }
                     items(past) { old ->
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(SCard).clickable { text = old; search() }.padding(start = 14.dp),
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(SCard).border(1.dp, BlueTheme.Deep, RoundedCornerShape(10.dp)).clickable { text = old; search() }.padding(start = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(old, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
@@ -213,16 +216,20 @@ fun SearchScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit, onBack: () -
 @Composable
 private fun AnimeResult(a: AnimeSummary, onClick: () -> Unit) {
     val status = a.status.replaceFirstChar { it.uppercase() }
-    val info = listOfNotNull(status, a.releaseYear?.toString(), a.totalEpisodes?.let { "$it Eps" }).joinToString("  |  ")
+    val tone = when (a.status.lowercase()) { "ongoing" -> BlueTheme.Cyan; "completed" -> BlueTheme.Success; else -> SSoft }
+    val info = listOfNotNull(a.releaseYear?.toString(), a.totalEpisodes?.let { "$it Eps" }).joinToString("  |  ")
     Row(
-        Modifier.fillMaxWidth().height(130.dp).clip(RoundedCornerShape(12.dp)).background(SCard).clickable(onClick = onClick)
+        Modifier.fillMaxWidth().height(130.dp).clip(RoundedCornerShape(12.dp)).background(SCard).border(1.dp, BlueTheme.Deep, RoundedCornerShape(12.dp)).clickable(onClick = onClick)
     ) {
         RemoteImage(a.posterUrl, Modifier.width(90.dp).fillMaxHeight())
         Column(Modifier.weight(1f).padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(a.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(info, color = SSoft, fontSize = 12.sp, maxLines = 1)
+            Row {
+                Text(status, color = tone, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                if (info.isNotEmpty()) Text("  |  $info", color = SSoft, fontSize = 12.sp, maxLines = 1)
+            }
             Text(a.genres.take(3).joinToString(", ") { it.name }, color = SSoft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            a.rating?.let { Text("Rating " + String.format(java.util.Locale.US, "%.2f", it), color = SGold, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            a.rating?.let { RatingBadge(it, pad = 0.dp) }
         }
     }
 }
@@ -230,7 +237,7 @@ private fun AnimeResult(a: AnimeSummary, onClick: () -> Unit) {
 @Composable
 private fun UserRow(u: UserResult) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SCard).padding(12.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SCard).border(1.dp, BlueTheme.Deep, RoundedCornerShape(14.dp)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(52.dp).clip(CircleShape).background(BlueTheme.Deep)) {

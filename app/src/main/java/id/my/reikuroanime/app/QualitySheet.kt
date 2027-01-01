@@ -100,7 +100,7 @@ private fun QualityCheck() {
         }
         drawPath(
             path,
-            OnbGold,
+            BlueTheme.Cyan,
             style = Stroke(width = 2.4f * s, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
     }
@@ -123,7 +123,7 @@ private fun QualityRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                color = if (selected) OnbGold else Color.White,
+                color = if (selected) BlueTheme.Cyan else Color.White,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold
             )

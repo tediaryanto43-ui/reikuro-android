@@ -255,8 +255,8 @@ private fun WpSeekBar(
             val round = CornerRadius(h / 2f, h / 2f)
             drawRoundRect(WpTrack, Offset(0f, cy - h / 2f), Size(w, h), round)
             val x = w * fraction.coerceIn(0f, 1f)
-            drawRoundRect(OnbGold, Offset(0f, cy - h / 2f), Size(x, h), round)
-            drawCircle(OnbGold, if (active) 9.dp.toPx() else 7.dp.toPx(), Offset(x, cy))
+            drawRoundRect(BlueTheme.Cyan, Offset(0f, cy - h / 2f), Size(x, h), round)
+            drawCircle(BlueTheme.Cyan, if (active) 9.dp.toPx() else 7.dp.toPx(), Offset(x, cy))
         }
     }
 }
@@ -276,7 +276,7 @@ private fun WpChip(label: String, active: Boolean, onClick: () -> Unit) {
     ) {
         Text(
             text = label,
-            color = if (active) OnbGold else Color.White,
+            color = if (active) BlueTheme.Cyan else Color.White,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold
         )
@@ -652,7 +652,7 @@ fun WatchPlayer(
                         modifier = Modifier
                             .width(6.dp)
                             .height((90 * gaugePercent / 100).dp)
-                            .background(OnbGold)
+                            .background(BlueTheme.Cyan)
                     )
                 }
                 Text(
@@ -677,7 +677,7 @@ fun WatchPlayer(
 
         if (buffering && !failed) {
             CircularProgressIndicator(
-                color = OnbGold,
+                color = BlueTheme.Cyan,
                 modifier = Modifier
                     .align(Alignment.Center)
                     .size(40.dp)
@@ -694,7 +694,7 @@ fun WatchPlayer(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(OnbGold)
+                        .background(BlueTheme.Cyan)
                         .clickable {
                             failed = false
                             player.prepare()

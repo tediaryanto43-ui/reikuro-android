@@ -1,5 +1,14 @@
 package id.my.reikuroanime.app
 
+import kotlinx.coroutines.delay
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
@@ -324,15 +333,15 @@ private fun StatusChip(status: String) {
     when (status) {
         "ongoing" -> {
             label = "ONGOING"
-            fg = HomeGreen
+            fg = BlueTheme.Cyan
         }
         "completed" -> {
             label = "COMPLETED"
-            fg = Color(0xFF64B5F6)
+            fg = BlueTheme.Success
         }
         else -> {
             label = "UPCOMING"
-            fg = HomeGold
+            fg = BlueTheme.Soft
         }
     }
     Box(
@@ -382,6 +391,23 @@ internal fun FeaturedBanner(
     pagerState: PagerState,
     onOpen: (String) -> Unit
 ) {
+    // Geser otomatis 5 detik; berhenti saat disentuh atau Home tidak aktif.
+    var touched by remember { mutableStateOf(false) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(items.size, touched, owner) {
+        if (items.size > 1 && !touched) {
+            owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                if (pagerState.currentPageOffsetFraction != 0f) {
+                    pagerState.scrollToPage(pagerState.currentPage)
+                }
+                while (true) {
+                    delay(5000)
+                    val next = (pagerState.currentPage + 1) % items.size
+                    if (LiteMode.on) pagerState.scrollToPage(next) else pagerState.animateScrollToPage(next)
+                }
+            }
+        }
+    }
     Column(modifier = Modifier.fillMaxWidth()) {
         HorizontalPager(
             state = pagerState,
@@ -390,6 +416,14 @@ internal fun FeaturedBanner(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(210.dp)
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            touched = event.changes.any { it.pressed }
+                        }
+                    }
+                }
         ) { page ->
             val anime = items[page]
             Box(
@@ -776,12 +810,12 @@ private fun NewUpdateCard(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .clip(RoundedCornerShape(topStart = 12.dp, bottomEnd = 12.dp))
-                        .background(Color(0xFF2563EB))
+                        .background(BlueTheme.Cyan)
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = "New",
-                        color = Color.White,
+                        color = BlueTheme.Bg,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )

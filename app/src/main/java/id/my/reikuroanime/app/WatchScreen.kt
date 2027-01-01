@@ -176,15 +176,15 @@ private fun WsLock(color: Color, modifier: Modifier = Modifier) {
 private fun WsEpisodeBox(number: Int, current: Boolean, locked: Boolean, progress: EpisodeProgressItem?, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     val borderColor = when {
-        current -> Color.White
+        current -> BlueTheme.Cyan
         locked -> WsLockedBorder
-        else -> OnbGold
+        else -> BlueTheme.Cyan
     }
     Box(
         modifier = Modifier
             .size(52.dp)
             .clip(shape)
-            .background(if (current) Color.White else WsCard)
+            .background(if (current) BlueTheme.Cyan else WsCard)
             .border(1.5.dp, borderColor, shape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -215,7 +215,7 @@ private fun WsEpisodeBox(number: Int, current: Boolean, locked: Boolean, progres
                     if (d > 0) (progress.progressSeconds.toFloat() / d).coerceIn(0.08f, 1f) else 0.08f
                 }
             }
-            if (frac > 0f) drawRoundRect(OnbGold, Offset.Zero, Size(w * frac, h), r)
+            if (frac > 0f) drawRoundRect(BlueTheme.Cyan, Offset.Zero, Size(w * frac, h), r)
         }
         if (locked && !current) {
             WsLock(
@@ -277,7 +277,7 @@ private fun WsPlayerArea(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(OnbGold)
+                            .background(BlueTheme.Cyan)
                             .clickable(onClick = onRetry)
                             .padding(horizontal = 18.dp, vertical = 8.dp)
                     ) {
@@ -298,7 +298,7 @@ private fun WsPlayerArea(
         }
         if (busy) {
             CircularProgressIndicator(
-                color = OnbGold,
+                color = BlueTheme.Cyan,
                 modifier = Modifier.align(Alignment.Center).size(36.dp)
             )
         }
@@ -340,12 +340,12 @@ private fun WsInfo(detail: AnimeDetail, episode: Episode?, expanded: Boolean, on
             if (episode != null) {
                 Text(
                     text = "Report",
-                    color = OnbGold,
+                    color = BlueTheme.Cyan,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .border(1.dp, OnbGold, RoundedCornerShape(10.dp))
+                        .border(1.dp, BlueTheme.Cyan, RoundedCornerShape(10.dp))
                         .clickable(onClick = onReport)
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 )
@@ -363,7 +363,7 @@ private fun WsInfo(detail: AnimeDetail, episode: Episode?, expanded: Boolean, on
             if (synopsis.length > 160) {
                 Text(
                     text = if (expanded) "Sembunyikan" else "Selengkapnya",
-                    color = OnbGold,
+                    color = BlueTheme.Cyan,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.clickable(onClick = onToggle)
@@ -396,7 +396,7 @@ private fun WsEpisodes(
             Text(text = "Episode List", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             if (access != null) {
                 if (access.premiumActive) {
-                    Text(text = "Premium", color = OnbGold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(text = "Premium", color = BlueTheme.Gold, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Image(
@@ -440,13 +440,13 @@ private fun WsDialogButton(label: String, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .border(1.dp, OnbGold, RoundedCornerShape(12.dp))
+            .border(1.dp, BlueTheme.Cyan, RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(text = label, color = OnbGold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(text = label, color = BlueTheme.Cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Text(text = "Coming soon", color = WsSoft, fontSize = 12.sp)
     }
 }
@@ -1046,7 +1046,7 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, mini: 
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
-                            .background(OnbGold)
+                            .background(BlueTheme.Cyan)
                             .clickable { reloadKey++ }
                             .padding(horizontal = 22.dp, vertical = 10.dp)
                     ) {
@@ -1226,7 +1226,7 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, mini: 
                         confirmEp = null
                         scope.launch { requestPlay(ce, true) }
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = OnbGold)
+                    colors = ButtonDefaults.textButtonColors(contentColor = BlueTheme.Cyan)
                 ) { Text("Buka") }
             },
             dismissButton = {
@@ -1285,7 +1285,7 @@ fun WatchScreen(slug: String, startEpisodeId: String, authGate: AuthGate, mini: 
             confirmButton = {
                 TextButton(
                     onClick = { noTokens = false },
-                    colors = ButtonDefaults.textButtonColors(contentColor = OnbGold)
+                    colors = ButtonDefaults.textButtonColors(contentColor = BlueTheme.Cyan)
                 ) { Text("Tutup") }
             }
         )
