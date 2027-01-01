@@ -73,7 +73,7 @@ import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-private val EpNameRule = Regex("^[A-Za-z0-9 ]{2,50}$")
+private val EpNameRule = Regex("^[A-Za-z0-9 ]{2,16}$")
 private val EpUserRule = Regex("^[a-z0-9._]{3,20}$")
 
 @Composable
@@ -154,6 +154,10 @@ fun EditProfileScreen(
         if (busy) return
         if (name.isBlank()) {
             toast("Kolom nama wajib di isi")
+            return
+        }
+        if (name.length > 16) {
+            toast("Nama maksimal 16 karakter. Pendekkan dulu.")
             return
         }
         val changes = EditProfilePatch(
@@ -409,7 +413,11 @@ fun EditProfileScreen(
                     return
                 }
                 if (value != current.displayName && !EpNameRule.matches(value)) {
-                    toast("Nama 2-50 karakter: huruf biasa, angka, dan spasi.")
+                    toast("Nama 2-16 karakter: huruf biasa, angka, dan spasi.")
+                    return
+                }
+                if (value.length > 16) {
+                    toast("Nama maksimal 16 karakter. Pendekkan dulu.")
                     return
                 }
                 name = value
@@ -486,7 +494,7 @@ fun EditProfileScreen(
                                 draft = when (kind) {
                                     "username" -> text.lowercase().replace("@", "").take(20)
                                     "bio" -> text.take(150)
-                                    else -> text.take(50)
+                                    else -> text.take(16)
                                 }
                             },
                             enabled = !locked,
@@ -518,7 +526,7 @@ fun EditProfileScreen(
                         Text(
                             text = when {
                                 locked -> "Username bisa diganti lagi mulai " + epDate(current.usernameNextChangeAt) + "."
-                                kind == "name" -> "Pakai huruf biasa. Huruf khusus tidak bisa disimpan, hias namamu di dekorasi!"
+                                kind == "name" -> "Pakai huruf biasa. Huruf khusus tidak bisa disimpan, hias namamu di dekorasi! (${draft.length}/16)"
                                 kind == "username" -> "Perhatikan! Username bisa diganti lagi setelah 7 hari. Gunakan huruf kecil, angka, titik, atau garis bawah."
                                 else -> "${draft.length}/150"
                             },
