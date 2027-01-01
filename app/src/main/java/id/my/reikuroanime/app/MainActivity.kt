@@ -165,6 +165,20 @@ fun AppRoot() {
         checking = false
     }
 
+    // Permintaan putar dari Detail Anime yang dibuka di halaman profil.
+    val play = PlayerBridge.request
+    LaunchedEffect(play) {
+        if (play != null) {
+            watchSlug = play.first
+            watchEpisodeId = play.second
+            watchMini = false
+            PlayerBridge.request = null
+        }
+    }
+    SideEffect {
+        if (PlayerBridge.request == null && (watchSlug == null || watchMini)) PlayerBridge.covering = false
+    }
+
     val current = session
     val slug = openSlug
     val watchId = watchEpisodeId

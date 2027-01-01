@@ -2,10 +2,8 @@ package id.my.reikuroanime.app
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -111,13 +109,24 @@ data class UpSocial(val isFollowing: Boolean = false, val isLoved: Boolean = fal
 data class UpData(val isMe: Boolean = false, val isFollowing: Boolean = false, val isLoved: Boolean = false, val isBlocked: Boolean = false, val followsMe: Boolean = false, val profile: UpInfo = UpInfo(), val stats: UpStats = UpStats(), val overview: UpOverview = UpOverview())
 
 @Serializable
-data class UpAnime(val id: String, val title: String = "", val synopsis: String? = null, val posterUrl: String? = null, val totalEpisodes: Int? = null, val rating: Double? = null)
+data class UpAnime(val id: String, val slug: String = "", val title: String = "", val synopsis: String? = null, val posterUrl: String? = null, val totalEpisodes: Int? = null, val rating: Double? = null)
 
 @Serializable
 data class UpAnimePage(val hasMore: Boolean = false, val items: List<UpAnime> = emptyList())
 
 @Serializable
-data class UpComment(val id: String, val body: String = "", val isReply: Boolean = false, val animeTitle: String = "", val posterUrl: String? = null)
+data class UpComment(
+    val id: String,
+    val body: String = "",
+    val isReply: Boolean = false,
+    val animeTitle: String = "",
+    val posterUrl: String? = null,
+    val slug: String = "",
+    val episodeNumber: Int? = null,
+    val createdAt: String = "",
+    val likeCount: Int = 0,
+    val replyCount: Int = 0,
+)
 
 @Serializable
 data class UpCommentPage(val hasMore: Boolean = false, val items: List<UpComment> = emptyList())
@@ -211,6 +220,7 @@ fun UserProfileDialog(authGate: AuthGate, publicId: Int, onChanged: () -> Unit =
         AnimatedVisibility(visibleState = shown, enter = slideInHorizontally { it } + fadeIn()) {
             UpScreen(authGate, publicId, onChanged, onClose)
         }
+        HideWhilePlaying()
     }
 }
 
@@ -233,6 +243,9 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
     var busy by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf("") }
+    var people by remember { mutableIntStateOf(-1) }
+    var detail by remember { mutableStateOf<String?>(null) }
+    var following by remember { mutableStateOf(false) }
     val base = "/users/" + publicId
 
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
@@ -245,6 +258,7 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
         if (data?.isBlocked == true) { toast("Buka blokir dulu."); return }
         if (sending) return
         sending = true
+        following = name == "follow"
         scope.launch {
             try {
                 val r = authGate.call { token -> UpApi.social(token, base + "/" + name, on) }
@@ -261,7 +275,11 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                 toast((e as? ApiException)?.message ?: "Gagal. Periksa internet.")
             }
             sending = false
+            following = false
         }
+    }
+    fun openDetail(slug: String) {
+        if (slug.isEmpty()) toast("Detail belum tersedia") else detail = slug
     }
     fun setBlock(on: Boolean) {
         if (sending) return
@@ -353,6 +371,20 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
         return
     }
 
+    if (people >= 0) data?.let { d ->
+        FollowSheet(authGate, publicId, people, d.stats.followers, d.stats.following, onChanged = {
+            reload += 1
+            onChanged()
+        }) { people = -1 }
+    }
+    detail?.let { slug ->
+        Dialog(onDismissRequest = { detail = null }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+            HideWhilePlaying()
+            Box(Modifier.fillMaxSize().background(BlueTheme.Bg)) {
+                AnimeDetailScreen(slug = slug, authGate = authGate, onBack = { detail = null }, onWatch = { PlayerBridge.play(slug, it) })
+            }
+        }
+    }
     if (dialog == "inbox") InboxDialog(authGate, onClose = { dialog = "" })
     if (dialog == "chat") data?.profile?.let { ChatDialog(authGate, it.publicId, it.displayName, onClose = { dialog = "" }) }
 
@@ -421,8 +453,8 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                         Column(modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Column(Modifier.fillMaxWidth().upGlass(20.dp).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                                 Row {
-                                    UpStat("followers", s.followers.toString(), "Pengikut")
-                                    UpStat("following", s.following.toString(), "Diikuti")
+                                    UpStat("followers", s.followers.toString(), "Pengikut") { people = 0 }
+                                    UpStat("following", s.following.toString(), "Mengikuti") { people = 1 }
                                     UpStat("love", s.loves.toString(), "Love")
                                 }
                                 Row {
@@ -434,7 +466,7 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                             }
                             if (!d.isMe) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    UpFollow(d.isFollowing, d.followsMe, Modifier.weight(1f)) { setSocial("follow", !d.isFollowing) }
+                                    FollowButton(d.isFollowing, d.followsMe, following, !d.isBlocked, Modifier.weight(1f).height(46.dp)) { setSocial("follow", !d.isFollowing) }
                                     UpLove(d.isLoved) { setSocial("love", !d.isLoved) }
                                     UpMessage { dialog = "chat" }
                                 }
@@ -446,7 +478,7 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                     }
                     if (tab == 0) {
                         items(anime, key = { "a" + it.id }) { a ->
-                            UpCard(a.posterUrl, a.title, a.synopsis ?: "") {
+                            UpCard(a.posterUrl, a.title, a.synopsis ?: "", { openDetail(a.slug) }) {
                                 a.rating?.let { UpTag("star", it.toString()) }
                                 a.totalEpisodes?.let { UpTag("episode", it.toString() + " Episode") }
                             }
@@ -460,7 +492,7 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                         }
                     } else if (tab == 2) {
                         items(comments, key = { "c" + it.id }) { c ->
-                            UpCard(c.posterUrl, c.animeTitle, c.body) { UpTag("chat", if (c.isReply) "Balasan" else "Komentar") }
+                            UpCommentCard(p, c, introDone) { openDetail(c.slug) }
                         }
                     } else {
                         item {
@@ -589,26 +621,12 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
 }
 
 @Composable
-private fun RowScope.UpStat(icon: String, value: String, label: String) {
-    Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun RowScope.UpStat(icon: String, value: String, label: String, onClick: (() -> Unit)? = null) {
+    val click = if (onClick != null) Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick) else Modifier
+    Column(modifier = Modifier.weight(1f).then(click).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         RkIcon(icon, Modifier.size(20.dp))
         Text(value, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
         Text(label, color = BlueTheme.Soft, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun UpFollow(following: Boolean, followsMe: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val spec = if (LiteMode.on) snap<Color>() else tween<Color>(240)
-    val color by animateColorAsState(if (following) Color(0xFF4E586C) else Color(0xFF1C9C63), spec, label = "ikuti")
-    val source = remember { MutableInteractionSource() }
-    Box(modifier.upPress(source, onClick).height(46.dp).clip(CircleShape).background(color).border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape), contentAlignment = Alignment.Center) {
-        Crossfade(following, animationSpec = if (LiteMode.on) snap() else tween(240), label = "status") { on ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RkIcon(if (on) "followed" else "follow", Modifier.size(20.dp), accent = Color.White)
-                Text(if (on) "Mengikuti" else if (followsMe) "Ikuti Balik" else "Ikuti", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            }
-        }
     }
 }
 
@@ -674,14 +692,67 @@ private fun UpTabBar(tab: Int, onPick: (Int) -> Unit) {
 }
 
 @Composable
-private fun UpCard(poster: String?, title: String, text: String, footer: @Composable RowScope.() -> Unit) {
-    Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp).fillMaxWidth().height(140.dp).upGlass(18.dp).padding(9.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+private fun UpCard(poster: String?, title: String, text: String, onClick: () -> Unit, footer: @Composable RowScope.() -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp).upPress(source, onClick).fillMaxWidth().height(140.dp).upGlass(18.dp).padding(9.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
         RemoteImage(url = poster, modifier = Modifier.size(width = 84.dp, height = 122.dp).clip(RoundedCornerShape(12.dp)))
         Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
             Text(title, color = Color.White, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(text, color = BlueTheme.Soft, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(top = 3.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically, content = footer)
         }
+    }
+}
+
+// Komentar milik pemilik profil, dengan badge episode.
+@Composable
+private fun UpCommentCard(p: UpInfo, c: UpComment, introDone: Boolean, onEpisode: () -> Unit) {
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 5.dp).fillMaxWidth().upGlass(18.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
+                val border = p.borderCode
+                if (border != null) DecorAvatar(border, p.avatarUrl, 38.dp, p.displayName, BlueTheme.Panel)
+                else RemoteImage(url = p.avatarUrl, modifier = Modifier.size(42.dp).clip(CircleShape))
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                NameText(p.nameEffect, p.displayName, 14.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    LevelPlate(p.level)
+                    if (p.developer) DeveloperPlate(buka = p.entranceCode == null || introDone)
+                    else p.titleName?.let { TitlePlate(it) }
+                }
+            }
+        }
+        Text(c.animeTitle, color = BlueTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(c.body, color = Color.White, fontSize = 14.sp, lineHeight = 20.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            c.episodeNumber?.let {
+                Text(
+                    "Episode " + it, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(CircleShape).background(Color(0xFF1677F2)).clickable(onClick = onEpisode).padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+            Text(upAgo(c.createdAt), color = BlueTheme.Soft, fontSize = 11.sp)
+            if (c.isReply) Text("Balasan", color = BlueTheme.Soft, fontSize = 11.sp)
+            Spacer(Modifier.weight(1f))
+            if (c.likeCount > 0) UpTag("loveOn", c.likeCount.toString())
+            if (c.replyCount > 0) UpTag("chat", c.replyCount.toString())
+        }
+    }
+}
+
+private fun upAgo(iso: String): String {
+    if (iso.length < 19) return ""
+    val format = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
+    format.timeZone = java.util.TimeZone.getTimeZone("UTC")
+    val time = format.parse(iso.substring(0, 19))?.time ?: return ""
+    val minutes = (System.currentTimeMillis() - time).coerceAtLeast(0L) / 60000
+    return when {
+        minutes < 1 -> "Baru saja"
+        minutes < 60 -> minutes.toString() + " menit lalu"
+        minutes < 1440 -> (minutes / 60).toString() + " jam lalu"
+        minutes < 43200 -> (minutes / 1440).toString() + " hari lalu"
+        else -> upDate(iso)
     }
 }
 
