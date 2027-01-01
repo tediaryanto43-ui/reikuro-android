@@ -2,7 +2,26 @@ package id.my.reikuroanime.app
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Dp
+import kotlinx.coroutines.delay
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
@@ -11,12 +30,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -166,13 +179,35 @@ private object UpApi {
     }
 }
 
-private val UpYellow = Color(0xFFFFE566)
+private val UpRed = Color(0xFFFF6B78)
+private val UpPink = Color(0xFFFF5C9D)
+
+// Urutan tab di layar: nama, ikon, nomor tab.
+private val UpTabs = listOf(Triple("Gelar", "crown", 3), Triple("Anime", "screen", 0), Triple("Overview", "compass", 1), Triple("Komentar", "chat", 2))
+
+private fun Modifier.upGlass(radius: Dp, line: Color = BlueTheme.Cyan.copy(alpha = 0.22f)): Modifier {
+    val shape = RoundedCornerShape(radius)
+    return clip(shape)
+        .background(Brush.verticalGradient(listOf(BlueTheme.Panel.copy(alpha = 0.75f), BlueTheme.BgAlt.copy(alpha = 0.92f))))
+        .border(1.dp, line, shape)
+}
+
+// Ketukan dengan efek mengecil; Mode Lite tanpa gerak.
+@Composable
+private fun Modifier.upPress(source: MutableInteractionSource, onClick: () -> Unit): Modifier {
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed && !LiteMode.on) 0.94f else 1f, label = "tekan")
+    return graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }.clickable(interactionSource = source, indication = null, onClick = onClick)
+}
 
 // Halaman profil penuh, dipakai untuk profil sendiri dan orang lain.
 @Composable
 fun UserProfileDialog(authGate: AuthGate, publicId: Int, onChanged: () -> Unit = {}, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        val shown = remember { MutableTransitionState(false).apply { targetState = true } }
+        val shown = remember { MutableTransitionState(LiteMode.on).apply { targetState = true } }
         AnimatedVisibility(visibleState = shown, enter = slideInHorizontally { it } + fadeIn()) {
             UpScreen(authGate, publicId, onChanged, onClose)
         }
@@ -196,16 +231,16 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
     var commentPage by remember { mutableIntStateOf(0) }
     var commentMore by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
+    var dialog by remember { mutableStateOf("") }
     val base = "/users/" + publicId
 
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
-    val soon = { toast("Segera hadir") }
     fun copy(label: String, value: String) {
         val manager = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
         manager.setPrimaryClip(android.content.ClipData.newPlainText(label, value))
         toast(label + " disalin")
     }
-    var sending by remember { mutableStateOf(false) }
     fun setSocial(name: String, on: Boolean) {
         if (data?.isBlocked == true) { toast("Buka blokir dulu."); return }
         if (sending) return
@@ -228,7 +263,6 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
             sending = false
         }
     }
-    var dialog by remember { mutableStateOf("") }
     fun setBlock(on: Boolean) {
         if (sending) return
         sending = true
@@ -319,180 +353,232 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
         return
     }
 
-    if (dialog == "block") UpBlockDialog(onBlock = { setBlock(true) }, onClose = { dialog = "" })
     if (dialog == "inbox") InboxDialog(authGate, onClose = { dialog = "" })
     if (dialog == "chat") data?.profile?.let { ChatDialog(authGate, it.publicId, it.displayName, onClose = { dialog = "" }) }
-    if (dialog == "report") UpReportDialog(onSend = { reason, note -> sendReport(reason, note) }, onClose = { dialog = "" })
 
-    Box(modifier = Modifier.fillMaxSize().background(BlueTheme.Bg)) {
-        val d = data
-        val intro = d?.profile
-        if (!introDone && d?.isBlocked != true && intro?.entranceCode != null) {
-            EntranceOverlay(intro.entranceCode, intro.avatarUrl, intro.displayName, intro.nameEffect, intro.borderCode) { introDone = true }
-        }
-        val listState = rememberLazyListState()
-        if (d == null) {
-            Column(modifier = Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                val message = error
-                if (message == null) {
-                    CircularProgressIndicator(color = BlueTheme.Cyan)
-                } else {
-                    Text(message, color = Color.White)
-                    Text("Coba lagi", color = BlueTheme.Cyan, modifier = Modifier.clickable { reload += 1 }.padding(12.dp))
+    CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = Jakarta)) {
+        if (dialog == "block") UpBlockDialog(onBlock = { setBlock(true) }, onClose = { dialog = "" })
+        if (dialog == "report") UpReportDialog(onSend = { reason, note -> sendReport(reason, note) }, onClose = { dialog = "" })
+
+        Box(modifier = Modifier.fillMaxSize().background(BlueTheme.Bg)) {
+            val d = data
+            val intro = d?.profile
+            if (!introDone && d?.isBlocked != true && intro?.entranceCode != null) {
+                EntranceOverlay(intro.entranceCode, intro.avatarUrl, intro.displayName, intro.nameEffect, intro.borderCode) { introDone = true }
+            }
+            val listState = rememberLazyListState()
+            var barHeight by remember { mutableIntStateOf(0) }
+            // Tab ditampilkan ulang di bawah bilah atas saat baris aslinya sudah lewat.
+            val stuck by remember {
+                derivedStateOf {
+                    val row = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "tabs" }
+                    if (row != null) row.offset <= barHeight else listState.firstVisibleItemIndex > 2
                 }
             }
-        } else {
-            val p = d.profile
-            LazyColumn(overscrollEffect = rememberElasticOverscroll(), state = listState, modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
-                item {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        val play by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
-                        BackgroundView(p.background, Modifier.fillMaxWidth().height(300.dp), play)
-                        // Blue Gradient Overlay
-                        Box(modifier = Modifier.fillMaxWidth().height(301.dp).background(Brush.verticalGradient(listOf(BlueTheme.Bg.copy(alpha = 0f), BlueTheme.Bg.copy(alpha = 0.55f), BlueTheme.Bg))))
-                        Column(modifier = Modifier.fillMaxWidth().padding(top = 130.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val border = p.borderCode
-                            if (border != null) DecorAvatar(border, p.avatarUrl, 88.dp, p.displayName, BlueTheme.Panel)
-                            else RemoteImage(url = p.avatarUrl, modifier = Modifier.size(110.dp).clip(CircleShape).border(2.dp, BlueTheme.Cyan, CircleShape))
-                            NameText(p.nameEffect, p.displayName, 22.sp)
-                            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                LevelPlate(p.level)
-                                if (p.developer) DeveloperPlate(buka = p.entranceCode == null || introDone)
-                                else p.titleName?.let { TitlePlate(it) }
+            if (d == null) {
+                Column(modifier = Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val message = error
+                    if (message == null) {
+                        CircularProgressIndicator(color = BlueTheme.Cyan)
+                    } else {
+                        Text(message, color = Color.White)
+                        Text("Coba lagi", color = BlueTheme.Cyan, modifier = Modifier.clickable { reload += 1 }.padding(12.dp))
+                    }
+                }
+            } else {
+                val p = d.profile
+                LazyColumn(overscrollEffect = rememberElasticOverscroll(), state = listState, modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
+                    item(key = "head") {
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            val play by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
+                            BackgroundView(p.background, Modifier.fillMaxWidth().height(300.dp), play)
+                            Box(modifier = Modifier.fillMaxWidth().height(301.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.25f), BlueTheme.Bg.copy(alpha = 0.6f), BlueTheme.Bg))))
+                            Column(modifier = Modifier.fillMaxWidth().padding(top = 130.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                val border = p.borderCode
+                                if (border != null) DecorAvatar(border, p.avatarUrl, 88.dp, p.displayName, BlueTheme.Panel)
+                                else RemoteImage(url = p.avatarUrl, modifier = Modifier.size(110.dp).clip(CircleShape).border(2.dp, BlueTheme.Cyan, CircleShape))
+                                NameText(p.nameEffect, p.displayName, 23.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    LevelPlate(p.level)
+                                    if (p.developer) DeveloperPlate(buka = p.entranceCode == null || introDone)
+                                    else p.titleName?.let { TitlePlate(it) }
+                                }
+                                Text(p.bio?.ifBlank { null } ?: "Belum ada bio", color = BlueTheme.Ice, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 28.dp))
+                                if (!d.isMe) p.online?.let { on ->
+                                    val warna = if (on) Color(0xFF3DE06A) else BlueTheme.Soft
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(warna))
+                                        Text(if (on) "Online" else "Offline", color = warna, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                                val date = upDate(p.joinedAt)
+                                Text((if (date.isEmpty()) "" else "Bergabung " + date + " · ") + p.joinedDays + " hari", color = BlueTheme.Soft, fontSize = 12.sp)
                             }
-                            Text(p.bio?.ifBlank { null } ?: "Belum ada bio", color = BlueTheme.Ice, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
-                            if (!d.isMe) p.online?.let { on ->
-                                val warna = if (on) Color(0xFF22DD22) else BlueTheme.Soft
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(if (on) "Online" else "Offline", color = warna, fontSize = 14.sp)
-                                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(warna))
+                        }
+                    }
+                    item(key = "stats") {
+                        val s = d.stats
+                        Column(modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(Modifier.fillMaxWidth().upGlass(20.dp).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Row {
+                                    UpStat("followers", s.followers.toString(), "Pengikut")
+                                    UpStat("following", s.following.toString(), "Diikuti")
+                                    UpStat("love", s.loves.toString(), "Love")
+                                }
+                                Row {
+                                    UpStat("episode", s.episodes.toString(), "Total Episode")
+                                    UpStat("anime", s.anime.toString(), "Anime")
+                                    val minutes = s.watchSeconds / 60
+                                    UpStat("clock", if (minutes < 60) minutes.toString() + " Menit" else (minutes / 60).toString() + " Jam", "Durasi Nonton")
                                 }
                             }
-                            Text(p.joinedDays.toString() + " hari sejak bergabung", color = Color.White, fontSize = 13.sp)
-                            Text(upDate(p.joinedAt), color = BlueTheme.Soft, fontSize = 13.sp)
-                        }
-                    }
-                }
-                item {
-                    val s = d.stats
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row {
-                            UpStat(s.followers.toString(), "Pengikut")
-                            UpStat(s.following.toString(), "Diikuti")
-                            UpStat(s.loves.toString(), "Love")
-                        }
-                        Row {
-                            UpStat(s.episodes.toString(), "Total Episode")
-                            UpStat(s.anime.toString(), "Anime")
-                            val minutes = s.watchSeconds / 60
-                            UpStat(if (minutes < 60) minutes.toString() + " Menit" else (minutes / 60).toString() + " Jam", "Durasi Nonton")
-                        }
-                        if (!d.isMe) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                UpButton(if (d.isFollowing) "MENGIKUTI" else if (d.followsMe) "IKUTI BALIK" else "IKUTI PENGGUNA", if (d.isFollowing) Color(0xFF5A6478) else Color(0xFF1F7A55), Modifier.weight(1f), null) { setSocial("follow", !d.isFollowing) }
-                                UpButton("", BlueTheme.Panel, Modifier.width(60.dp), if (d.isLoved) "heartFull" else "heart") { setSocial("love", !d.isLoved) }
-                                UpButton("", BlueTheme.Panel, Modifier.width(60.dp), "plane") { dialog = "chat" }
-                            }
-                        }
-                        Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(BlueTheme.Panel).padding(4.dp)) {
-                            listOf("GELAR" to 3, "ANIME" to 0, "OVERVIEW" to 1, "KOMENTAR" to 2).forEach { (name, i) ->
-                                UpButton(name, if (tab == i) BlueTheme.Electric else Color.Transparent, Modifier.weight(1f), null) { tab = i }
+                            if (!d.isMe) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    UpFollow(d.isFollowing, d.followsMe, Modifier.weight(1f)) { setSocial("follow", !d.isFollowing) }
+                                    UpLove(d.isLoved) { setSocial("love", !d.isLoved) }
+                                    UpMessage { dialog = "chat" }
+                                }
                             }
                         }
                     }
-                }
-                if (tab == 0) {
-                    items(anime, key = { "a" + it.id }) { a ->
-                        UpCard(a.posterUrl, a.title, a.synopsis ?: "", (a.totalEpisodes?.let { it.toString() + " Eps  " } ?: "") + (a.rating?.let { "Rating " + it } ?: ""))
+                    item(key = "tabs") {
+                        Box(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) { UpTabBar(tab) { tab = it } }
                     }
-                } else if (tab == 3) {
-                    item {
-                        TitleTab(authGate, p.level, p.titleName, d.isMe) {
-                            reload += 1
-                            onChanged()
+                    if (tab == 0) {
+                        items(anime, key = { "a" + it.id }) { a ->
+                            UpCard(a.posterUrl, a.title, a.synopsis ?: "") {
+                                a.rating?.let { UpTag("star", it.toString()) }
+                                a.totalEpisodes?.let { UpTag("episode", it.toString() + " Episode") }
+                            }
+                        }
+                    } else if (tab == 3) {
+                        item {
+                            TitleTab(authGate, p.level, p.titleName, d.isMe) {
+                                reload += 1
+                                onChanged()
+                            }
+                        }
+                    } else if (tab == 2) {
+                        items(comments, key = { "c" + it.id }) { c ->
+                            UpCard(c.posterUrl, c.animeTitle, c.body) { UpTag("chat", if (c.isReply) "Balasan" else "Komentar") }
+                        }
+                    } else {
+                        item {
+                            Column(modifier = Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                UpRow("Total Like Episode", d.overview.likes)
+                                UpRow("Total Dislike Episode", d.overview.dislikes)
+                                UpRow("Total Komentar", d.overview.comments)
+                            }
                         }
                     }
-                } else if (tab == 2) {
-                    items(comments, key = { "c" + it.id }) { c ->
-                        UpCard(c.posterUrl, c.animeTitle, c.body, if (c.isReply) "Balasan" else "Komentar")
-                    }
-                } else {
                     item {
-                        Column(modifier = Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            UpRow("Total Like Episode", d.overview.likes)
-                            UpRow("Total Dislike Episode", d.overview.dislikes)
-                            UpRow("Total Komentar", d.overview.comments)
+                        // Ruang minimum supaya posisi gulir tidak meloncat saat ganti tab.
+                        Box(modifier = Modifier.fillMaxWidth().fillParentMaxHeight(0.55f).padding(16.dp), contentAlignment = Alignment.TopCenter) {
+                            val more = if (tab == 0) animeMore else if (tab == 2) commentMore else false
+                            val empty = (tab == 0 && anime.isEmpty()) || (tab == 2 && comments.isEmpty())
+                            if (busy && (tab == 0 || tab == 2)) CircularProgressIndicator(color = BlueTheme.Cyan)
+                            else if (more) Text("Muat lagi", color = BlueTheme.Cyan, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { loadList() }.padding(8.dp))
+                            else if (empty) Text("Belum ada data.", color = BlueTheme.Soft)
                         }
-                    }
-                }
-                item {
-                    Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                        val more = if (tab == 0) animeMore else if (tab == 2) commentMore else false
-                        val empty = (tab == 0 && anime.isEmpty()) || (tab == 2 && comments.isEmpty())
-                        if (busy && (tab == 0 || tab == 2)) CircularProgressIndicator(color = BlueTheme.Cyan)
-                        else if (more) Text("Muat lagi", color = BlueTheme.Cyan, modifier = Modifier.clickable { loadList() }.padding(8.dp))
-                        else if (empty) Text("Belum ada data.", color = BlueTheme.Soft)
                     }
                 }
             }
-        }
 
-        Row(modifier = Modifier.fillMaxWidth().drawBehind { if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 60) drawRect(BlueTheme.Bg) }.statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            UpIcon("back", Color.White, Modifier.clip(CircleShape).clickable { onClose() }.padding(10.dp).size(22.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(if (data?.isMe == true) "My Profil" else "", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            if (data != null) UpIcon("dots", Color.White, Modifier.clip(CircleShape).clickable { drawer = true }.padding(10.dp).size(22.dp))
-        }
-
-        val info = data
-        AnimatedVisibility(visible = drawer, enter = fadeIn(), exit = fadeOut()) {
-            Box(modifier = Modifier.fillMaxSize().background(Color(0x99000814)).clickable { drawer = false })
-        }
-        AnimatedVisibility(visible = drawer, modifier = Modifier.align(Alignment.BottomCenter), enter = slideInVertically { it }, exit = slideOutVertically { it }) {
-            if (info != null) {
-                val id = info.profile.publicId.toString()
-                val username = info.profile.username
-                Column(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
-                        .background(BlueTheme.BgAlt).clickable(enabled = false) {}.navigationBarsPadding().padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(modifier = Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).clip(CircleShape).background(BlueTheme.Soft))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        val border = info.profile.borderCode
-                        if (border != null) DecorAvatar(border, info.profile.avatarUrl, 40.dp, info.profile.displayName, BlueTheme.Panel)
-                        else RemoteImage(url = info.profile.avatarUrl, modifier = Modifier.size(46.dp).clip(CircleShape))
-                        Column {
-                            NameText(info.profile.nameEffect, info.profile.displayName, 17.sp)
-                            Text("ID " + id, color = BlueTheme.Soft, fontSize = 13.sp)
-                        }
+            val solid by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 60 } }
+            Column(Modifier.fillMaxWidth().onSizeChanged { if (!stuck) barHeight = it.height }) {
+                Row(modifier = Modifier.fillMaxWidth().background(if (solid) BlueTheme.Bg else Color.Transparent).statusBarsPadding().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(42.dp).upGlass(21.dp).clickable { onClose() }, contentAlignment = Alignment.Center) {
+                        RkIcon("back", Modifier.size(22.dp), glow = true)
                     }
-                    val copyName = { if (username == null) toast("Username belum diatur") else copy("Username", "@" + username) }
-                    val shownName = if (username == null) "Belum diatur" else "@" + username
-                    if (info.isMe) {
-                        UpMenu("copy", "Salin ID", "ID " + id) { copy("ID", id) }
-                        UpMenu("person", "Salin Username", shownName, onClick = copyName)
-                        UpMenu("message", "Pesan Baru", "Daftar percakapan") { drawer = false; dialog = "inbox" }
-                        UpMenu("edit", "Edit Profil", "Ubah nama, foto, bio, dan background") {
-                            drawer = false
-                            editing = true
+                    Spacer(Modifier.width(10.dp))
+                    Text(if (data?.isMe == true) "My Profil" else "", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                    if (data != null) Box(Modifier.size(42.dp).upGlass(21.dp).clickable { drawer = true }, contentAlignment = Alignment.Center) {
+                        RkIcon("dots", Modifier.size(22.dp))
+                    }
+                }
+                if (stuck && d != null) Box(Modifier.fillMaxWidth().background(BlueTheme.Bg).padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    UpTabBar(tab) { tab = it }
+                }
+            }
+
+            val info = data
+            AnimatedVisibility(visible = drawer, enter = if (LiteMode.on) EnterTransition.None else fadeIn(), exit = if (LiteMode.on) ExitTransition.None else fadeOut()) {
+                Box(modifier = Modifier.fillMaxSize().background(Color(0xB3000814)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { drawer = false })
+            }
+            AnimatedVisibility(
+                visible = drawer,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = if (LiteMode.on) EnterTransition.None else slideInVertically { it },
+                exit = if (LiteMode.on) ExitTransition.None else slideOutVertically { it }
+            ) {
+                if (info != null) {
+                    val id = info.profile.publicId.toString()
+                    val username = info.profile.username
+                    var drag by remember { mutableFloatStateOf(0f) }
+                    val top = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+                    Column(
+                        modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(top = 24.dp)
+                            .graphicsLayer { translationY = drag }
+                            .clip(top).background(BlueTheme.BgAlt).border(1.dp, BlueTheme.Cyan.copy(alpha = 0.35f), top)
+                            .pointerInput(Unit) { detectTapGestures { } }
+                            .navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 14.dp)
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth().height(30.dp).pointerInput(Unit) {
+                                detectVerticalDragGestures(
+                                    onDragEnd = { if (drag > 80.dp.toPx()) drawer = false else drag = 0f },
+                                    onDragCancel = { drag = 0f }
+                                ) { change, amount ->
+                                    change.consume()
+                                    drag = (drag + amount).coerceAtLeast(0f)
+                                }
+                            },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(Modifier.width(42.dp).height(4.dp).clip(CircleShape).background(BlueTheme.Soft))
                         }
-                    } else {
-                        UpMenu("person", "Salin Username", shownName, onClick = copyName)
-                        UpMenu("copy", "Salin ID", "ID " + id) { copy("ID", id) }
-                        UpMenu("flag", "Laporkan Pengguna", "Kirim laporan ke admin") {
-                            drawer = false
-                            dialog = "report"
-                        }
-                        if (info.isBlocked) {
-                            UpMenu("block", "Buka Blokir", "Pengguna ini sedang Anda blokir") {
-                                drawer = false
-                                setBlock(false)
+                        Column(
+                            Modifier.verticalScroll(rememberScrollState(), overscrollEffect = rememberElasticOverscroll()),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                val border = info.profile.borderCode
+                                if (border != null) DecorAvatar(border, info.profile.avatarUrl, 40.dp, info.profile.displayName, BlueTheme.Panel)
+                                else RemoteImage(url = info.profile.avatarUrl, modifier = Modifier.size(46.dp).clip(CircleShape))
+                                Column {
+                                    NameText(info.profile.nameEffect, info.profile.displayName, 17.sp)
+                                    if (username != null) Text("@" + username, color = BlueTheme.Ice, fontSize = 13.sp)
+                                    Text("ID " + id, color = BlueTheme.Soft, fontSize = 13.sp)
+                                }
                             }
-                        } else {
-                            UpMenu("block", "Blokir Pengguna", "Hapus Ikuti dan Love kedua pihak", Color(0xFFFF8A8A)) {
-                                drawer = false
-                                dialog = "block"
+                            val copyName = { if (username == null) toast("Username belum diatur") else copy("Username", "@" + username) }
+                            val shownName = if (username == null) "Username belum diatur" else "@" + username
+                            if (info.isMe) {
+                                UpMenu("copy", "Salin ID", "ID " + id) { copy("ID", id) }
+                                UpMenu("idcard", "Salin Username", shownName, onClick = copyName)
+                                UpMenu("chat", "Pesan Baru", "Daftar percakapan") { drawer = false; dialog = "inbox" }
+                                UpMenu("edit", "Edit Profil", "Ubah nama, foto, bio, dan background") {
+                                    drawer = false
+                                    editing = true
+                                }
+                            } else {
+                                UpMenu("idcard", "Salin Username", shownName, onClick = copyName)
+                                UpMenu("copy", "Salin ID", "ID " + id) { copy("ID", id) }
+                                UpMenu("flag", "Laporkan Pengguna", "Kirim laporan ke admin") {
+                                    drawer = false
+                                    dialog = "report"
+                                }
+                                if (info.isBlocked) {
+                                    UpMenu("block", "Buka Blokir", "Pengguna ini sedang Anda blokir") {
+                                        drawer = false
+                                        setBlock(false)
+                                    }
+                                } else {
+                                    UpMenu("block", "Blokir Pengguna", "Hapus Ikuti dan Love kedua pihak", true) {
+                                        drawer = false
+                                        dialog = "block"
+                                    }
+                                }
                             }
                         }
                     }
@@ -503,17 +589,156 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
 }
 
 @Composable
+private fun RowScope.UpStat(icon: String, value: String, label: String) {
+    Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        RkIcon(icon, Modifier.size(20.dp))
+        Text(value, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+        Text(label, color = BlueTheme.Soft, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun UpFollow(following: Boolean, followsMe: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val spec = if (LiteMode.on) snap<Color>() else tween<Color>(240)
+    val color by animateColorAsState(if (following) Color(0xFF4E586C) else Color(0xFF1C9C63), spec, label = "ikuti")
+    val source = remember { MutableInteractionSource() }
+    Box(modifier.upPress(source, onClick).height(46.dp).clip(CircleShape).background(color).border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape), contentAlignment = Alignment.Center) {
+        Crossfade(following, animationSpec = if (LiteMode.on) snap() else tween(240), label = "status") { on ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RkIcon(if (on) "followed" else "follow", Modifier.size(20.dp), accent = Color.White)
+                Text(if (on) "Mengikuti" else if (followsMe) "Ikuti Balik" else "Ikuti", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpLove(on: Boolean, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val beat = remember { Animatable(1f) }
+    LaunchedEffect(on) {
+        if (on && !LiteMode.on) {
+            while (true) {
+                beat.animateTo(1.18f, tween(180))
+                beat.animateTo(1f, tween(260))
+                delay(1100)
+            }
+        } else beat.snapTo(1f)
+    }
+    Box(Modifier.upPress(source, onClick).size(58.dp, 46.dp).upGlass(23.dp, if (on) UpPink else BlueTheme.Cyan.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+        RkIcon(
+            if (on) "loveOn" else "love",
+            Modifier.size(22.dp).graphicsLayer {
+                scaleX = beat.value
+                scaleY = beat.value
+            },
+            color = if (on) UpPink else Color.White,
+            accent = if (on) Color.White else BlueTheme.Cyan
+        )
+    }
+}
+
+@Composable
+private fun UpMessage(onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val fly by animateFloatAsState(if (pressed && !LiteMode.on) 1f else 0f, label = "pesan")
+    Box(Modifier.upPress(source, onClick).size(58.dp, 46.dp).upGlass(23.dp, BlueTheme.Cyan.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+        RkIcon("plane", Modifier.size(22.dp).graphicsLayer {
+            translationX = fly * 4.dp.toPx()
+            translationY = -fly * 4.dp.toPx()
+        }, glow = true)
+    }
+}
+
+@Composable
+private fun UpTabBar(tab: Int, onPick: (Int) -> Unit) {
+    val index = UpTabs.indexOfFirst { it.third == tab }.coerceAtLeast(0)
+    BoxWithConstraints(Modifier.fillMaxWidth().upGlass(26.dp).padding(4.dp)) {
+        val each = maxWidth / UpTabs.size
+        val x by animateDpAsState(each * index, if (LiteMode.on) snap() else tween(280, easing = FastOutSlowInEasing), label = "tab")
+        Box(Modifier.offset(x = x).width(each).height(48.dp).clip(RoundedCornerShape(22.dp)).background(Brush.horizontalGradient(listOf(BlueTheme.Electric, Color(0xFF00B8F0)))))
+        Row {
+            UpTabs.forEach { (name, icon, i) ->
+                val on = tab == i
+                Column(
+                    Modifier.width(each).height(48.dp).clip(RoundedCornerShape(22.dp)).clickable { onPick(i) },
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+                ) {
+                    RkIcon(icon, Modifier.size(18.dp), color = if (on) Color.White else BlueTheme.Soft, accent = if (on) Color.White else BlueTheme.Soft, glow = on && !LiteMode.on)
+                    Text(name, color = if (on) Color.White else BlueTheme.Soft, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpCard(poster: String?, title: String, text: String, footer: @Composable RowScope.() -> Unit) {
+    Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp).fillMaxWidth().height(140.dp).upGlass(18.dp).padding(9.dp), horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+        RemoteImage(url = poster, modifier = Modifier.size(width = 84.dp, height = 122.dp).clip(RoundedCornerShape(12.dp)))
+        Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            Text(title, color = Color.White, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(text, color = BlueTheme.Soft, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(top = 3.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically, content = footer)
+        }
+    }
+}
+
+@Composable
+private fun UpTag(icon: String, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        RkIcon(icon, Modifier.size(14.dp))
+        Text(text, color = BlueTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun UpRow(label: String, value: Int) {
+    Row(modifier = Modifier.fillMaxWidth().upGlass(20.dp).padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(value.toString(), color = BlueTheme.Cyan, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+@Composable
+private fun UpMenu(icon: String, title: String, detail: String, danger: Boolean = false, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val tint = if (danger) UpRed else BlueTheme.Cyan
+    Row(
+        modifier = Modifier.upPress(source, onClick).fillMaxWidth().upGlass(18.dp, tint.copy(alpha = 0.3f)).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(modifier = Modifier.size(42.dp).clip(CircleShape).background(tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+            RkIcon(icon, Modifier.size(22.dp), color = if (danger) UpRed else Color.White, accent = tint)
+        }
+        Column {
+            Text(title, color = if (danger) UpRed else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(detail, color = BlueTheme.Soft, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun UpButton(text: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
+    Box(modifier = modifier.height(44.dp).clip(CircleShape).background(color).clickable { onClick() }, contentAlignment = Alignment.Center) {
+        Text(text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+@Composable
 private fun UpBlockDialog(onBlock: () -> Unit, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose) {
         Column(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(BlueTheme.BgAlt).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Blokir pengguna ini?", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("Blokir pengguna ini?", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
             Text("Ikuti dan Love kedua pihak dihapus. Ia tidak bisa membuka profil Anda.", color = BlueTheme.Soft, fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                UpButton("BATAL", BlueTheme.Panel, Modifier.weight(1f), null, onClose)
-                UpButton("BLOKIR", Color(0xFFB3404A), Modifier.weight(1f), null, onBlock)
+                UpButton("Batal", BlueTheme.Panel, Modifier.weight(1f), onClose)
+                UpButton("Blokir", Color(0xFFB3404A), Modifier.weight(1f), onBlock)
             }
         }
     }
@@ -535,22 +760,22 @@ private fun UpReportDialog(onSend: (String, String) -> Unit, onClose: () -> Unit
                 .verticalScroll(rememberScrollState(), overscrollEffect = rememberElasticOverscroll()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("Laporkan Pengguna", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("Laporkan Pengguna", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
             choices.forEach { (key, label) ->
-                UpButton(label, if (reason == key) BlueTheme.Electric else BlueTheme.Panel, Modifier.fillMaxWidth(), null) { reason = key }
+                UpButton(label, if (reason == key) BlueTheme.Electric else BlueTheme.Panel, Modifier.fillMaxWidth()) { reason = key }
             }
             Text("Catatan (boleh kosong) " + note.length + "/300", color = BlueTheme.Soft, fontSize = 12.sp)
             BasicTextField(
                 value = note,
                 onValueChange = { note = it.take(300) },
-                textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
+                textStyle = TextStyle(color = Color.White, fontSize = 14.sp, fontFamily = Jakarta),
                 cursorBrush = SolidColor(BlueTheme.Cyan),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp).clip(RoundedCornerShape(14.dp))
                     .background(BlueTheme.Bg).padding(12.dp)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                UpButton("BATAL", BlueTheme.Panel, Modifier.weight(1f), null, onClose)
-                UpButton("KIRIM", if (reason.isEmpty()) Color(0xFF5A6478) else BlueTheme.Electric, Modifier.weight(1f), null) {
+                UpButton("Batal", BlueTheme.Panel, Modifier.weight(1f), onClose)
+                UpButton("Kirim", if (reason.isEmpty()) Color(0xFF5A6478) else BlueTheme.Electric, Modifier.weight(1f)) {
                     if (reason.isNotEmpty()) onSend(reason, note)
                 }
             }
@@ -563,127 +788,4 @@ private fun upDate(iso: String): String {
     val months = listOf("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
     val month = iso.substring(5, 7).toIntOrNull() ?: return ""
     return iso.substring(8, 10) + " " + months.getOrElse(month - 1) { "" } + " " + iso.substring(2, 4)
-}
-
-@Composable
-private fun RowScope.UpStat(value: String, label: String) {
-    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, color = UpYellow, fontSize = 18.sp)
-        Text(label, color = Color.White, fontSize = 13.sp)
-    }
-}
-
-@Composable
-private fun UpButton(text: String, color: Color, modifier: Modifier, icon: String?, onClick: () -> Unit) {
-    Box(modifier = modifier.height(40.dp).clip(RoundedCornerShape(50)).background(color).clickable { onClick() }, contentAlignment = Alignment.Center) {
-        if (icon != null) UpIcon(icon, if (icon == "heartFull") Color(0xFFFF5C9D) else Color.White, Modifier.size(20.dp))
-        else Text(text, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-    }
-}
-
-@Composable
-private fun UpMenu(icon: String, title: String, detail: String, color: Color = Color.White, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(BlueTheme.Panel.copy(alpha = 0.55f))
-            .border(1.dp, BlueTheme.Deep, RoundedCornerShape(16.dp)).clickable { onClick() }.padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(BlueTheme.Deep), contentAlignment = Alignment.Center) {
-            UpIcon(icon, BlueTheme.Cyan, Modifier.size(20.dp))
-        }
-        Column {
-            Text(title, color = color, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Text(detail, color = BlueTheme.Soft, fontSize = 12.sp)
-        }
-    }
-}
-
-@Composable
-private fun UpIcon(kind: String, color: Color, modifier: Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val t = w * 0.1f
-        val line = Stroke(width = t, cap = StrokeCap.Round)
-        fun seg(x1: Float, y1: Float, x2: Float, y2: Float) = drawLine(color, Offset(w * x1, h * y1), Offset(w * x2, h * y2), t, StrokeCap.Round)
-        fun ring(x: Float, y: Float, radius: Float) = drawCircle(color, w * radius, Offset(w * x, h * y), style = line)
-        fun box(x: Float, y: Float, bw: Float, bh: Float) = drawRect(color, Offset(w * x, h * y), Size(w * bw, h * bh), style = line)
-        fun shape(vararg p: Float) {
-            val path = Path()
-            path.moveTo(w * p[0], h * p[1])
-            var i = 2
-            while (i < p.size) {
-                path.lineTo(w * p[i], h * p[i + 1])
-                i += 2
-            }
-            path.close()
-            drawPath(path, color, style = line)
-        }
-        when (kind) {
-            "back" -> {
-                seg(0.1f, 0.5f, 0.9f, 0.5f)
-                seg(0.1f, 0.5f, 0.45f, 0.15f)
-                seg(0.1f, 0.5f, 0.45f, 0.85f)
-            }
-            "dots" -> listOf(0.15f, 0.5f, 0.85f).forEach { drawCircle(color, w * 0.11f, Offset(w * it, h * 0.5f)) }
-            "heart" -> shape(0.5f, 0.88f, 0.1f, 0.48f, 0.1f, 0.25f, 0.3f, 0.12f, 0.5f, 0.3f, 0.7f, 0.12f, 0.9f, 0.25f, 0.9f, 0.48f)
-            "heartFull" -> {
-                val full = Path()
-                full.moveTo(w * 0.5f, h * 0.88f)
-                full.lineTo(w * 0.1f, h * 0.48f)
-                full.lineTo(w * 0.1f, h * 0.25f)
-                full.lineTo(w * 0.3f, h * 0.12f)
-                full.lineTo(w * 0.5f, h * 0.3f)
-                full.lineTo(w * 0.7f, h * 0.12f)
-                full.lineTo(w * 0.9f, h * 0.25f)
-                full.lineTo(w * 0.9f, h * 0.48f)
-                full.close()
-                drawPath(full, color)
-            }
-            "plane" -> {
-                shape(0.95f, 0.08f, 0.05f, 0.42f, 0.4f, 0.6f, 0.58f, 0.92f)
-                seg(0.95f, 0.08f, 0.4f, 0.6f)
-            }
-            "copy" -> {
-                box(0.35f, 0.3f, 0.5f, 0.6f)
-                seg(0.15f, 0.1f, 0.65f, 0.1f)
-                seg(0.15f, 0.1f, 0.15f, 0.68f)
-            }
-            "person" -> {
-                ring(0.5f, 0.3f, 0.18f)
-                shape(0.18f, 0.9f, 0.25f, 0.65f, 0.4f, 0.57f, 0.6f, 0.57f, 0.75f, 0.65f, 0.82f, 0.9f)
-            }
-            "message" -> shape(0.1f, 0.18f, 0.9f, 0.18f, 0.9f, 0.7f, 0.42f, 0.7f, 0.2f, 0.9f, 0.2f, 0.7f, 0.1f, 0.7f)
-            "edit" -> shape(0.12f, 0.88f, 0.18f, 0.66f, 0.68f, 0.14f, 0.86f, 0.32f, 0.34f, 0.82f)
-            "flag" -> {
-                seg(0.2f, 0.1f, 0.2f, 0.92f)
-                shape(0.2f, 0.14f, 0.85f, 0.14f, 0.68f, 0.34f, 0.85f, 0.54f, 0.2f, 0.54f)
-            }
-            else -> {
-                ring(0.5f, 0.5f, 0.4f)
-                seg(0.22f, 0.22f, 0.78f, 0.78f)
-            }
-        }
-    }
-}
-
-@Composable
-private fun UpRow(label: String, value: Int) {
-    Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(BlueTheme.BgAlt).border(1.dp, BlueTheme.Deep, RoundedCornerShape(50)).padding(horizontal = 20.dp, vertical = 16.dp)) {
-        Text(label, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
-        Text(value.toString(), color = UpYellow, fontSize = 15.sp)
-    }
-}
-
-@Composable
-private fun UpCard(poster: String?, title: String, text: String, footer: String) {
-    Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(BlueTheme.BgAlt).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        RemoteImage(url = poster, modifier = Modifier.size(width = 72.dp, height = 100.dp).clip(RoundedCornerShape(10.dp)))
-        Column(modifier = Modifier.weight(1f).height(100.dp)) {
-            Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(text, color = BlueTheme.Soft, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Text(footer, color = BlueTheme.Cyan, fontSize = 13.sp)
-        }
-    }
 }
