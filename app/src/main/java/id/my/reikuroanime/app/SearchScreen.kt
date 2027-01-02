@@ -53,6 +53,8 @@ fun SearchScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit, onBack: () -
     var anime by remember { mutableStateOf<List<AnimeSummary>?>(null) }
     var users by remember { mutableStateOf<List<UserResult>?>(null) }
     var total by remember { mutableIntStateOf(0) }
+    var profileFor by remember { mutableStateOf<Int?>(null) }
+    profileFor?.let { id -> UserProfileSheet(authGate, id) { profileFor = null } }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
@@ -181,7 +183,7 @@ fun SearchScreen(authGate: AuthGate, onOpenAnime: (String) -> Unit, onBack: () -
                 items(animeList) { a -> AnimeResult(a) { onOpenAnime(a.slug) } }
                 if (animeList.isEmpty()) item { Text("Anime tidak ditemukan.", color = Color.White, fontSize = 14.sp) }
             } else if (tab == 1 && userList != null) {
-                items(userList) { u -> UserRow(u) }
+                items(userList) { u -> UserRow(u) { profileFor = u.publicId.toInt() } }
                 if (userList.isEmpty()) item { Text("Pengguna tidak ditemukan.", color = Color.White, fontSize = 14.sp) }
             } else {
                 if (tab == 1) item { Text("Cari teman lewat ID atau nama", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
@@ -235,9 +237,9 @@ private fun AnimeResult(a: AnimeSummary, onClick: () -> Unit) {
 }
 
 @Composable
-private fun UserRow(u: UserResult) {
+private fun UserRow(u: UserResult, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SCard).border(1.dp, BlueTheme.Deep, RoundedCornerShape(14.dp)).padding(12.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SCard).border(1.dp, BlueTheme.Deep, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(52.dp).clip(CircleShape).background(BlueTheme.Deep)) {

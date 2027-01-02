@@ -38,6 +38,7 @@ fun ChatBubble(
     modifier: Modifier, onReply: () -> Unit, onQuote: (Long) -> Unit, onLong: () -> Unit, onTap: () -> Unit,
     onReactions: () -> Unit,
     claiming: Boolean = false, onClaim: () -> Unit = {}, onClaimers: () -> Unit = {},
+    onProfile: () -> Unit = {},
 ) {
     var drag by remember(m.id) { mutableFloatStateOf(0f) }
     val shift by animateFloatAsState(drag, label = "geser")
@@ -86,7 +87,7 @@ fun ChatBubble(
             horizontalArrangement = if (announce) Arrangement.Center else if (mine) Arrangement.End else Arrangement.Start,
         ) {
             if (!mine && !announce) {
-                ChatAvatar(m.author)
+                ChatAvatar(m.author, onProfile)
                 Spacer(Modifier.width(7.dp))
             }
             Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
@@ -109,7 +110,7 @@ fun ChatBubble(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // Nama dipotong lebih dulu kalau sempit, plat tetap utuh.
-                        Box(Modifier.weight(1f, fill = false)) {
+                        Box(Modifier.weight(1f, fill = false).clickable(onClick = onProfile)) {
                             val nama = if (mine) "Kamu" else m.author.displayName
                             if (m.author.decoName != null) NameText(m.author.decoName, nama, 13.sp)
                             else Text(nama, color = if (mine) Color.White else BlueTheme.Cyan, fontSize = 13.sp,
@@ -145,7 +146,7 @@ fun ChatBubble(
             }
             if (mine && !announce) {
                 Spacer(Modifier.width(7.dp))
-                ChatAvatar(m.author)
+                ChatAvatar(m.author, onProfile)
             }
         }
     }
@@ -153,8 +154,8 @@ fun ChatBubble(
 
 // Lebar tetap 40.dp supaya bubble sejajar, dengan atau tanpa border.
 @Composable
-private fun ChatAvatar(a: ChatAuthor) {
-    Box(Modifier.width(40.dp), contentAlignment = Alignment.TopCenter) {
+private fun ChatAvatar(a: ChatAuthor, onClick: () -> Unit) {
+    Box(Modifier.width(40.dp).clickable(onClick = onClick), contentAlignment = Alignment.TopCenter) {
         val border = a.decoBorder
         if (border != null) DecorAvatar(border, a.avatarUrl, 29.dp, a.displayName, BlueTheme.Panel)
         else RemoteImage(a.avatarUrl, Modifier.size(32.dp).clip(CircleShape))

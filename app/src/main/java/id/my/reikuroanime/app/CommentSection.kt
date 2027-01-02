@@ -261,7 +261,7 @@ private fun CsCommentRow(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var profileOpen by remember { mutableStateOf(false) }
-    if (profileOpen) UserProfileDialog(authGate, item.author.publicId ?: 0) { profileOpen = false }
+    if (profileOpen) UserProfileSheet(authGate, item.author.publicId ?: 0) { profileOpen = false }
     val a = item.author
     val metaParts = ArrayList<String>()
     if (a.publicId != null) metaParts.add("ID " + a.publicId)

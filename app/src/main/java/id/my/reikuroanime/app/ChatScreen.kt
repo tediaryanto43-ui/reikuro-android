@@ -251,6 +251,7 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
     var step by remember { mutableStateOf<ChatModStep?>(null) }
     var historyId by remember { mutableStateOf<Long?>(null) }
     var reactFor by remember { mutableStateOf<ChatMessage?>(null) }
+    var profileFor by remember { mutableStateOf<Int?>(null) }
     var freshId by remember { mutableLongStateOf(0L) }
     var giftOpen by remember { mutableStateOf(false) }
     var claiming by remember { mutableStateOf<Set<Long>>(emptySet()) }
@@ -366,6 +367,8 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
             onDismiss = { historyId = null },
         )
     }
+
+    profileFor?.let { id -> UserProfileSheet(authGate, id) { profileFor = null } }
 
     reactFor?.let { target ->
         val m = messages.firstOrNull { it.id == target.id }
@@ -585,6 +588,11 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
                             }
                         },
                         onReactions = { reactFor = m },
+                        onProfile = {
+                            if (selected.isNotEmpty()) {
+                                if (!m.deleted) selected = if (m.id in selected) selected - m.id else selected + m.id
+                            } else if (m.author.publicId > 0) profileFor = m.author.publicId.toInt()
+                        },
                         claiming = m.giveaway?.let { it.id in claiming } == true,
                         onClaim = { claim(m) },
                         onClaimers = { claimersFor = m.giveaway?.id },

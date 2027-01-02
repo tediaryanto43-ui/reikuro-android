@@ -876,3 +876,127 @@ private fun upDate(iso: String): String {
     val month = iso.substring(5, 7).toIntOrNull() ?: return ""
     return iso.substring(8, 10) + " " + months.getOrElse(month - 1) { "" } + " " + iso.substring(2, 4)
 }
+
+// Ringkasan profil yang naik dari bawah, sebelum masuk ke profil penuh.
+@Composable
+fun UserProfileSheet(authGate: AuthGate, publicId: Int, onClose: () -> Unit) {
+    var full by remember { mutableStateOf(false) }
+    if (full) {
+        UserProfileDialog(authGate, publicId, onClose = onClose)
+        return
+    }
+    val context = LocalContext.current
+    var reload by remember { mutableIntStateOf(0) }
+    var data by remember { mutableStateOf<UpData?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var chat by remember { mutableStateOf(false) }
+    var drag by remember { mutableStateOf(0f) }
+    LaunchedEffect(publicId, reload) {
+        error = null
+        try {
+            data = authGate.call { token -> UpApi.get<UpData>(token, "/users/" + publicId + "/profile") }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = pesanGalat(e)
+        }
+    }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        HideWhilePlaying()
+        CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = Jakarta)) {
+            Box(
+                Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                val shown = remember { MutableTransitionState(LiteMode.on).apply { targetState = true } }
+                AnimatedVisibility(visibleState = shown, enter = slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it } + fadeIn()) {
+                    val shape = RoundedCornerShape(24.dp)
+                    Column(
+                        Modifier.padding(10.dp).fillMaxWidth().graphicsLayer { translationY = drag }
+                            .clip(shape).background(BlueTheme.BgAlt.copy(alpha = 0.96f))
+                            .border(1.dp, BlueTheme.Cyan.copy(alpha = 0.3f), shape)
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        val d = data
+                        if (d == null) {
+                            Column(Modifier.fillMaxWidth().height(220.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                val message = error
+                                if (message == null) CircularProgressIndicator(color = BlueTheme.Cyan)
+                                else {
+                                    Text(message, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp))
+                                    Text("Coba lagi", color = BlueTheme.Cyan, modifier = Modifier.clickable { reload += 1 }.padding(12.dp))
+                                }
+                            }
+                        } else {
+                            val p = d.profile
+                            // Geser banner ke bawah untuk menutup.
+                            Box(
+                                Modifier.fillMaxWidth().height(160.dp).pointerInput(Unit) {
+                                    detectVerticalDragGestures(
+                                        onDragEnd = { if (drag > 80.dp.toPx()) onClose() else drag = 0f },
+                                        onDragCancel = { drag = 0f }
+                                    ) { change, amount ->
+                                        change.consume()
+                                        drag = (drag + amount).coerceAtLeast(0f)
+                                    }
+                                }
+                            ) {
+                                Box(Modifier.fillMaxWidth().height(112.dp).background(Brush.linearGradient(listOf(BlueTheme.Royal, BlueTheme.Panel)))) {
+                                    BackgroundView(p.background, Modifier.fillMaxWidth().height(112.dp), true)
+                                }
+                                Box(Modifier.align(Alignment.BottomStart).padding(start = 14.dp)) {
+                                    val ring = p.borderCode
+                                    if (ring != null) DecorAvatar(ring, p.avatarUrl, 70.dp, p.displayName, BlueTheme.Panel)
+                                    else Box(Modifier.size(84.dp).clip(CircleShape).background(BlueTheme.Panel).border(2.dp, BlueTheme.Cyan, CircleShape)) {
+                                        RemoteImage(url = p.avatarUrl, modifier = Modifier.fillMaxSize().clip(CircleShape))
+                                    }
+                                }
+                            }
+                            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                NameText(p.nameEffect, p.displayName, 20.sp)
+                                Text("ID " + p.publicId, color = BlueTheme.Soft, fontSize = 13.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    LevelPlate(p.level)
+                                    if (p.developer) DeveloperPlate(small = true)
+                                    else p.titleName?.let { TitlePlate(it) }
+                                }
+                                Column(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(BlueTheme.Bg.copy(alpha = 0.7f))
+                                        .border(1.dp, BlueTheme.Deep, RoundedCornerShape(16.dp)).padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text("BERGABUNG SEJAK", color = BlueTheme.Soft, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(upDate(p.joinedAt).ifEmpty { "Belum tersedia" }, color = Color.White, fontSize = 14.sp)
+                                    Spacer(Modifier.height(6.dp))
+                                    Text("ID PENGGUNA", color = BlueTheme.Soft, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(p.publicId.toString(), color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                        Text("Salin", color = BlueTheme.Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                                            val manager = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                            manager.setPrimaryClip(android.content.ClipData.newPlainText("ID", p.publicId.toString()))
+                                            Toast.makeText(context, "ID disalin", Toast.LENGTH_SHORT).show()
+                                        }.padding(6.dp))
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    val btn = RoundedCornerShape(14.dp)
+                                    if (!d.isMe && !d.isBlocked) Box(
+                                        Modifier.weight(1f).clip(btn).background(BlueTheme.Cyan).clickable { chat = true }.padding(vertical = 13.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) { Text("Kirim Pesan", color = BlueTheme.Bg, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                                    Box(
+                                        Modifier.weight(1f).clip(btn).background(BlueTheme.Panel).border(1.dp, BlueTheme.Cyan.copy(alpha = 0.4f), btn)
+                                            .clickable { full = true }.padding(vertical = 13.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) { Text("Lihat Profil", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (chat) data?.profile?.let { ChatDialog(authGate, it.publicId, it.displayName, onClose = { chat = false }) }
+}
