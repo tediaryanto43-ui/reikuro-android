@@ -195,8 +195,8 @@ fun DmVideo(authGate: AuthGate, id: String, media: MsgMedia, onLongPress: () -> 
 fun DmOnce(authGate: AuthGate, id: String, media: MsgMedia, mine: Boolean, onLongPress: () -> Unit) {
     var opened by remember(id) { mutableStateOf(false) }
     val video = media.kind == "video"
-    val (note, open) = rememberDmOpener(authGate, id, video, true, voice) { opened = true }
     val voice = media.kind == "voice"
+    val (note, open) = rememberDmOpener(authGate, id, video, true, voice) { opened = true }
     val name = if (video) "Video" else if (voice) "Pesan suara" else "Foto"
     val done = opened || media.opened
     val label = note ?: if (done) name + (if (voice) " sudah didengar" else " sudah dilihat") else name
