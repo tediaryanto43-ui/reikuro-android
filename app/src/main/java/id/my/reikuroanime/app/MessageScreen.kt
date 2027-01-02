@@ -624,6 +624,16 @@ fun ChatDialog(authGate: AuthGate, publicId: Int, name: String, onClose: () -> U
                     highlight = null
                 }
             }
+            // Pemberitahuan sistem, bukan pesan pengguna.
+            Text(
+                "Pesan & media, di obrolan ini akan terhapus permanen setelah 4 hari.",
+                color = BlueTheme.Soft,
+                fontSize = 12.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(10.dp)).background(BlueTheme.Deep)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            )
             LazyColumn(overscrollEffect = rememberElasticOverscroll(), state = listState, modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)) {
                 if (hasOlder) {
                     item(key = "older") {
