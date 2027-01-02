@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "400956430910",
+    "project_id": "reikuro-push",
+    "storage_bucket": "reikuro-push.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:400956430910:android:ba35218197dbf91e690f6f",
+        "android_client_info": {
+          "package_name": "id.my.reikuroanime.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBgn-B5KbVUGd1crqH4-8hQ-yVlGw8YuFk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

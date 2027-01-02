@@ -275,6 +275,7 @@ fun NotificationScreen(
             "direct_message" -> if (actor != null) {
                 dm = actor.publicId to item.body.removeSuffix(" mengirim pesan")
             } else toast(gone)
+            "giveaway" -> chatAt = item.chatMessageId ?: 0L
             "chat_reply" -> chatAt = item.chatMessageId ?: 0L
             // Permintaan dan penerimaan afinitas: buka tab Afinitas di profil sendiri.
             "affinity_request", "affinity_accepted" -> scope.launch {
@@ -304,6 +305,30 @@ fun NotificationScreen(
             }
             else -> if (slug != null) onOpenAnime(slug) else toast(gone)
         }
+    }
+
+    // Ketukan pada notifikasi HP: buka notifikasinya di sini.
+    val pushTap = Push.tap
+    LaunchedEffect(pushTap) {
+        val target = pushTap ?: return@LaunchedEffect
+        try {
+            val result = authGate.call { token -> NotificationApi.getNotifications(token, 50, target.category) }
+            tab = target.category
+            val found = result.items.firstOrNull { it.id == target.id }
+            if (found == null) {
+                toast("Tujuan notifikasi ini sudah tidak tersedia.")
+            } else {
+                if (found.readAt == null && feeds[target.category] == null) {
+                    act { token -> NotificationApi.markRead(token, listOf(found.id)) }
+                }
+                open(found)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            toast(pesanGalat(e))
+        }
+        Push.tap = null
     }
 
     BackHandler(onBack = onBack)

@@ -16,9 +16,14 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,6 +37,11 @@ fun NotifSheet(
     onSuara: (Boolean) -> Unit,
     onClose: () -> Unit
 ) {
+    val context = LocalContext.current
+    var messageOn by remember { mutableStateOf(Push.isOn(context, "message")) }
+    var systemOn by remember { mutableStateOf(Push.isOn(context, "system")) }
+    var giveawayOn by remember { mutableStateOf(Push.isOn(context, "giveaway")) }
+
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -43,7 +53,19 @@ fun NotifSheet(
         ) {
             Text("Pengaturan Notifikasi", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Konten", color = BlueTheme.Ice, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            NotifCard("Update Anime", "Episode baru dari anime yang kamu Subscribe. Kalau mati, titik di lonceng beranda tidak muncul.", notifOn, onNotif)
+            NotifCard("Update Anime", "Episode baru, jadwal, tamat, dan anime baru. Kalau mati, titik di lonceng beranda tidak muncul.", notifOn, onNotif)
+            NotifCard("Pesan", "Pesan pribadi baru. Isi pesan tidak ditampilkan.", messageOn) {
+                messageOn = it
+                Push.setOn(context, "message", it)
+            }
+            NotifCard("Sistem", "Pengumuman dan aktivitas akun.", systemOn) {
+                systemOn = it
+                Push.setOn(context, "system", it)
+            }
+            NotifCard("Giveaway", "Giveaway Premium baru di Chat Global.", giveawayOn) {
+                giveawayOn = it
+                Push.setOn(context, "giveaway", it)
+            }
             Text("Suara", color = BlueTheme.Ice, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             NotifCard("Suara Gelar", "Bunyi saat gelar baru terbuka.", suaraOn, onSuara)
         }

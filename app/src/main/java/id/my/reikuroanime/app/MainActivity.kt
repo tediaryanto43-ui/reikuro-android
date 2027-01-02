@@ -45,6 +45,8 @@ class MainActivity : ComponentActivity() {
             packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
         PipState.onArmedChanged = { updatePip() }
         PipState.enterNow = { enterPipNow() }
+        Push.createChannels(this)
+        if (savedInstanceState == null) Push.readIntent(intent)
         addOnPictureInPictureModeChangedListener(
             androidx.core.util.Consumer { info -> PipState.inPip = info.isInPictureInPictureMode }
         )
@@ -59,6 +61,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        Push.readIntent(intent)
     }
 
     private fun pipParams(): PictureInPictureParams {
@@ -127,6 +135,7 @@ fun AppRoot() {
             getSession = { session },
             onRenewed = { session = it },
             onExpired = {
+                Push.clear(context)
                 session = null
                 openSlug = null
                 watchEpisodeId = null
@@ -152,7 +161,7 @@ fun AppRoot() {
                 throw e
             } catch (e: ApiException) {
                 // 401 = token ditolak server: hapus. Server galat/sibuk: tawarkan Coba lagi.
-                if (e.code == 401) store.clear()
+                if (e.code == 401) { store.clear(); Push.clear(context) }
                 else if (e.code == 429 || e.code >= 500) gagalTerhubung = true
             } catch (e: Exception) {
                 // Jaringan putus dan sejenisnya: token dibiarkan, tawarkan Coba lagi.
@@ -182,6 +191,17 @@ fun AppRoot() {
     val current = session
     val slug = openSlug
     val watchId = watchEpisodeId
+
+    PushEffects(current != null && !checking, authGate, settingsStore)
+    val pushTap = Push.tap
+    LaunchedEffect(pushTap, current != null, checking) {
+        if (pushTap != null && current != null && !checking) {
+            openSlug = null
+            if (watchSlug != null) watchMini = true
+            showSettings = false
+            showNotif = true
+        }
+    }
 
     // Jumlah notifikasi yang belum dibaca (titik emas di lonceng beranda).
     // Dimuat saat sudah masuk dan setiap kali kembali ke beranda. Kalau gagal: titik mati.
@@ -222,6 +242,7 @@ fun AppRoot() {
     // Dipakai oleh Profil dan Pengaturan: hapus token tersimpan lalu kembali ke Login.
     val doLogout: () -> Unit = {
         scope.launch { store.clear() }
+        Push.clear(context)
         onboardingStore.markDone()
         watchSlug = null
         watchEpisodeId = null

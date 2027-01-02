@@ -269,7 +269,10 @@ fun SettingsScreen(
                 suaraOn = it
                 settingsStore.setTitleSoundOn(it)
             },
-            onClose = { showNotif = false }
+            onClose = {
+                showNotif = false
+                scope.launch { Push.register(context, authGate, settingsStore) }
+            }
         )
     }
 
