@@ -67,6 +67,7 @@ private fun voiceToast(context: Context, message: String) =
 // Satu pemutar untuk semua bubble: hanya satu suara berbunyi.
 object ChatVoicePlayer {
     var authGate: AuthGate? = null
+    val sources = mutableMapOf<Long, suspend (String) -> ByteArray>()
     var id by mutableLongStateOf(0L)
         private set
     var loadingId by mutableLongStateOf(0L)
@@ -93,7 +94,7 @@ object ChatVoicePlayer {
         try {
             val file = File(context.applicationContext.cacheDir, "voice_" + messageId + ".m4a")
             if (!file.exists()) {
-                val bytes = gate.call { token -> ChatApi.voiceFile(token, messageId) }
+                val bytes = gate.call { token -> sources[messageId]?.invoke(token) ?: ChatApi.voiceFile(token, messageId) }
                 withContext(Dispatchers.IO) {
                     val part = File(file.path + ".part")
                     part.writeBytes(bytes)
@@ -170,6 +171,7 @@ object ChatVoicePlayer {
 class ChatRecorder(private val context: Context) {
     var scope: CoroutineScope? = null
     var replyId: () -> Long? = { null }
+    var send: (suspend (String, ByteArray, String) -> Unit)? = null
     var onSent: () -> Unit = {}
     var active by mutableStateOf(false)
         private set
@@ -278,7 +280,10 @@ class ChatRecorder(private val context: Context) {
         runner.launch {
             try {
                 val bytes = withContext(Dispatchers.IO) { source.readBytes() }
-                gate.call { token -> ChatApi.sendVoice(token, bytes, bars, reply) }
+                gate.call { token ->
+                    val own = send
+                    if (own != null) own(token, bytes, bars) else ChatApi.sendVoice(token, bytes, bars, reply)
+                }
                 lastSent = SystemClock.elapsedRealtime()
                 onSent()
             } catch (e: CancellationException) {

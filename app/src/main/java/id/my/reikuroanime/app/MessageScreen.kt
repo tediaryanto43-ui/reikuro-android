@@ -109,7 +109,7 @@ import kotlinx.serialization.json.Json
 data class MsgReply(val id: String = "", val body: String = "", val mine: Boolean = false)
 
 @Serializable
-data class MsgItem(val id: String = "", val mine: Boolean = false, val body: String = "", val createdAt: String = "", val status: String = "sent", val reply: MsgReply? = null, val replyMissing: Boolean = false, val reactions: Map<String, Int> = emptyMap(), val myReaction: String? = null)
+data class MsgItem(val id: String = "", val mine: Boolean = false, val body: String = "", val createdAt: String = "", val status: String = "sent", val reply: MsgReply? = null, val replyMissing: Boolean = false, val reactions: Map<String, Int> = emptyMap(), val myReaction: String? = null, val media: MsgMedia? = null)
 
 @Serializable
 data class MsgPartner(val avatarUrl: String? = null, val premium: Boolean = false, val online: Boolean? = null, val lastSeenAt: String? = null)
@@ -445,6 +445,7 @@ private fun MsgStatusIcon(status: String) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MsgBubble(
+    authGate: AuthGate,
     m: MsgItem,
     partnerName: String,
     joinsPrevious: Boolean,
@@ -516,7 +517,17 @@ private fun MsgBubble(
                     }
                 }
             }
-            Text(m.body, color = if (m.mine) Color.White else BlueTheme.Ice, fontSize = 15.sp)
+            if (m.media != null && m.media.viewOnce) {
+                DmOnce(authGate, m.id, m.media, m.mine, onLongPress)
+            } else if (m.media?.kind == "video") {
+                DmVideo(authGate, m.id, m.media, onLongPress)
+            } else if (m.media?.kind == "photo") {
+                DmImage(authGate, m.id, onLongPress)
+            } else if (m.media?.kind == "voice") {
+                DmVoice(authGate, m.id, m.media)
+            } else {
+                Text(m.body, color = if (m.mine) Color.White else BlueTheme.Ice, fontSize = 15.sp)
+            }
             Row(modifier = Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(msgClock(msgDate(m.createdAt)), color = BlueTheme.Ice, fontSize = 10.sp)
                 if (m.mine) MsgStatusIcon(m.status)
@@ -608,6 +619,10 @@ fun ChatDialog(authGate: AuthGate, publicId: Int, name: String, onClose: () -> U
     var confirm by remember { mutableStateOf(0) }
     var reporting by remember { mutableStateOf<MsgItem?>(null) }
     val pending = remember { mutableStateListOf<MsgPending>() }
+    val rec = rememberDmRecorder(authGate, publicId, replying?.id) {
+        replying = null
+        refresh += 1
+    }
 
     fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 
@@ -779,6 +794,7 @@ fun ChatDialog(authGate: AuthGate, publicId: Int, name: String, onClose: () -> U
                         }
                         Spacer(modifier = Modifier.height(if (joinsPrevious) 2.dp else 8.dp))
                         MsgBubble(
+                            authGate = authGate,
                             m = m,
                             partnerName = name,
                             joinsPrevious = joinsPrevious,
@@ -806,7 +822,12 @@ fun ChatDialog(authGate: AuthGate, publicId: Int, name: String, onClose: () -> U
                         Text("Batal", color = BlueTheme.Ice, fontSize = 13.sp, modifier = Modifier.clickable { replying = null }.padding(8.dp))
                     }
                 }
+                Box {
                 Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DmAttach(authGate, publicId, replying?.id) {
+                        replying = null
+                        refresh += 1
+                    }
                     BasicTextField(
                         value = text,
                         onValueChange = {
@@ -840,7 +861,7 @@ fun ChatDialog(authGate: AuthGate, publicId: Int, name: String, onClose: () -> U
                             }
                         }
                     )
-                    MsgSendButton(enabled = text.isNotBlank()) {
+                    if (text.isBlank()) ChatMicButton(rec) else MsgSendButton(enabled = true) {
                         val item = MsgPending(UUID.randomUUID().toString(), text.trim(), replying, Date())
                         text = ""
                         replying = null
@@ -848,6 +869,8 @@ fun ChatDialog(authGate: AuthGate, publicId: Int, name: String, onClose: () -> U
                         pending.add(item)
                         deliver(item)
                     }
+                }
+                    ChatRecordOverlay(rec, Modifier.align(Alignment.CenterStart).fillMaxWidth().padding(start = 10.dp, end = 66.dp).height(48.dp))
                 }
             } else if (page != null) {
                 Text("Pesan hanya bisa dikirim jika saling mengikuti.", color = BlueTheme.Ice, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().background(BlueTheme.Panel).padding(14.dp))
@@ -879,6 +902,7 @@ fun ChatDialog(authGate: AuthGate, publicId: Int, name: String, onClose: () -> U
                     startReply(m)
                 }
             }
+            if (m.media == null) {
             MsgAction("Salin") {
                 selected = null
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -888,6 +912,7 @@ fun ChatDialog(authGate: AuthGate, publicId: Int, name: String, onClose: () -> U
             MsgAction("Teruskan") {
                 selected = null
                 forwarding = m.body
+            }
             }
             if (!m.mine) {
                 MsgAction("Laporkan", danger = true) {
