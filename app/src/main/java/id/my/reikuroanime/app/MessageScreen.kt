@@ -83,6 +83,9 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.put
+import io.ktor.client.request.parameter
+import io.ktor.client.request.request
+import io.ktor.http.HttpMethod
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -112,7 +115,7 @@ data class MsgItem(val id: String = "", val mine: Boolean = false, val body: Str
 data class MsgPartner(val avatarUrl: String? = null, val premium: Boolean = false, val online: Boolean? = null, val lastSeenAt: String? = null)
 
 @Serializable
-data class MsgPage(val canSend: Boolean = false, val items: List<MsgItem> = emptyList(), val partner: MsgPartner = MsgPartner(), val typing: Boolean = false, val emojis: List<String> = emptyList(), val hasMore: Boolean = false)
+data class MsgPage(val canSend: Boolean = false, val items: List<MsgItem> = emptyList(), val partner: MsgPartner = MsgPartner(), val typing: Boolean = false, val emojis: List<String> = emptyList(), val hasMore: Boolean = false, val muted: Boolean = false, val blocked: Boolean = false)
 
 @Serializable
 data class MsgChat(val publicId: Int = 0, val displayName: String = "Pengguna", val avatarUrl: String? = null, val lastBody: String = "", val lastMine: Boolean = false, val lastAt: String = "", val unread: Int = 0)
@@ -125,6 +128,12 @@ data class MsgSend(val body: String, val replyTo: String? = null, val clientId: 
 
 @Serializable
 data class MsgReact(val emoji: String?)
+
+@Serializable
+data class MsgFound(val items: List<MsgItem> = emptyList())
+
+@Serializable
+data class MsgNote(val note: String)
 
 // Pesan yang sedang dikirim atau gagal, belum ada di server.
 private data class MsgPending(val clientId: String, val body: String, val reply: MsgReply?, val createdAt: Date, val failed: Boolean = false)
@@ -167,6 +176,33 @@ private object MsgApi {
             contentType(ContentType.Application.Json)
             setBody(message)
         }
+        check(response.status.value)
+    }
+
+    suspend fun action(token: String, publicId: Int, verb: HttpMethod, path: String) {
+        val response = client.request(user(publicId) + path) {
+            method = verb
+            header(HttpHeaders.Authorization, "Bearer " + token)
+        }
+        check(response.status.value)
+    }
+
+    suspend fun search(token: String, publicId: Int, q: String): MsgFound {
+        val response = client.get(user(publicId) + "/messages/search") {
+            header(HttpHeaders.Authorization, "Bearer " + token)
+            parameter("q", q)
+        }
+        check(response.status.value)
+        return response.body<MsgFound>()
+    }
+
+    suspend fun report(token: String, publicId: Int, id: String, note: String) {
+        val response = client.post(user(publicId) + "/messages/" + id + "/report") {
+            header(HttpHeaders.Authorization, "Bearer " + token)
+            contentType(ContentType.Application.Json)
+            setBody(MsgNote(note))
+        }
+        if (response.status.value == 409) throw ApiException("Pesan ini sudah dilaporkan.", 409)
         check(response.status.value)
     }
 
@@ -259,7 +295,26 @@ private fun MsgPremiumBadge() {
 }
 
 @Composable
-private fun MsgMenu(onProfile: () -> Unit) {
+private fun MsgMenuIcon(type: Int) {
+    Canvas(modifier = Modifier.size(18.dp)) {
+        val w = size.width
+        val t = 1.8.dp.toPx()
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float) =
+            drawLine(BlueTheme.Cyan, Offset(w * x1, w * y1), Offset(w * x2, w * y2), t, StrokeCap.Round)
+        fun ring(x: Float, y: Float, r: Float) = drawCircle(BlueTheme.Cyan, w * r, Offset(w * x, w * y), style = Stroke(t))
+        when (type) {
+            0 -> { ring(0.5f, 0.3f, 0.2f); line(0.15f, 0.9f, 0.3f, 0.65f); line(0.3f, 0.65f, 0.7f, 0.65f); line(0.7f, 0.65f, 0.85f, 0.9f) }
+            1 -> { ring(0.42f, 0.42f, 0.3f); line(0.65f, 0.65f, 0.9f, 0.9f) }
+            2 -> { line(0.25f, 0.7f, 0.35f, 0.25f); line(0.35f, 0.25f, 0.65f, 0.25f); line(0.65f, 0.25f, 0.75f, 0.7f); line(0.15f, 0.7f, 0.85f, 0.7f); line(0.1f, 0.1f, 0.9f, 0.9f) }
+            3 -> { ring(0.5f, 0.5f, 0.42f); line(0.2f, 0.2f, 0.8f, 0.8f) }
+            4 -> { line(0.2f, 0.1f, 0.2f, 0.9f); line(0.2f, 0.15f, 0.85f, 0.3f); line(0.85f, 0.3f, 0.2f, 0.55f) }
+            else -> { line(0.15f, 0.25f, 0.85f, 0.25f); line(0.4f, 0.1f, 0.6f, 0.1f); line(0.25f, 0.25f, 0.32f, 0.9f); line(0.32f, 0.9f, 0.68f, 0.9f); line(0.68f, 0.9f, 0.75f, 0.25f) }
+        }
+    }
+}
+
+@Composable
+private fun MsgMenu(muted: Boolean, blocked: Boolean, onPick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         Box(modifier = Modifier.size(40.dp).clip(CircleShape).clickable { open = true }, contentAlignment = Alignment.Center) {
@@ -272,13 +327,65 @@ private fun MsgMenu(onProfile: () -> Unit) {
             }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = BlueTheme.Panel) {
-            DropdownMenuItem(
-                text = { Text("Lihat profil", color = BlueTheme.Ice, fontSize = 14.sp) },
-                onClick = {
-                    open = false
-                    onProfile()
-                }
+            val labels = listOf(
+                "Lihat profil", "Cari pesan", if (muted) "Bunyikan" else "Bisukan",
+                if (blocked) "Buka blokir" else "Blokir", "Laporkan", "Hapus percakapan"
             )
+            labels.forEachIndexed { i, label ->
+                DropdownMenuItem(
+                    text = { Text(label, color = BlueTheme.Ice, fontSize = 14.sp) },
+                    leadingIcon = { MsgMenuIcon(i) },
+                    onClick = {
+                        open = false
+                        onPick(i)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MsgSearch(authGate: AuthGate, publicId: Int, onPick: (String) -> Unit, onClose: () -> Unit) {
+    var query by remember { mutableStateOf("") }
+    var found by remember { mutableStateOf<List<MsgItem>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(query) {
+        found = null
+        error = null
+        if (query.isBlank()) return@LaunchedEffect
+        delay(600)
+        try {
+            found = authGate.call { token -> MsgApi.search(token, publicId, query.trim()) }.items
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = msgError(e)
+        }
+    }
+    MsgSheet(onClose) {
+        BasicTextField(
+            value = query,
+            onValueChange = { if (it.length <= 50) query = it },
+            singleLine = true,
+            textStyle = TextStyle(color = BlueTheme.Ice, fontSize = 15.sp),
+            cursorBrush = SolidColor(BlueTheme.Cyan),
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(BlueTheme.Bg).padding(horizontal = 16.dp, vertical = 13.dp),
+            decorationBox = { field ->
+                Box {
+                    if (query.isEmpty()) Text("Cari pesan", color = BlueTheme.Soft, fontSize = 15.sp)
+                    field()
+                }
+            }
+        )
+        val list = found
+        val note = error ?: if (query.isBlank()) null else if (list == null) "Mencari..." else if (list.isEmpty()) "Tidak ditemukan." else null
+        note?.let { Text(it, color = BlueTheme.Soft, fontSize = 13.sp, modifier = Modifier.padding(8.dp)) }
+        LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
+            items(list ?: emptyList(), key = { it.id }) { m ->
+                val date = msgDate(m.createdAt)
+                MsgAction((if (m.mine) "Anda: " else "") + m.body + "\n" + msgDayLabel(date) + " " + msgClock(date)) { onPick(m.id) }
+            }
         }
     }
 }
@@ -497,6 +604,9 @@ fun ChatDialog(authGate: AuthGate, publicId: Int, name: String, onClose: () -> U
     var jumpTo by remember { mutableStateOf<String?>(null) }
     var highlight by remember { mutableStateOf<String?>(null) }
     var lastTyping by remember { mutableStateOf(0L) }
+    var searching by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(0) }
+    var reporting by remember { mutableStateOf<MsgItem?>(null) }
     val pending = remember { mutableStateListOf<MsgPending>() }
 
     fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -567,7 +677,19 @@ fun ChatDialog(authGate: AuthGate, publicId: Int, name: String, onClose: () -> U
                     }
                     msgStatusLine(page)?.let { Text(it, color = if (page?.typing == true) BlueTheme.Cyan else BlueTheme.Soft, fontSize = 12.sp, maxLines = 1) }
                 }
-                MsgMenu(onProfile = { showProfile = true })
+                MsgMenu(muted = page?.muted == true, blocked = page?.blocked == true) { pick ->
+                    when (pick) {
+                        0 -> showProfile = true
+                        1 -> searching = true
+                        2 -> {
+                            val verb = if (page?.muted == true) HttpMethod.Delete else HttpMethod.Put
+                            act { token -> MsgApi.action(token, publicId, verb, "/mute") }
+                        }
+                        3 -> if (page?.blocked == true) act { token -> MsgApi.action(token, publicId, HttpMethod.Delete, "/block") } else confirm = 3
+                        4 -> toast("Tekan lama pesan yang ingin dilaporkan.")
+                        else -> confirm = 5
+                    }
+                }
             }
             val view = LocalView.current
             // Muat ulang tiap 3 detik, hanya saat layar terlihat.
@@ -767,6 +889,12 @@ fun ChatDialog(authGate: AuthGate, publicId: Int, name: String, onClose: () -> U
                 selected = null
                 forwarding = m.body
             }
+            if (!m.mine) {
+                MsgAction("Laporkan", danger = true) {
+                    selected = null
+                    reporting = m
+                }
+            }
             MsgAction("Hapus untuk saya", danger = true) {
                 selected = null
                 deleting = m to false
@@ -777,6 +905,51 @@ fun ChatDialog(authGate: AuthGate, publicId: Int, name: String, onClose: () -> U
                     deleting = m to true
                 }
             }
+        }
+    }
+
+    if (searching) {
+        MsgSearch(authGate, publicId, onPick = {
+            searching = false
+            jumpTo = it
+        }, onClose = { searching = false })
+    }
+
+    if (confirm != 0) {
+        val block = confirm == 3
+        MsgSheet(onClose = { confirm = 0 }) {
+            Text(
+                if (block) "Blokir " + name + "? Saling mengikuti akan dihapus." else "Hapus percakapan ini hanya untuk Anda?",
+                color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(12.dp)
+            )
+            MsgAction(if (block) "Blokir" else "Hapus", danger = true) {
+                confirm = 0
+                act { token ->
+                    if (block) {
+                        MsgApi.action(token, publicId, HttpMethod.Put, "/block")
+                    } else {
+                        MsgApi.action(token, publicId, HttpMethod.Delete, "/messages")
+                        onClose()
+                    }
+                }
+            }
+            MsgAction("Batal") { confirm = 0 }
+        }
+    }
+
+    reporting?.let { m ->
+        MsgSheet(onClose = { reporting = null }) {
+            Text("Laporkan pesan ini? Salinannya disimpan 30 hari untuk diperiksa.", color = Color.White, fontSize = 15.sp, modifier = Modifier.padding(12.dp))
+            listOf("Kasar atau pelecehan", "Spam atau penipuan", "Konten tidak pantas").forEach { reason ->
+                MsgAction(reason) {
+                    reporting = null
+                    act { token ->
+                        MsgApi.report(token, publicId, m.id, reason)
+                        toast("Laporan terkirim.")
+                    }
+                }
+            }
+            MsgAction("Batal") { reporting = null }
         }
     }
 
