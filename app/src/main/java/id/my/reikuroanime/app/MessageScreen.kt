@@ -1,5 +1,7 @@
 package id.my.reikuroanime.app
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -456,7 +458,8 @@ private fun MsgBubble(
     onLongPress: () -> Unit,
     onQuote: (String) -> Unit,
     onReaction: (String) -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    quotedMedia: MsgMedia? = null
 ) {
     val big = 18.dp
     val small = 5.dp
@@ -504,17 +507,29 @@ private fun MsgBubble(
         ) {
             if (m.reply != null || m.replyMissing) {
                 val quoted = m.reply
-                Column(
+                Row(
                     modifier = Modifier.padding(bottom = 6.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.22f))
+                        .drawBehind { drawRect(BlueTheme.Cyan, size = Size(4.dp.toPx(), size.height)) }
                         .then(if (quoted != null) Modifier.clickable { onQuote(quoted.id) } else Modifier)
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (quoted == null) {
                         Text("Pesan tidak tersedia", color = BlueTheme.Soft, fontSize = 12.sp, fontStyle = FontStyle.Italic)
                     } else {
-                        Text(if (quoted.mine) "Anda" else partnerName, color = BlueTheme.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text(quoted.body, color = BlueTheme.Ice, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Column(modifier = Modifier.weight(1f, fill = false)) {
+                            Text(if (quoted.mine) "Anda" else partnerName, color = BlueTheme.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(quoted.body, color = BlueTheme.Ice, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (quotedMedia?.kind == "photo" && !quotedMedia.viewOnce) DmThumb(authGate, quoted.id)
                     }
+                }
+            }
+            val short = m.media == null && m.body.length <= 24 && !m.body.contains('\n')
+            val time: @Composable (Modifier) -> Unit = { mod ->
+                Row(modifier = mod, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(msgClock(msgDate(m.createdAt)), color = BlueTheme.Ice, fontSize = 10.sp)
+                    if (m.mine) MsgStatusIcon(m.status)
                 }
             }
             if (m.media != null && m.media.viewOnce) {
@@ -525,13 +540,15 @@ private fun MsgBubble(
                 DmImage(authGate, m.id, onLongPress)
             } else if (m.media?.kind == "voice") {
                 DmVoice(authGate, m.id, m.media)
+            } else if (short) {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(m.body, color = if (m.mine) Color.White else BlueTheme.Ice, fontSize = 15.sp)
+                    time(Modifier)
+                }
             } else {
                 Text(m.body, color = if (m.mine) Color.White else BlueTheme.Ice, fontSize = 15.sp)
             }
-            Row(modifier = Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(msgClock(msgDate(m.createdAt)), color = BlueTheme.Ice, fontSize = 10.sp)
-                if (m.mine) MsgStatusIcon(m.status)
-            }
+            if (!short) time(Modifier.align(Alignment.End))
         }
         if (m.status == "failed") {
             Text("Gagal terkirim. Ketuk untuk kirim ulang.", color = Color(0xFFFF6B6B), fontSize = 11.sp, modifier = Modifier.clickable { onRetry() }.padding(top = 2.dp))
@@ -805,7 +822,8 @@ fun ChatDialog(authGate: AuthGate, publicId: Int, name: String, onClose: () -> U
                             onLongPress = { if (!local) selected = m },
                             onQuote = { jumpTo = it },
                             onReaction = { if (page?.canSend == true) react(m, it) },
-                            onRetry = { retry(m.id) }
+                            onRetry = { retry(m.id) },
+                            quotedMedia = items.find { it.id == m.reply?.id }?.media
                         )
                     }
                 }
@@ -814,53 +832,63 @@ fun ChatDialog(authGate: AuthGate, publicId: Int, name: String, onClose: () -> U
             note?.let { Text(it, color = BlueTheme.Soft, fontSize = 13.sp, modifier = Modifier.padding(12.dp)) }
             if (page?.canSend == true) {
                 replying?.let { r ->
-                    Row(modifier = Modifier.fillMaxWidth().background(BlueTheme.BgAlt).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val media = items.find { it.id == r.id }?.media
+                    Row(modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 66.dp, top = 6.dp).clip(RoundedCornerShape(14.dp))
+                        .background(BlueTheme.BgAlt).drawBehind { drawRect(BlueTheme.Cyan, size = Size(4.dp.toPx(), size.height)) }
+                        .padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Membalas " + if (r.mine) "Anda" else name, color = BlueTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(if (r.mine) "Anda" else name, color = BlueTheme.Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             Text(r.body, color = BlueTheme.Soft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Text("Batal", color = BlueTheme.Ice, fontSize = 13.sp, modifier = Modifier.clickable { replying = null }.padding(8.dp))
+                        if (media?.kind == "photo" && !media.viewOnce) DmThumb(authGate, r.id)
+                        DmCloseButton { replying = null }
                     }
                 }
                 Box {
                 Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DmAttach(authGate, publicId, replying?.id) {
-                        replying = null
-                        refresh += 1
-                    }
-                    BasicTextField(
-                        value = text,
-                        onValueChange = {
-                            if (it.length <= 500) {
-                                val changed = it != text
-                                text = it
-                                val now = System.currentTimeMillis()
-                                if (changed && it.isNotBlank() && now - lastTyping > 3000) {
-                                    lastTyping = now
-                                    scope.launch {
-                                        try {
-                                            authGate.call { token -> MsgApi.typing(token, publicId) }
-                                        } catch (e: CancellationException) {
-                                            throw e
-                                        } catch (e: Exception) {
-                                            // Status mengetik boleh gagal tanpa pemberitahuan.
+                    Row(
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(BlueTheme.BgAlt.copy(alpha = 0.92f))
+                            .border(1.dp, BlueTheme.Deep, RoundedCornerShape(24.dp)).padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        DmEmojiButton { e -> if (text.length + e.length <= 500) text += e }
+                        BasicTextField(
+                            value = text,
+                            onValueChange = {
+                                if (it.length <= 500) {
+                                    val changed = it != text
+                                    text = it
+                                    val now = System.currentTimeMillis()
+                                    if (changed && it.isNotBlank() && now - lastTyping > 3000) {
+                                        lastTyping = now
+                                        scope.launch {
+                                            try {
+                                                authGate.call { token -> MsgApi.typing(token, publicId) }
+                                            } catch (e: CancellationException) {
+                                                throw e
+                                            } catch (e: Exception) {
+                                                // Status mengetik boleh gagal tanpa pemberitahuan.
+                                            }
                                         }
                                     }
                                 }
+                            },
+                            textStyle = TextStyle(color = BlueTheme.Ice, fontSize = 15.sp),
+                            cursorBrush = SolidColor(BlueTheme.Cyan),
+                            maxLines = 5,
+                            modifier = Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 13.dp),
+                            decorationBox = { field ->
+                                Box {
+                                    if (text.isEmpty()) Text("Ketik pesan...", color = BlueTheme.Soft, fontSize = 15.sp, maxLines = 1)
+                                    field()
+                                }
                             }
-                        },
-                        textStyle = TextStyle(color = BlueTheme.Ice, fontSize = 15.sp),
-                        cursorBrush = SolidColor(BlueTheme.Cyan),
-                        maxLines = 5,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(BlueTheme.BgAlt)
-                            .border(1.dp, BlueTheme.Deep, RoundedCornerShape(24.dp)).padding(horizontal = 16.dp, vertical = 13.dp),
-                        decorationBox = { field ->
-                            Box {
-                                if (text.isEmpty()) Text("Tulis pesan", color = BlueTheme.Soft, fontSize = 15.sp)
-                                field()
-                            }
+                        )
+                        DmAttach(authGate, publicId, replying?.id, text.isBlank()) {
+                            replying = null
+                            refresh += 1
                         }
-                    )
+                    }
                     if (text.isBlank()) ChatMicButton(rec) else MsgSendButton(enabled = true) {
                         val item = MsgPending(UUID.randomUUID().toString(), text.trim(), replying, Date())
                         text = ""

@@ -191,8 +191,8 @@ fun DmOnce(authGate: AuthGate, id: String, media: MsgMedia, mine: Boolean, onLon
     val (note, open) = rememberDmOpener(authGate, id, video, true) { opened = true }
     val name = if (video) "Video" else "Foto"
     val done = opened || media.opened
-    val label = note ?: if (done) name + " sudah dilihat" else if (mine) name + " sekali lihat" else "Buka " + name.lowercase() + " (sekali)"
-    DmCard(null, label, { if (!done && !mine) open() }, onLongPress)
+    val label = note ?: if (done) name + " sudah dilihat" else name
+    DmOncePill(label, done, { if (!done && !mine) open() }, onLongPress)
 }
 
 private suspend fun dmCompress(context: Context, uri: Uri, target: File) = withContext(Dispatchers.Main) {
@@ -297,11 +297,31 @@ fun DmVideoSend(authGate: AuthGate, publicId: Int, uri: Uri, replyTo: String?, o
         Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(BlueTheme.BgAlt).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             frame?.let { Image(it.asImageBitmap(), "Pratinjau", modifier = Modifier.size(200.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop) }
             Text(problem ?: status ?: ("Durasi " + ms / 1000 + " detik"), color = BlueTheme.Ice, fontSize = 13.sp)
+            if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = BlueTheme.Cyan)
             if (!busy) DmOnceToggle(once) { once = it }
             if (!busy) Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Text("Batal", color = BlueTheme.Soft, modifier = Modifier.clickable { onClose() }.padding(8.dp))
                 if (problem == null && frame != null) Text("Kirim video", color = BlueTheme.Cyan, modifier = Modifier.clickable { send(frame) }.padding(8.dp))
             }
         }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DmOncePill(label: String, done: Boolean, onClick: () -> Unit, onLongPress: () -> Unit) {
+    Row(
+        modifier = Modifier.clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = onClick, onLongClick = onLongPress).padding(vertical = 4.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        val color = if (done) BlueTheme.Soft else BlueTheme.Cyan
+        Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+                drawCircle(color, size.width * 0.45f, style = androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx(), pathEffect = dash))
+            }
+            Text("1", color = color, fontSize = 12.sp)
+        }
+        Text(label, color = Color.White, fontSize = 14.sp)
     }
 }

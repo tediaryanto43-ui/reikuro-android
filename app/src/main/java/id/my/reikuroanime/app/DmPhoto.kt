@@ -1,5 +1,7 @@
 package id.my.reikuroanime.app
 
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Size
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -142,7 +144,7 @@ fun DmImage(authGate: AuthGate, id: String, onLongPress: () -> Unit) {
 }
 
 @Composable
-fun DmAttach(authGate: AuthGate, publicId: Int, replyTo: String?, onSent: () -> Unit) {
+fun DmAttach(authGate: AuthGate, publicId: Int, replyTo: String?, show: Boolean, onSent: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
@@ -161,14 +163,22 @@ fun DmAttach(authGate: AuthGate, publicId: Int, replyTo: String?, onSent: () -> 
             shots.addAll(done)
         }
     }
-    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(5)) { if (it.isNotEmpty()) load(it) }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(5)) { uris ->
+        val videos = uris.count { context.contentResolver.getType(it)?.startsWith("video") == true }
+        if (videos == 0) {
+            if (uris.isNotEmpty()) load(uris)
+        } else if (uris.size == 1) {
+            video = uris[0]
+        } else {
+            android.widget.Toast.makeText(context, "Pilih maksimal 5 foto atau 1 video.", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
     val target = remember {
         val file = File(context.cacheDir, "dm/camera.jpg")
         file.parentFile?.mkdirs()
         FileProvider.getUriForFile(context, context.packageName + ".dm", file)
     }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) load(listOf(target)) }
-    val videoPick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { video = it }
     val videoTarget = remember { FileProvider.getUriForFile(context, context.packageName + ".dm", File(context.cacheDir, "dm/camera.mp4")) }
     val videoRecord = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo()) { ok -> if (ok) video = videoTarget }
 
@@ -207,31 +217,24 @@ fun DmAttach(authGate: AuthGate, publicId: Int, replyTo: String?, onSent: () -> 
         }
     }
 
-    Box {
-        Box(modifier = Modifier.size(48.dp).clip(CircleShape).background(BlueTheme.Deep).clickable { menu = true }, contentAlignment = Alignment.Center) {
-            Canvas(modifier = Modifier.size(20.dp)) {
-                val w = size.width
-                drawLine(BlueTheme.Ice, Offset(w * 0.5f, w * 0.1f), Offset(w * 0.5f, w * 0.9f), 2.2.dp.toPx(), StrokeCap.Round)
-                drawLine(BlueTheme.Ice, Offset(w * 0.1f, w * 0.5f), Offset(w * 0.9f, w * 0.5f), 2.2.dp.toPx(), StrokeCap.Round)
+    if (show) {
+        DmIconButton(1) { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) }
+        Box {
+            DmIconButton(2) { menu = true }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = BlueTheme.Panel) {
+                DropdownMenuItem(text = { Text("Foto", color = BlueTheme.Ice) }, onClick = {
+                    menu = false
+                    try { camera.launch(target) } catch (e: Exception) {
+                        android.widget.Toast.makeText(context, "Kamera tidak bisa dibuka.", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                })
+                DropdownMenuItem(text = { Text("Rekam video", color = BlueTheme.Ice) }, onClick = {
+                    menu = false
+                    try { videoRecord.launch(videoTarget) } catch (e: Exception) {
+                        android.widget.Toast.makeText(context, "Kamera tidak bisa dibuka.", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                })
             }
-        }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = BlueTheme.Panel) {
-            DropdownMenuItem(text = { Text("Video", color = BlueTheme.Ice) }, onClick = {
-                menu = false
-                videoPick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
-            })
-            DropdownMenuItem(text = { Text("Rekam video", color = BlueTheme.Ice) }, onClick = {
-                menu = false
-                try { videoRecord.launch(videoTarget) } catch (e: Exception) { }
-            })
-            DropdownMenuItem(text = { Text("Galeri", color = BlueTheme.Ice) }, onClick = {
-                menu = false
-                gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            })
-            DropdownMenuItem(text = { Text("Kamera", color = BlueTheme.Ice) }, onClick = {
-                menu = false
-                try { camera.launch(target) } catch (e: Exception) { }
-            })
         }
     }
     video?.let { uri -> DmVideoSend(authGate, publicId, uri, replyTo, onClose = { video = null }, onSent = onSent) }
@@ -255,4 +258,89 @@ fun DmAttach(authGate: AuthGate, publicId: Int, replyTo: String?, onSent: () -> 
             }
         }
     }
+}
+
+// 0 emoji, 1 lampiran, 2 kamera
+@Composable
+fun DmIconButton(type: Int, onClick: () -> Unit) {
+    Box(modifier = Modifier.size(width = 40.dp, height = 48.dp).clip(CircleShape).clickable { onClick() }, contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.size(22.dp)) {
+            val w = size.width
+            val line = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round)
+            val c = BlueTheme.Cyan
+            if (type == 0) {
+                drawCircle(c, w * 0.45f, style = line)
+                drawCircle(c, w * 0.06f, Offset(w * 0.35f, w * 0.4f))
+                drawCircle(c, w * 0.06f, Offset(w * 0.65f, w * 0.4f))
+                drawArc(c, 25f, 130f, false, Offset(w * 0.27f, w * 0.27f), Size(w * 0.46f, w * 0.46f), style = line)
+            } else if (type == 1) {
+                val p = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(w * 0.68f, w * 0.28f)
+                    lineTo(w * 0.68f, w * 0.72f)
+                    cubicTo(w * 0.68f, w * 1.0f, w * 0.26f, w * 1.0f, w * 0.26f, w * 0.72f)
+                    lineTo(w * 0.26f, w * 0.22f)
+                    cubicTo(w * 0.26f, w * 0.0f, w * 0.55f, w * 0.0f, w * 0.55f, w * 0.22f)
+                    lineTo(w * 0.55f, w * 0.68f)
+                    cubicTo(w * 0.55f, w * 0.8f, w * 0.4f, w * 0.8f, w * 0.4f, w * 0.68f)
+                    lineTo(w * 0.4f, w * 0.3f)
+                }
+                drawPath(p, c, style = line)
+            } else {
+                drawRoundRect(c, Offset(w * 0.05f, w * 0.24f), Size(w * 0.9f, w * 0.64f), androidx.compose.ui.geometry.CornerRadius(w * 0.14f), style = line)
+                drawCircle(c, w * 0.17f, Offset(w * 0.5f, w * 0.56f), style = line)
+                drawLine(c, Offset(w * 0.33f, w * 0.13f), Offset(w * 0.67f, w * 0.13f), 1.8.dp.toPx(), StrokeCap.Round)
+            }
+        }
+    }
+}
+
+@Composable
+fun DmEmojiButton(onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val all = listOf("😀", "😁", "😂", "🤣", "😊", "😍", "😘", "😎", "🤔", "😅", "😆", "😉", "😢", "😭", "😡", "😱", "😴", "🥺", "🥰", "😜", "👍", "👎", "🙏", "👏", "❤️", "💔", "🔥", "✨", "🎉", "💯")
+    Box {
+        DmIconButton(0) { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = BlueTheme.Panel) {
+            all.chunked(6).forEach { row ->
+                Row(modifier = Modifier.padding(horizontal = 8.dp)) {
+                    row.forEach { e ->
+                        Box(modifier = Modifier.size(42.dp).clip(CircleShape).clickable { onPick(e) }, contentAlignment = Alignment.Center) { Text(e, fontSize = 22.sp) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DmCloseButton(onClick: () -> Unit) {
+    Box(modifier = Modifier.size(36.dp).clip(CircleShape).clickable { onClick() }, contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.size(12.dp)) {
+            drawLine(BlueTheme.Ice, Offset(0f, 0f), Offset(size.width, size.height), 1.8.dp.toPx(), StrokeCap.Round)
+            drawLine(BlueTheme.Ice, Offset(size.width, 0f), Offset(0f, size.height), 1.8.dp.toPx(), StrokeCap.Round)
+        }
+    }
+}
+
+// Gambar kecil untuk kutipan foto biasa (bukan sekali lihat).
+@Composable
+fun DmThumb(authGate: AuthGate, id: String) {
+    var image by remember(id) { mutableStateOf(dmCache.get(id)) }
+    LaunchedEffect(id) {
+        if (image != null) return@LaunchedEffect
+        try {
+            val bytes = authGate.call { token ->
+                val response = dmClient.get(DM_BASE + "/dm/media/" + id) { header(HttpHeaders.Authorization, "Bearer " + token) }
+                if (response.status.value !in 200..299) throw ApiException("Foto tidak tersedia.", response.status.value)
+                response.body<ByteArray>()
+            }
+            image = withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }
+            image?.let { dmCache.put(id, it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Tanpa gambar kecil, kutipan tetap tampil.
+        }
+    }
+    image?.let { Image(it.asImageBitmap(), "Foto", modifier = Modifier.size(42.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop) }
 }
