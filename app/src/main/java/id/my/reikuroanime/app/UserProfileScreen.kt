@@ -942,7 +942,7 @@ fun UserProfileSheet(authGate: AuthGate, publicId: Int, onClose: () -> Unit) {
                                     }
                                 }
                             ) {
-                                Box(Modifier.fillMaxWidth().height(112.dp).background(Brush.linearGradient(listOf(BlueTheme.Royal, BlueTheme.Panel)))) {
+                                Box(Modifier.fillMaxWidth().height(112.dp).clip(androidx.compose.ui.graphics.RectangleShape).background(Brush.linearGradient(listOf(BlueTheme.Royal, BlueTheme.Panel)))) {
                                     BackgroundView(p.background, Modifier.fillMaxWidth().height(112.dp), true)
                                 }
                                 Box(Modifier.align(Alignment.BottomStart).padding(start = 14.dp)) {
@@ -966,17 +966,20 @@ fun UserProfileSheet(authGate: AuthGate, publicId: Int, onClose: () -> Unit) {
                                         .border(1.dp, BlueTheme.Deep, RoundedCornerShape(16.dp)).padding(14.dp),
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Text("BERGABUNG SEJAK", color = BlueTheme.Soft, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { SheetIcon("calendar", BlueTheme.Cyan, Modifier.size(16.dp)); Text("BERGABUNG SEJAK", color = BlueTheme.Soft, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                                     Text(upDate(p.joinedAt).ifEmpty { "Belum tersedia" }, color = Color.White, fontSize = 14.sp)
                                     Spacer(Modifier.height(6.dp))
-                                    Text("ID PENGGUNA", color = BlueTheme.Soft, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { SheetIcon("id", BlueTheme.Cyan, Modifier.size(16.dp)); Text("ID PENGGUNA", color = BlueTheme.Soft, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Text(p.publicId.toString(), color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                                        Text("Salin", color = BlueTheme.Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.clickable {
                                             val manager = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                             manager.setPrimaryClip(android.content.ClipData.newPlainText("ID", p.publicId.toString()))
                                             Toast.makeText(context, "ID disalin", Toast.LENGTH_SHORT).show()
-                                        }.padding(6.dp))
+                                        }.padding(6.dp)) {
+                                            SheetIcon("copy", BlueTheme.Cyan, Modifier.size(16.dp))
+                                            Text("Salin", color = BlueTheme.Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        }
                                     }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -984,12 +987,12 @@ fun UserProfileSheet(authGate: AuthGate, publicId: Int, onClose: () -> Unit) {
                                     if (!d.isMe && !d.isBlocked) Box(
                                         Modifier.weight(1f).clip(btn).background(BlueTheme.Cyan).clickable { chat = true }.padding(vertical = 13.dp),
                                         contentAlignment = Alignment.Center
-                                    ) { Text("Kirim Pesan", color = BlueTheme.Bg, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                                    ) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { SheetIcon("send", BlueTheme.Bg, Modifier.size(20.dp)); Text("Kirim Pesan", color = BlueTheme.Bg, fontSize = 14.sp, fontWeight = FontWeight.Bold) } }
                                     Box(
                                         Modifier.weight(1f).clip(btn).background(BlueTheme.Panel).border(1.dp, BlueTheme.Cyan.copy(alpha = 0.4f), btn)
                                             .clickable { full = true }.padding(vertical = 13.dp),
                                         contentAlignment = Alignment.Center
-                                    ) { Text("Lihat Profil", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                                    ) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { SheetIcon("profile", BlueTheme.Cyan, Modifier.size(20.dp)); Text("Lihat Profil", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold) } }
                                 }
                             }
                         }
@@ -999,4 +1002,76 @@ fun UserProfileSheet(authGate: AuthGate, publicId: Int, onClose: () -> Unit) {
         }
     }
     if (chat) data?.profile?.let { ChatDialog(authGate, it.publicId, it.displayName, onClose = { chat = false }) }
+}
+
+// Ikon popup profil, digambar di kanvas 24 x 24.
+@Composable
+private fun SheetIcon(name: String, color: Color, modifier: Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val u = size.width / 24f
+        fun at(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x * u, y * u)
+        val pen = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = 1.8f * u,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            join = androidx.compose.ui.graphics.StrokeJoin.Round
+        )
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float) =
+            drawLine(color, at(x1, y1), at(x2, y2), 1.8f * u, androidx.compose.ui.graphics.StrokeCap.Round)
+        fun box(x: Float, y: Float, w: Float, h: Float) = drawRoundRect(
+            color, at(x, y), androidx.compose.ui.geometry.Size(w * u, h * u),
+            androidx.compose.ui.geometry.CornerRadius(3f * u), style = pen
+        )
+        fun arc(x: Float, y: Float, w: Float, h: Float, start: Float, sweep: Float) = drawArc(
+            color, start, sweep, false, at(x, y), androidx.compose.ui.geometry.Size(w * u, h * u), style = pen
+        )
+        fun spark(x: Float, y: Float, r: Float) {
+            val p = androidx.compose.ui.graphics.Path()
+            p.moveTo(x * u, (y - r) * u)
+            p.quadraticTo(x * u, y * u, (x + r) * u, y * u)
+            p.quadraticTo(x * u, y * u, x * u, (y + r) * u)
+            p.quadraticTo(x * u, y * u, (x - r) * u, y * u)
+            p.quadraticTo(x * u, y * u, x * u, (y - r) * u)
+            p.close()
+            drawPath(p, color)
+        }
+        when (name) {
+            "send" -> {
+                val p = androidx.compose.ui.graphics.Path()
+                p.moveTo(22f * u, 3f * u)
+                p.lineTo(8f * u, 9f * u)
+                p.lineTo(13f * u, 12.5f * u)
+                p.lineTo(16f * u, 20f * u)
+                p.close()
+                drawPath(p, color, style = pen)
+                line(13f, 12.5f, 22f, 3f)
+                line(2.5f, 15.5f, 7f, 13.5f)
+                line(4.5f, 21f, 10f, 16.5f)
+            }
+            "profile" -> {
+                arc(2f, 2f, 20f, 20f, 345f, 300f)
+                drawCircle(color, 3.2f * u, at(12f, 9.5f), style = pen)
+                arc(6.5f, 14.5f, 11f, 10f, 200f, 140f)
+                spark(19.5f, 4.5f, 4f)
+            }
+            "calendar" -> {
+                box(3f, 5f, 18f, 16f)
+                line(3f, 10f, 21f, 10f)
+                line(8f, 3f, 8f, 6.5f)
+                line(16f, 3f, 16f, 6.5f)
+                spark(12f, 15.5f, 3.8f)
+            }
+            "id" -> {
+                box(2f, 4.5f, 20f, 15f)
+                drawCircle(color, 2.2f * u, at(8f, 10f), style = pen)
+                arc(4.5f, 14f, 7f, 5f, 180f, 180f)
+                line(14f, 10f, 18.5f, 10f)
+                line(14f, 14f, 17f, 14f)
+            }
+            "copy" -> {
+                box(8f, 8f, 13f, 13f)
+                line(4f, 15f, 4f, 4f)
+                line(4f, 4f, 15f, 4f)
+            }
+        }
+    }
 }
