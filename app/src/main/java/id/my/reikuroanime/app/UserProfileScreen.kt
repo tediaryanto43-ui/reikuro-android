@@ -214,24 +214,24 @@ private fun Modifier.upPress(source: MutableInteractionSource, onClick: () -> Un
 
 // Halaman profil penuh, dipakai untuk profil sendiri dan orang lain.
 @Composable
-fun UserProfileDialog(authGate: AuthGate, publicId: Int, onChanged: () -> Unit = {}, onClose: () -> Unit) {
+fun UserProfileDialog(authGate: AuthGate, publicId: Int, startTab: Int = 0, onChanged: () -> Unit = {}, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val shown = remember { MutableTransitionState(LiteMode.on).apply { targetState = true } }
         AnimatedVisibility(visibleState = shown, enter = slideInHorizontally { it } + fadeIn()) {
-            UpScreen(authGate, publicId, onChanged, onClose)
+            UpScreen(authGate, publicId, onChanged, onClose, startTab)
         }
         HideWhilePlaying()
     }
 }
 
 @Composable
-private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, onClose: () -> Unit) {
+private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, onClose: () -> Unit, startTab: Int = 0) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var reload by remember { mutableIntStateOf(0) }
     var data by remember { mutableStateOf<UpData?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by remember { mutableIntStateOf(startTab) }
     var drawer by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     var anime by remember { mutableStateOf<List<UpAnime>>(emptyList()) }

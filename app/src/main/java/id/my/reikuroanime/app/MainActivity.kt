@@ -186,16 +186,23 @@ fun AppRoot() {
     // Jumlah notifikasi yang belum dibaca (titik emas di lonceng beranda).
     // Dimuat saat sudah masuk dan setiap kali kembali ke beranda. Kalau gagal: titik mati.
     // Saat layar Notifikasi terbuka, jumlahnya diatur oleh layar itu sendiri.
+    val notifView = LocalView.current
     LaunchedEffect(current != null, showNotif, slug) {
         if (current == null || showNotif || slug != null) {
             return@LaunchedEffect
         }
-        try {
-            unread = authGate.call { token -> NotificationApi.getNotifications(token, 1) }.unreadCount
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // Diabaikan: titik tidak tampil.
+        // Diperiksa ulang tiap 30 detik selama aplikasi terlihat.
+        while (true) {
+            if (notifView.windowVisibility == android.view.View.VISIBLE) {
+                try {
+                    unread = authGate.call { token -> NotificationApi.getNotifications(token, 1) }.unreadCount
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Diabaikan: dicoba lagi pada putaran berikutnya.
+                }
+            }
+            delay(30000)
         }
     }
 

@@ -36,18 +36,38 @@ data class NotificationItem(
     val createdAt: String,
     val anime: NotifAnime? = null,
     val episodeNumber: Int? = null,
+    val category: String = "other",
+    val actor: NotifActor? = null,
+    val commentThread: List<String>? = null,
+    val chatMessageId: Long? = null,
+)
+
+@Serializable
+data class NotifActor(
+    val publicId: Int,
+    val avatarUrl: String? = null,
+)
+
+@Serializable
+data class NotifUnread(
+    val system: Int = 0,
+    val update: Int = 0,
+    val other: Int = 0,
 )
 
 @Serializable
 data class NotificationListResponse(
     val status: String,
     val unreadCount: Int = 0,
+    val unread: NotifUnread = NotifUnread(),
+    val hasMore: Boolean = false,
     val items: List<NotificationItem> = emptyList(),
 )
 
 @Serializable
 data class NotificationReadBody(
-    val ids: List<String>,
+    val ids: List<String>? = null,
+    val category: String? = null,
 )
 
 @Serializable
@@ -80,31 +100,46 @@ object NotificationApi {
         throw ApiException(message, code)
     }
 
-    suspend fun getNotifications(accessToken: String, limit: Int = 30): NotificationListResponse {
+    suspend fun getNotifications(
+        accessToken: String,
+        limit: Int = 30,
+        category: String? = null,
+        before: String? = null,
+    ): NotificationListResponse {
         val response = client.get("$NOTIF_BASE_URL/me/notifications") {
             parameter("limit", limit)
+            if (category != null) parameter("category", category)
+            if (before != null) parameter("before", before)
             header(HttpHeaders.Authorization, "Bearer $accessToken")
         }
         authCheck(response)
         return response.body()
     }
 
-    // ids kosong (null) = tandai SEMUA dibaca. Hasil: jumlah yang berubah.
-    suspend fun markRead(accessToken: String, ids: List<String>? = null): Int {
+    // Tanpa ids: tandai semua (dalam kategori bila diisi). Hasil: jumlah yang berubah.
+    suspend fun markRead(accessToken: String, ids: List<String>? = null, category: String? = null): Int {
         val response = client.post("$NOTIF_BASE_URL/me/notifications/read") {
             header(HttpHeaders.Authorization, "Bearer $accessToken")
-            if (ids != null) {
+            if (ids != null || category != null) {
                 contentType(ContentType.Application.Json)
-                setBody(NotificationReadBody(ids))
+                setBody(NotificationReadBody(ids, category))
             }
         }
         authCheck(response)
         return response.body<NotificationReadResponse>().updated
     }
 
-    // Hapus semua notifikasi akun ini. Hasil: jumlah yang terhapus.
-    suspend fun deleteAll(accessToken: String): Int {
+    suspend fun deleteOne(accessToken: String, id: String) {
+        val response = client.delete("$NOTIF_BASE_URL/me/notifications/$id") {
+            header(HttpHeaders.Authorization, "Bearer $accessToken")
+        }
+        authCheck(response)
+    }
+
+    // Hapus semua notifikasi (dalam kategori bila diisi). Hasil: jumlah yang terhapus.
+    suspend fun deleteAll(accessToken: String, category: String? = null): Int {
         val response = client.delete("$NOTIF_BASE_URL/me/notifications") {
+            if (category != null) parameter("category", category)
             header(HttpHeaders.Authorization, "Bearer $accessToken")
         }
         authCheck(response)

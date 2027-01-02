@@ -223,7 +223,7 @@ private val CHAT_EMOJI = listOf(
 )
 
 @Composable
-fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
+fun ChatScreen(authGate: AuthGate, onBack: () -> Unit, startId: Long? = null) {
     val context = LocalContext.current
     val view = LocalView.current
     val focus = LocalFocusManager.current
@@ -470,6 +470,30 @@ fun ChatScreen(authGate: AuthGate, onBack: () -> Unit) {
             }
             delay(3000)
         }
+    }
+
+    // Dari notifikasi: cari pesan yang dituju lalu gulir ke sana.
+    var jumped by remember { mutableStateOf(false) }
+    LaunchedEffect(loaded) {
+        val target = startId ?: return@LaunchedEffect
+        if (!loaded || jumped) return@LaunchedEffect
+        jumped = true
+        var tries = 0
+        while (messages.none { it.id == target } && hasMore && tries < 10) {
+            val oldest = messages.firstOrNull()?.id ?: break
+            try {
+                val page = authGate.call { token -> ChatApi.page(token, oldest) }
+                messages = page.items.filter { old -> messages.none { it.id == old.id } } + messages
+                hasMore = page.hasMore
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                break
+            }
+            tries++
+        }
+        delay(300)
+        if (messages.any { it.id == target }) jump(target) else toast("Pesan sudah tidak tersedia.")
     }
 
     val shown = messages.asReversed()

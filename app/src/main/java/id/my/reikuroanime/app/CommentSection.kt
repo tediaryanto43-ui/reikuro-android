@@ -609,6 +609,7 @@ fun CommentSection(
     episodeId: String,
     authGate: AuthGate,
     onOverlay: ((@Composable () -> Unit)?) -> Unit = {},
+    thread: List<String>? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -960,6 +961,43 @@ fun CommentSection(
             panelDraft = ""
             panelClosing = false
         }
+    }
+
+    // Dari notifikasi: buka utas sampai komentar yang dituju.
+    var threadDone by remember { mutableStateOf(false) }
+    LaunchedEffect(loading) {
+        if (thread.isNullOrEmpty() || loading || failed || threadDone) return@LaunchedEffect
+        threadDone = true
+        var tries = 0
+        while (items.none { it.id == thread[0] } && items.size < total && tries < 20) {
+            val next = try {
+                fetchPage(episodeId, page + 1)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            } ?: break
+            val known = items.map { it.id }.toSet()
+            items = items + next.items.filter { it.id !in known }
+            page = next.page
+            total = next.total
+            tries++
+        }
+        var stack = emptyList<String>()
+        for (id in thread) {
+            val found = findComment(id) ?: break
+            if (id !in repliesMap) {
+                try {
+                    loadReplies(found.id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    break
+                }
+            }
+            stack = stack + id
+        }
+        if (stack.isEmpty()) toast("Komentar tidak ditemukan.") else panelStack = stack
     }
 
     BackHandler(enabled = panelStack.isNotEmpty()) { closePanel() }

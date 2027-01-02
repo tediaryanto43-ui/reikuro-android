@@ -54,14 +54,24 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.detectTapGestures
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-private val NotifUnreadBg = Color(0xFF0A2E63)
-private val NotifReadBg = Color(0xFF071B38)
 
 // Waktu dari server berbentuk 2026-12-12T11:35:56.859Z (UTC).
 private fun notifParseTime(iso: String): Long? {
@@ -87,6 +97,24 @@ private fun notifTimeAgo(iso: String, now: Long): String {
     }
 }
 
+private val NotifTabs = listOf("system" to "Sistem", "update" to "Update", "other" to "Lainnya")
+
+private data class NotifFeed(val items: List<NotificationItem>, val hasMore: Boolean)
+
+private data class NotifThread(val episodeId: String, val thread: List<String>)
+
+private fun NotifUnread.of(key: String) = when (key) {
+    "system" -> system
+    "update" -> update
+    else -> other
+}
+
+private fun NotifUnread.with(key: String, value: Int) = when (key) {
+    "system" -> copy(system = value.coerceAtLeast(0))
+    "update" -> copy(update = value.coerceAtLeast(0))
+    else -> copy(other = value.coerceAtLeast(0))
+}
+
 @Composable
 fun NotificationScreen(
     authGate: AuthGate,
@@ -95,206 +123,380 @@ fun NotificationScreen(
     onUnreadChanged: (Int) -> Unit
 ) {
     val context = LocalContext.current
+    val view = androidx.compose.ui.platform.LocalView.current
     val scope = rememberCoroutineScope()
-    var loading by remember { mutableStateOf(true) }
+    var tab by rememberSaveable { mutableStateOf("update") }
+    val feeds = remember { mutableStateMapOf<String, NotifFeed>() }
+    var unread by remember { mutableStateOf(NotifUnread()) }
     var error by remember { mutableStateOf<String?>(null) }
-    var items by remember { mutableStateOf<List<NotificationItem>>(emptyList()) }
-    var unread by remember { mutableStateOf(0) }
     var reloadKey by remember { mutableStateOf(0) }
+    var refreshing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var moreFailed by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
+    var detail by remember { mutableStateOf<NotificationItem?>(null) }
+    var profileId by remember { mutableStateOf<Int?>(null) }
+    var myProfile by remember { mutableStateOf<Int?>(null) }
+    var dm by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    var chatAt by remember { mutableStateOf<Long?>(null) }
+    var comments by remember { mutableStateOf<NotifThread?>(null) }
 
-    val toast = { message: String ->
-        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+
+    fun setUnread(value: NotifUnread) {
+        unread = value
+        onUnreadChanged(value.system + value.update + value.other)
     }
-    val setUnread = { count: Int ->
-        unread = count
-        onUnreadChanged(count)
+
+    // Halaman pertama digabung dengan yang sudah dimuat, supaya posisi gulir tidak hilang.
+    suspend fun load(key: String) {
+        val result = authGate.call { token -> NotificationApi.getNotifications(token, 30, key) }
+        setUnread(result.unread)
+        val old = feeds[key]
+        val last = result.items.lastOrNull()
+        val rest = if (old == null || last == null || !result.hasMore) {
+            emptyList()
+        } else {
+            val ids = result.items.map { it.id }.toSet()
+            old.items.filter { it.createdAt < last.createdAt && it.id !in ids }
+        }
+        val more = if (rest.isEmpty() || old == null) result.hasMore else old.hasMore
+        feeds[key] = NotifFeed(result.items + rest, more)
+    }
+
+    suspend fun loadMore(key: String) {
+        val feed = feeds[key] ?: return
+        val last = feed.items.lastOrNull() ?: return
+        if (loadingMore) return
+        loadingMore = true
+        moreFailed = false
+        try {
+            val result = authGate.call { token -> NotificationApi.getNotifications(token, 30, key, last.id) }
+            val current = feeds[key] ?: feed
+            val ids = current.items.map { it.id }.toSet()
+            feeds[key] = NotifFeed(current.items + result.items.filter { it.id !in ids }, result.hasMore)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            moreFailed = true
+        } finally {
+            loadingMore = false
+        }
+    }
+
+    LaunchedEffect(tab, reloadKey) {
+        error = null
+        moreFailed = false
+        try {
+            load(tab)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (feeds[tab] == null) error = pesanGalat(e) else toastGalat(context, pesanGalat(e))
+        }
+        refreshing = false
+    }
+
+    // Notifikasi baru muncul sendiri: cek tiap 30 detik saat aplikasi terlihat.
+    LaunchedEffect(tab) {
+        while (true) {
+            delay(30000)
+            if (view.windowVisibility == android.view.View.VISIBLE) {
+                try {
+                    load(tab)
+                    error = null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Dicoba lagi pada putaran berikutnya.
+                }
+            }
+        }
+    }
+
+    // Jalankan aksi ke server; kalau gagal, keadaan asli dimuat ulang.
+    fun act(block: suspend (String) -> Unit) {
+        scope.launch {
+            busy = true
+            try {
+                authGate.call { token -> block(token) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast(pesanGalat(e))
+                reloadKey += 1
+            }
+            busy = false
+        }
+    }
+
+    fun markAll() {
+        val key = tab
+        val feed = feeds[key] ?: return
+        feeds[key] = feed.copy(items = feed.items.map { if (it.readAt == null) it.copy(readAt = "read") else it })
+        setUnread(unread.with(key, 0))
+        act { token -> NotificationApi.markRead(token, category = key) }
+    }
+
+    fun clearAll() {
+        val key = tab
+        feeds[key] = NotifFeed(emptyList(), false)
+        setUnread(unread.with(key, 0))
+        act { token -> NotificationApi.deleteAll(token, key) }
+    }
+
+    fun remove(item: NotificationItem) {
+        val key = tab
+        val feed = feeds[key] ?: return
+        val left = feed.items.filter { it.id != item.id }
+        feeds[key] = feed.copy(items = left)
+        if (item.readAt == null) setUnread(unread.with(key, unread.of(key) - 1))
+        act { token ->
+            NotificationApi.deleteOne(token, item.id)
+            if (left.isEmpty() && feed.hasMore) reloadKey += 1
+        }
+    }
+
+    fun open(item: NotificationItem) {
+        val key = tab
+        val feed = feeds[key]
+        if (item.readAt == null && feed != null) {
+            feeds[key] = feed.copy(items = feed.items.map { if (it.id == item.id) it.copy(readAt = "read") else it })
+            setUnread(unread.with(key, unread.of(key) - 1))
+            act { token -> NotificationApi.markRead(token, listOf(item.id)) }
+        }
+        val gone = "Tujuan notifikasi ini sudah tidak tersedia."
+        val actor = item.actor
+        val slug = item.anime?.slug
+        when (item.type) {
+            "announcement" -> detail = item
+            "new_follower" -> if (actor != null) profileId = actor.publicId else toast(gone)
+            "direct_message" -> if (actor != null) {
+                dm = actor.publicId to item.body.removeSuffix(" mengirim pesan")
+            } else toast(gone)
+            "chat_reply" -> chatAt = item.chatMessageId ?: 0L
+            // Permintaan dan penerimaan afinitas: buka tab Afinitas di profil sendiri.
+            "affinity_request", "affinity_accepted" -> scope.launch {
+                try {
+                    val mine = authGate.call { token -> AuthApi.me(token) }.publicId?.toString()?.toIntOrNull()
+                    if (mine != null) myProfile = mine
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    toast(pesanGalat(e))
+                }
+            }
+            "comment_reply", "comment_like" -> {
+                val thread = item.commentThread
+                val number = item.episodeNumber
+                if (slug == null || thread == null || number == null) toast(gone)
+                else scope.launch {
+                    try {
+                        val episode = AnimeApi.getEpisodes(slug).firstOrNull { it.number == number }
+                        if (episode == null) toast(gone) else comments = NotifThread(episode.id, thread)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        toast(pesanGalat(e))
+                    }
+                }
+            }
+            else -> if (slug != null) onOpenAnime(slug) else toast(gone)
+        }
     }
 
     BackHandler(onBack = onBack)
 
-    var refreshing by remember { mutableStateOf(false) }
-    val refreshCtx = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(reloadKey) {
-        if (!refreshing) loading = true
-        error = null
-        try {
-            val result = authGate.call { token -> NotificationApi.getNotifications(token) }
-            items = result.items
-            setUnread(result.unreadCount)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (refreshing) toastGalat(refreshCtx, pesanGalat(e)) else error = pesanGalat(e)
-        }
-        loading = false
-        refreshing = false
-    }
-
-    val markAll = {
-        if (!busy && unread > 0) {
-            scope.launch {
-                busy = true
-                try {
-                    authGate.call { token -> NotificationApi.markRead(token) }
-                    items = items.map { row ->
-                        if (row.readAt == null) row.copy(readAt = "read") else row
-                    }
-                    setUnread(0)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    toast(pesanGalat(e))
-                }
-                busy = false
-            }
-        }
-        Unit
-    }
-
-    val clearAll = {
-        if (!busy) {
-            scope.launch {
-                busy = true
-                try {
-                    authGate.call { token -> NotificationApi.deleteAll(token) }
-                    items = emptyList()
-                    setUnread(0)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    toast(pesanGalat(e))
-                }
-                busy = false
-            }
-        }
-        Unit
-    }
-
-    val openItem = { item: NotificationItem ->
-        scope.launch {
-            if (item.readAt == null) {
-                items = items.map { row ->
-                    if (row.id == item.id) row.copy(readAt = "read") else row
-                }
-                setUnread((unread - 1).coerceAtLeast(0))
-                try {
-                    authGate.call { token -> NotificationApi.markRead(token, listOf(item.id)) }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // Gagal menandai tidak menghalangi membuka anime.
-                }
-            }
-            val target = item.anime
-            if (target != null) onOpenAnime(target.slug)
-        }
-        Unit
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(HomeBg)
-            .navigationBarsPadding()
-    ) {
-        Row(
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxSize()
+                .background(BlueTheme.Bg)
+                .navigationBarsPadding()
         ) {
-            TopIcon(kind = 0, enabled = true, onClick = onBack)
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = "Notifikasi",
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f)
-            )
-            TopIcon(kind = 1, enabled = unread > 0 && !busy, onClick = markAll)
-            TopIcon(kind = 2, enabled = items.isNotEmpty() && !busy, onClick = { confirmClear = true })
+            val feed = feeds[tab]
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TopIcon(kind = 0, enabled = true, onClick = onBack)
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "Notifikasi",
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                TopIcon(kind = 1, enabled = unread.of(tab) > 0 && !busy, onClick = { markAll() })
+                TopIcon(kind = 2, enabled = !feed?.items.isNullOrEmpty() && !busy, onClick = { confirmClear = true })
+            }
+
+            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+                NotifTabs.forEach { (key, label) ->
+                    NotifTab(label, unread.of(key), tab == key) { tab = key }
+                }
+            }
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(BlueTheme.Deep))
+
+            val err = error
+            RefreshBox(refreshing = refreshing, onRefresh = { refreshing = true; reloadKey += 1 }) {
+                when {
+                    feed == null && err != null -> Column(
+                        modifier = Modifier.fillMaxSize().padding(32.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("Gagal memuat: $err", color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center)
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Button(
+                            onClick = { reloadKey += 1 },
+                            colors = ButtonDefaults.buttonColors(containerColor = BlueTheme.Cyan, contentColor = BlueTheme.Bg)
+                        ) { Text("Coba lagi") }
+                    }
+                    feed == null -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = BlueTheme.Cyan)
+                    }
+                    feed.items.isEmpty() -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        item { Box(modifier = Modifier.fillParentMaxSize()) { NotificationEmpty(tab) } }
+                    }
+                    else -> {
+                        val now = remember(feed) { System.currentTimeMillis() }
+                        androidx.compose.runtime.key(tab) {
+                            LazyColumn(overscrollEffect = rememberElasticOverscroll(), modifier = Modifier.fillMaxSize()) {
+                                items(feed.items, key = { row -> row.id }) { row ->
+                                    NotificationRow(row, now, onClick = { open(row) }, onDelete = { remove(row) })
+                                }
+                                if (feed.hasMore) item(key = "more") {
+                                    Box(modifier = Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
+                                        if (moreFailed) {
+                                            TextButton(onClick = { scope.launch { loadMore(tab) } }) {
+                                                Text("Gagal memuat. Coba lagi", color = BlueTheme.Cyan)
+                                            }
+                                        } else {
+                                            CircularProgressIndicator(color = BlueTheme.Cyan, modifier = Modifier.size(22.dp))
+                                            LaunchedEffect(feed.items.size) { loadMore(tab) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
-        val err = error
-        RefreshBox(refreshing = refreshing, onRefresh = { refreshing = true; reloadKey += 1 }) {
-when {
-            loading -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = HomeGold)
-                }
-            }
-            err != null -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(32.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "Gagal memuat: $err",
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Button(
-                        onClick = { reloadKey += 1 },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = HomeGold,
-                            contentColor = Color(0xFF1A1200)
-                        )
-                    ) {
-                        Text("Coba lagi")
-                    }
-                }
-            }
-            items.isEmpty() -> LazyColumn(modifier = Modifier.fillMaxSize()) { item { Box(modifier = Modifier.fillParentMaxSize()) { NotificationEmpty() } } }
-            else -> {
-                val now = remember(items) { System.currentTimeMillis() }
-                LazyColumn(overscrollEffect = rememberElasticOverscroll(), modifier = Modifier.fillMaxSize()) {
-                    items(items, key = { row -> row.id }) { row ->
-                        NotificationRow(item = row, now = now, onClick = { openItem(row) })
-                    }
-                }
+        val thread = comments
+        if (thread != null) NotifComments(authGate, thread) { comments = null }
+        val chatTarget = chatAt
+        if (chatTarget != null) {
+            Box(modifier = Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
+                ChatScreen(authGate = authGate, onBack = { chatAt = null }, startId = chatTarget.takeIf { it > 0L })
             }
         }
-}
+    }
+
+    profileId?.let { id -> UserProfileDialog(authGate, id, onClose = { profileId = null }) }
+    myProfile?.let { id -> UserProfileDialog(authGate, id, startTab = 1, onClose = { myProfile = null }) }
+    dm?.let { target -> ChatDialog(authGate, target.first, target.second, onClose = { dm = null; reloadKey += 1 }) }
+
+    detail?.let { item ->
+        AlertDialog(
+            onDismissRequest = { detail = null },
+            containerColor = BlueTheme.BgAlt,
+            titleContentColor = Color.White,
+            textContentColor = BlueTheme.Ice,
+            title = { Text(item.title) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) { Text(item.body) }
+            },
+            confirmButton = { TextButton(onClick = { detail = null }) { Text("Tutup", color = BlueTheme.Cyan) } }
+        )
     }
 
     if (confirmClear) {
+        val label = NotifTabs.first { it.first == tab }.second
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            containerColor = Color(0xFF1E1E1E),
+            containerColor = BlueTheme.BgAlt,
             titleContentColor = Color.White,
-            textContentColor = HomeDim,
-            title = { Text("Bersihkan notifikasi?") },
-            text = { Text("Semua notifikasi akan dihapus dan tidak bisa dikembalikan.") },
+            textContentColor = BlueTheme.Ice,
+            title = { Text("Hapus semua di tab $label?") },
+            text = { Text("Notifikasi di tab ini akan dihapus dan tidak bisa dikembalikan.") },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmClear = false
-                    clearAll()
-                }) {
-                    Text("Bersihkan", color = HomeGold)
-                }
+                TextButton(onClick = { confirmClear = false; clearAll() }) { Text("Hapus semua", color = BlueTheme.Cyan) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmClear = false }) {
-                    Text("Batal", color = Color.White)
-                }
+                TextButton(onClick = { confirmClear = false }) { Text("Batal", color = Color.White) }
             }
         )
+    }
+}
+
+@Composable
+private fun NotifTab(label: String, count: Int, active: Boolean, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(modifier = Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = label,
+                color = if (active) BlueTheme.Cyan else BlueTheme.Soft,
+                fontSize = 14.sp,
+                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
+            )
+            if (count > 0) {
+                Spacer(modifier = Modifier.width(6.dp))
+                Box(modifier = Modifier.clip(CircleShape).background(BlueTheme.Cyan).padding(horizontal = 6.dp)) {
+                    Text(if (count > 99) "99+" else count.toString(), color = BlueTheme.Bg, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Box(modifier = Modifier.width(36.dp).height(3.dp).clip(CircleShape).background(if (active) BlueTheme.Cyan else Color.Transparent))
+    }
+}
+
+// Lembar komentar langsung: tidak membuka pemutar, jadi tidak memakai token.
+@Composable
+private fun NotifComments(authGate: AuthGate, target: NotifThread, onClose: () -> Unit) {
+    var overlay by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
+    BackHandler(onBack = onClose)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF000000))
+            .pointerInput(Unit) { detectTapGestures { } }
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                TopIcon(kind = 0, enabled = true, onClick = onClose)
+                Text("Komentar", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
+            Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                CommentSection(
+                    episodeId = target.episodeId,
+                    authGate = authGate,
+                    onOverlay = { overlay = it },
+                    thread = target.thread,
+                )
+            }
+        }
+        overlay?.invoke()
     }
 }
 
 // Ikon digambar sendiri: 0 = panah kembali, 1 = centang ganda, 2 = tempat sampah.
 @Composable
 private fun TopIcon(kind: Int, enabled: Boolean, onClick: () -> Unit) {
-    val tint = if (kind == 1) HomeGold else Color.White
+    val tint = if (kind == 1) BlueTheme.Cyan else Color.White
     Box(
         modifier = Modifier
             .size(44.dp)
@@ -347,68 +549,122 @@ private fun TopIcon(kind: Int, enabled: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun NotificationRow(item: NotificationItem, now: Long, onClick: () -> Unit) {
+private fun NotificationRow(item: NotificationItem, now: Long, onClick: () -> Unit, onDelete: () -> Unit) {
     val unread = item.readAt == null
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (unread) NotifUnreadBg else NotifReadBg)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (unread) BlueTheme.Panel else BlueTheme.BgAlt)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(start = 12.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .width(52.dp)
-                .height(72.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(HomeCard)
-        ) {
-            val poster = item.anime?.posterUrl
-            if (poster != null) {
-                AsyncImage(
-                    model = poster,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
+        val poster = item.anime?.posterUrl
+        val avatar = item.actor?.avatarUrl
+        if (item.category == "update" && poster != null) {
+            AsyncImage(
+                model = poster,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.width(44.dp).height(60.dp).clip(RoundedCornerShape(8.dp)).background(BlueTheme.Deep)
+            )
+        } else {
+            Box(modifier = Modifier.size(44.dp).clip(CircleShape).background(BlueTheme.Deep), contentAlignment = Alignment.Center) {
+                Canvas(modifier = Modifier.size(22.dp)) { notifGlyph(item.type, BlueTheme.Cyan) }
+                if (avatar != null) {
+                    AsyncImage(model = avatar, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                }
             }
         }
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = item.title,
-                color = Color.White,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Ikon jenis tetap tampil walau ada foto pengguna.
+                if (avatar != null) {
+                    Canvas(modifier = Modifier.size(13.dp)) { notifGlyph(item.type, BlueTheme.Cyan) }
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
+                Text(item.title, color = if (unread) Color.White else BlueTheme.Ice, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = item.body,
-                color = if (unread) Color.White else HomeDim,
-                fontSize = 13.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            Text(item.body, color = if (unread) BlueTheme.Ice else BlueTheme.Soft, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(modifier = Modifier.height(4.dp))
-            Text(text = notifTimeAgo(item.createdAt, now), color = HomeDim, fontSize = 11.sp)
+            Text(notifTimeAgo(item.createdAt, now), color = BlueTheme.Soft, fontSize = 11.sp)
         }
-        if (unread) {
-            Spacer(modifier = Modifier.width(10.dp))
-            Box(
-                modifier = Modifier
-                    .size(9.dp)
-                    .clip(CircleShape)
-                    .background(HomeGold)
-            )
+        if (unread) Box(modifier = Modifier.size(9.dp).clip(CircleShape).background(BlueTheme.Cyan))
+        Box(
+            modifier = Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onDelete),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.size(12.dp)) {
+                drawLine(BlueTheme.Soft, Offset(0f, 0f), Offset(size.width, size.height), 2.dp.toPx(), StrokeCap.Round)
+                drawLine(BlueTheme.Soft, Offset(size.width, 0f), Offset(0f, size.height), 2.dp.toPx(), StrokeCap.Round)
+            }
         }
     }
 }
 
+// Ikon per jenis, digambar sendiri.
+private fun DrawScope.notifGlyph(type: String, tint: Color) {
+    val w = size.width
+    val h = size.height
+    val t = w * 0.09f
+    val line = Stroke(width = t, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    fun seg(x1: Float, y1: Float, x2: Float, y2: Float) =
+        drawLine(tint, Offset(w * x1, h * y1), Offset(w * x2, h * y2), t, StrokeCap.Round)
+    fun ring(x: Float, y: Float, r: Float) = drawCircle(tint, w * r, Offset(w * x, h * y), style = line)
+    fun shape(vararg points: Float, closed: Boolean = true) {
+        val p = Path()
+        p.moveTo(w * points[0], h * points[1])
+        for (i in 2 until points.size step 2) p.lineTo(w * points[i], h * points[i + 1])
+        if (closed) p.close()
+        drawPath(p, tint, style = line)
+    }
+    fun bubble() {
+        drawRoundRect(tint, Offset(w * 0.08f, h * 0.14f), Size(w * 0.84f, h * 0.56f), CornerRadius(w * 0.16f), style = line)
+        seg(0.3f, 0.7f, 0.24f, 0.9f)
+        seg(0.24f, 0.9f, 0.5f, 0.7f)
+    }
+    when (type) {
+        "announcement" -> {
+            shape(0.1f, 0.4f, 0.35f, 0.4f, 0.85f, 0.15f, 0.85f, 0.8f, 0.35f, 0.58f, 0.1f, 0.58f)
+            seg(0.25f, 0.62f, 0.33f, 0.9f)
+        }
+        "direct_message" -> {
+            bubble()
+            seg(0.28f, 0.34f, 0.72f, 0.34f)
+            seg(0.28f, 0.52f, 0.56f, 0.52f)
+        }
+        "comment_reply" -> bubble()
+        "chat_reply" -> {
+            bubble()
+            shape(0.5f, 0.28f, 0.34f, 0.42f, 0.5f, 0.56f, closed = false)
+            seg(0.34f, 0.42f, 0.68f, 0.42f)
+        }
+        "comment_like" -> shape(0.5f, 0.86f, 0.1f, 0.45f, 0.12f, 0.25f, 0.3f, 0.16f, 0.5f, 0.32f, 0.7f, 0.16f, 0.88f, 0.25f, 0.9f, 0.45f)
+        "new_follower" -> {
+            ring(0.38f, 0.28f, 0.18f)
+            shape(0.08f, 0.88f, 0.18f, 0.62f, 0.38f, 0.55f, 0.58f, 0.62f, 0.68f, 0.88f, closed = false)
+            seg(0.8f, 0.28f, 0.8f, 0.56f)
+            seg(0.66f, 0.42f, 0.94f, 0.42f)
+        }
+        "affinity_request", "affinity_accepted" -> {
+            ring(0.36f, 0.5f, 0.26f)
+            ring(0.64f, 0.5f, 0.26f)
+        }
+        "schedule_changed" -> {
+            ring(0.5f, 0.5f, 0.4f)
+            seg(0.5f, 0.26f, 0.5f, 0.5f)
+            seg(0.5f, 0.5f, 0.68f, 0.6f)
+        }
+        else -> shape(0.22f, 0.14f, 0.86f, 0.5f, 0.22f, 0.86f)
+    }
+}
+
 @Composable
-private fun NotificationEmpty() {
+private fun NotificationEmpty(tab: String) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -423,8 +679,12 @@ private fun NotificationEmpty() {
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Notifikasi akan muncul di sini",
-            color = HomeDim,
+            text = when (tab) {
+                "system" -> "Belum ada pemberitahuan sistem."
+                "update" -> "Belum ada update anime terbaru."
+                else -> "Belum ada aktivitas baru."
+            },
+            color = BlueTheme.Soft,
             fontSize = 13.sp,
             textAlign = TextAlign.Center
         )
