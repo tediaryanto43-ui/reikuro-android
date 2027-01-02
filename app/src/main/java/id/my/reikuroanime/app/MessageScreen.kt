@@ -23,6 +23,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,8 +69,11 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -70,7 +84,10 @@ import kotlinx.serialization.json.Json
 data class MsgItem(val id: String = "", val mine: Boolean = false, val body: String = "", val createdAt: String = "")
 
 @Serializable
-data class MsgPage(val canSend: Boolean = false, val items: List<MsgItem> = emptyList())
+data class MsgPartner(val avatarUrl: String? = null, val premium: Boolean = false)
+
+@Serializable
+data class MsgPage(val canSend: Boolean = false, val items: List<MsgItem> = emptyList(), val partner: MsgPartner = MsgPartner())
 
 @Serializable
 data class MsgChat(val publicId: Int = 0, val displayName: String = "Pengguna", val avatarUrl: String? = null, val lastBody: String = "", val lastMine: Boolean = false, val lastAt: String = "", val unread: Int = 0)
@@ -121,12 +138,126 @@ private object MsgApi {
     }
 }
 
-private fun msgTime(iso: String): String = try {
+private fun msgDate(iso: String): Date? = try {
     val input = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
     input.timeZone = TimeZone.getTimeZone("UTC")
-    SimpleDateFormat("dd/MM HH:mm", Locale.US).format(input.parse(iso.take(19))!!)
+    input.parse(iso.take(19))
 } catch (e: Exception) {
-    ""
+    null
+}
+
+private fun msgClock(date: Date?): String = if (date == null) "" else SimpleDateFormat("HH:mm", Locale.US).format(date)
+
+private fun msgDayKey(date: Date?): String = if (date == null) "" else SimpleDateFormat("yyyyMMdd", Locale.US).format(date)
+
+private fun msgDayLabel(date: Date?): String {
+    if (date == null) return ""
+    val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }.time
+    return when (msgDayKey(date)) {
+        msgDayKey(Date()) -> "Hari ini"
+        msgDayKey(yesterday) -> "Kemarin"
+        else -> SimpleDateFormat("d MMM yyyy", Locale("id", "ID")).format(date)
+    }
+}
+
+// Satu kelompok: pengirim sama, hari sama, jarak kurang dari 5 menit.
+private fun msgSameGroup(a: MsgItem?, b: MsgItem?): Boolean {
+    if (a == null || b == null || a.mine != b.mine) return false
+    val first = msgDate(a.createdAt) ?: return false
+    val second = msgDate(b.createdAt) ?: return false
+    return msgDayKey(first) == msgDayKey(second) && abs(second.time - first.time) < 5 * 60 * 1000
+}
+
+@Composable
+private fun MsgBackIcon(onClick: () -> Unit) {
+    Box(modifier = Modifier.size(40.dp).clip(CircleShape).clickable { onClick() }, contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.size(20.dp)) {
+            val w = size.width
+            val stroke = 2.2.dp.toPx()
+            drawLine(Color.White, Offset(w * 0.1f, w * 0.5f), Offset(w * 0.9f, w * 0.5f), stroke, StrokeCap.Round)
+            drawLine(Color.White, Offset(w * 0.1f, w * 0.5f), Offset(w * 0.45f, w * 0.15f), stroke, StrokeCap.Round)
+            drawLine(Color.White, Offset(w * 0.1f, w * 0.5f), Offset(w * 0.45f, w * 0.85f), stroke, StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
+private fun MsgPremiumBadge() {
+    Canvas(modifier = Modifier.size(16.dp)) {
+        val w = size.width
+        val stroke = 2.dp.toPx()
+        drawCircle(BlueTheme.Electric)
+        drawLine(Color.White, Offset(w * 0.27f, w * 0.52f), Offset(w * 0.44f, w * 0.68f), stroke, StrokeCap.Round)
+        drawLine(Color.White, Offset(w * 0.44f, w * 0.68f), Offset(w * 0.74f, w * 0.35f), stroke, StrokeCap.Round)
+    }
+}
+
+@Composable
+private fun MsgMenu(onProfile: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Box(modifier = Modifier.size(40.dp).clip(CircleShape).clickable { open = true }, contentAlignment = Alignment.Center) {
+            Canvas(modifier = Modifier.size(20.dp)) {
+                val w = size.width
+                val r = 2.dp.toPx()
+                drawCircle(Color.White, r, Offset(w * 0.5f, w * 0.15f))
+                drawCircle(Color.White, r, Offset(w * 0.5f, w * 0.5f))
+                drawCircle(Color.White, r, Offset(w * 0.5f, w * 0.85f))
+            }
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = BlueTheme.Panel) {
+            DropdownMenuItem(
+                text = { Text("Lihat profil", color = Color.White, fontSize = 14.sp) },
+                onClick = {
+                    open = false
+                    onProfile()
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun MsgSendButton(enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.size(48.dp).clip(CircleShape).background(if (enabled) BlueTheme.Electric else BlueTheme.Deep).clickable(enabled = enabled) { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(22.dp)) {
+            val w = size.width
+            val plane = Path().apply {
+                moveTo(w * 0.08f, w * 0.12f)
+                lineTo(w * 0.96f, w * 0.5f)
+                lineTo(w * 0.08f, w * 0.88f)
+                lineTo(w * 0.24f, w * 0.5f)
+                close()
+            }
+            drawPath(plane, Color.White)
+            drawLine(BlueTheme.Electric, Offset(w * 0.24f, w * 0.5f), Offset(w * 0.55f, w * 0.5f), 1.6.dp.toPx(), StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
+private fun MsgBubble(m: MsgItem, joinsPrevious: Boolean, joinsNext: Boolean) {
+    val big = 18.dp
+    val small = 5.dp
+    val shape = if (m.mine) {
+        RoundedCornerShape(topStart = big, topEnd = if (joinsPrevious) small else big, bottomEnd = if (joinsNext) small else big, bottomStart = big)
+    } else {
+        RoundedCornerShape(topStart = if (joinsPrevious) small else big, topEnd = big, bottomEnd = big, bottomStart = if (joinsNext) small else big)
+    }
+    val fill = if (m.mine) {
+        Modifier.background(Brush.linearGradient(listOf(BlueTheme.Electric, BlueTheme.Royal)))
+    } else {
+        Modifier.background(BlueTheme.Panel)
+    }
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = if (m.mine) Alignment.CenterEnd else Alignment.CenterStart) {
+        Column(modifier = Modifier.widthIn(max = 280.dp).clip(shape).then(fill).padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(m.body, color = Color.White, fontSize = 15.sp)
+            Text(msgClock(msgDate(m.createdAt)), color = BlueTheme.Ice, fontSize = 10.sp, modifier = Modifier.align(Alignment.End))
+        }
+    }
 }
 
 @Composable
@@ -151,8 +282,19 @@ fun ChatDialog(authGate: AuthGate, publicId: Int, name: String, onClose: () -> U
     var text by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
+    var showProfile by remember { mutableStateOf(false) }
 
-    MsgFrame(name, onClose) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+      Column(modifier = Modifier.fillMaxSize().background(BlueTheme.Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
+        Row(modifier = Modifier.fillMaxWidth().background(BlueTheme.Panel).padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MsgBackIcon(onClose)
+            RemoteImage(url = page?.partner?.avatarUrl, modifier = Modifier.size(40.dp).clip(CircleShape))
+            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (page?.partner?.premium == true) MsgPremiumBadge()
+            }
+            MsgMenu(onProfile = { showProfile = true })
+        }
         val view = LocalView.current
         // Muat ulang tiap 5 detik, hanya saat layar terlihat.
         LaunchedEffect(refresh) {
@@ -175,51 +317,65 @@ fun ChatDialog(authGate: AuthGate, publicId: Int, name: String, onClose: () -> U
         LaunchedEffect(items.lastOrNull()?.id) {
             if (items.isNotEmpty()) listState.scrollToItem(items.size - 1)
         }
-        LazyColumn(overscrollEffect = rememberElasticOverscroll(), state = listState, modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(items, key = { it.id }) { m ->
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = if (m.mine) Alignment.CenterEnd else Alignment.CenterStart) {
-                    Column(modifier = Modifier.widthIn(max = 280.dp).clip(RoundedCornerShape(16.dp)).background(if (m.mine) BlueTheme.Royal else BlueTheme.Panel).padding(10.dp)) {
-                        Text(m.body, color = Color.White, fontSize = 15.sp)
-                        Text(msgTime(m.createdAt), color = BlueTheme.Ice, fontSize = 10.sp)
+        LazyColumn(overscrollEffect = rememberElasticOverscroll(), state = listState, modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)) {
+            itemsIndexed(items, key = { _, m -> m.id }) { index, m ->
+                val previous = items.getOrNull(index - 1)
+                val next = items.getOrNull(index + 1)
+                val date = msgDate(m.createdAt)
+                val newDay = previous == null || msgDayKey(msgDate(previous.createdAt)) != msgDayKey(date)
+                val joinsPrevious = msgSameGroup(previous, m)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (newDay) {
+                        Box(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                            Text(msgDayLabel(date), color = BlueTheme.Ice, fontSize = 11.sp, modifier = Modifier.clip(RoundedCornerShape(50)).background(BlueTheme.Deep).padding(horizontal = 12.dp, vertical = 4.dp))
+                        }
                     }
+                    Spacer(modifier = Modifier.height(if (joinsPrevious) 2.dp else 8.dp))
+                    MsgBubble(m, joinsPrevious, msgSameGroup(m, next))
                 }
             }
         }
         val note = error ?: if (page == null) "Memuat..." else if (items.isEmpty()) "Belum ada pesan." else null
         note?.let { Text(it, color = BlueTheme.Soft, fontSize = 13.sp, modifier = Modifier.padding(12.dp)) }
         if (page?.canSend == true) {
-            Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BasicTextField(
                     value = text,
                     onValueChange = { if (it.length <= 500) text = it },
                     textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
                     cursorBrush = SolidColor(BlueTheme.Cyan),
-                    maxLines = 4,
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(BlueTheme.Panel).padding(14.dp)
+                    maxLines = 5,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(BlueTheme.Panel).padding(horizontal = 16.dp, vertical = 13.dp),
+                    decorationBox = { field ->
+                        Box {
+                            if (text.isEmpty()) Text("Tulis pesan", color = BlueTheme.Soft, fontSize = 15.sp)
+                            field()
+                        }
+                    }
                 )
-                Text("Kirim", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (text.isBlank() || sending) BlueTheme.Deep else BlueTheme.Electric)
-                        .clickable(enabled = text.isNotBlank() && !sending) {
-                            sending = true
-                            val message = text.trim()
-                            scope.launch {
-                                try {
-                                    authGate.call { token -> MsgApi.send(token, publicId, message) }
-                                    text = ""
-                                    refresh += 1
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (e: Exception) {
-                                    Toast.makeText(context, (e as? ApiException)?.message ?: "Gagal. Periksa internet.", Toast.LENGTH_SHORT).show()
-                                }
-                                sending = false
-                            }
-                        }.padding(horizontal = 18.dp, vertical = 12.dp))
+                MsgSendButton(enabled = text.isNotBlank() && !sending) {
+                    sending = true
+                    val message = text.trim()
+                    scope.launch {
+                        try {
+                            authGate.call { token -> MsgApi.send(token, publicId, message) }
+                            text = ""
+                            refresh += 1
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Toast.makeText(context, (e as? ApiException)?.message ?: "Gagal. Periksa internet.", Toast.LENGTH_SHORT).show()
+                        }
+                        sending = false
+                    }
+                }
             }
         } else if (page != null) {
             Text("Pesan hanya bisa dikirim jika saling mengikuti.", color = BlueTheme.Ice, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().background(BlueTheme.Panel).padding(14.dp))
         }
+      }
     }
+    if (showProfile) UserProfileDialog(authGate, publicId, onClose = { showProfile = false })
 }
 
 @Composable
