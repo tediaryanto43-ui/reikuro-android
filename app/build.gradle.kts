@@ -75,5 +75,10 @@ dependencies {
     implementation(libs.androidx.media3.ui.compose)
     implementation("androidx.media3:media3-transformer:1.11.1")
     implementation("androidx.media3:media3-effect:1.11.1")
+    implementation("androidx.camera:camera-core:1.6.2")
+    implementation("androidx.camera:camera-camera2:1.6.2")
+    implementation("androidx.camera:camera-lifecycle:1.6.2")
+    implementation("androidx.camera:camera-video:1.6.2")
+    implementation("androidx.camera:camera-view:1.6.2")
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

@@ -177,6 +177,27 @@ class ChatRecorder(private val context: Context) {
         private set
     var locked by mutableStateOf(false)
         private set
+    var pausable = false
+    var once by mutableStateOf(false)
+    var paused by mutableStateOf(false)
+        private set
+    private var pausedAt = 0L
+    private var pausedTotal = 0L
+    private fun used(): Int = ((if (paused) pausedAt else SystemClock.elapsedRealtime()) - startedAt - pausedTotal).toInt()
+    fun togglePause() {
+        val r = recorder ?: return
+        runCatching {
+            if (paused) {
+                r.resume()
+                pausedTotal += SystemClock.elapsedRealtime() - pausedAt
+                paused = false
+            } else {
+                r.pause()
+                pausedAt = SystemClock.elapsedRealtime()
+                paused = true
+            }
+        }
+    }
     var uploading by mutableStateOf(false)
         private set
     var elapsed by mutableIntStateOf(0)
@@ -212,6 +233,9 @@ class ChatRecorder(private val context: Context) {
             file = target
             samples.clear()
             startedAt = SystemClock.elapsedRealtime()
+            paused = false
+            once = false
+            pausedTotal = 0L
             elapsed = 0
             locked = false
             active = true
@@ -229,7 +253,8 @@ class ChatRecorder(private val context: Context) {
 
     fun sample() {
         if (!active) return
-        elapsed = (SystemClock.elapsedRealtime() - startedAt).toInt()
+        if (paused) return
+        elapsed = used()
         samples.add(runCatching { recorder?.maxAmplitude ?: 0 }.getOrDefault(0))
         if (elapsed >= VOICE_MAX_MS) finish()
     }
@@ -264,7 +289,7 @@ class ChatRecorder(private val context: Context) {
 
     fun finish() {
         if (!active) return
-        val length = (SystemClock.elapsedRealtime() - startedAt).toInt()
+        val length = used()
         val ok = halt()
         val source = file ?: return
         val gate = ChatVoicePlayer.authGate
@@ -416,6 +441,14 @@ fun ChatRecordOverlay(rec: ChatRecorder, modifier: Modifier) {
         Text(voiceClock(rec.elapsed), color = Color.White, fontSize = 15.sp)
         Spacer(Modifier.weight(1f))
         if (rec.locked) {
+            if (rec.pausable) {
+                Box(Modifier.size(28.dp).clip(CircleShape).background(if (rec.once) BlueTheme.Cyan else BlueTheme.Deep)
+                    .clickable { rec.once = !rec.once }, contentAlignment = Alignment.Center) {
+                    Text("1", color = if (rec.once) BlueTheme.Bg else BlueTheme.Soft, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(if (rec.paused) "Lanjut" else "Jeda", color = BlueTheme.Cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { rec.togglePause() }.padding(8.dp))
+            }
             Text("Hapus", color = Color(0xFFFF8A8E), fontSize = 14.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable { rec.cancel() }.padding(8.dp))
         } else {

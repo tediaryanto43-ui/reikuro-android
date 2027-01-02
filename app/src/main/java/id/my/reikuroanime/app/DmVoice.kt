@@ -33,12 +33,14 @@ fun DmVoice(authGate: AuthGate, id: String, media: MsgMedia) {
 @Composable
 fun rememberDmRecorder(authGate: AuthGate, publicId: Int, replyTo: String?, onSent: () -> Unit): ChatRecorder {
     val rec = rememberChatRecorder(authGate, { null }, onSent)
+    rec.pausable = true
     rec.send = { token, bytes, wave ->
         val clientId = UUID.randomUUID().toString()
         val response = voiceClient.post(VOICE_BASE + "/users/" + publicId + "/media/voice") {
             header(HttpHeaders.Authorization, "Bearer " + token)
             parameter("wave", wave)
             parameter("clientId", clientId)
+            if (rec.once) parameter("once", "1")
             if (replyTo != null) parameter("replyTo", replyTo)
             contentType(ContentType("audio", "mp4"))
             setBody(bytes)

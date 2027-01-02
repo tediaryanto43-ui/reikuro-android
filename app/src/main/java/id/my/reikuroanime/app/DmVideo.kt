@@ -80,8 +80,13 @@ private suspend fun dmBytes(authGate: AuthGate, id: String, thumb: Boolean = fal
 
 @Composable
 fun DmOnceToggle(on: Boolean, change: (Boolean) -> Unit) {
-    Text(if (on) "Sekali lihat: AKTIF" else "Sekali lihat: mati", color = if (on) BlueTheme.Cyan else BlueTheme.Soft, fontSize = 13.sp,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(BlueTheme.Deep).clickable { change(!on) }.padding(horizontal = 12.dp, vertical = 7.dp))
+    Row(modifier = Modifier.clip(RoundedCornerShape(50)).background(BlueTheme.Deep).clickable { change(!on) }.padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(modifier = Modifier.size(22.dp).clip(RoundedCornerShape(50)).background(if (on) BlueTheme.Cyan else BlueTheme.Bg), contentAlignment = Alignment.Center) {
+            Text("1", color = if (on) BlueTheme.Bg else BlueTheme.Soft, fontSize = 12.sp)
+        }
+        Text("Sekali lihat", color = if (on) BlueTheme.Cyan else BlueTheme.Soft, fontSize = 13.sp)
+    }
 }
 
 // Layar penuh. secure = tidak bisa di-screenshot.
@@ -116,6 +121,8 @@ private fun DmViewer(file: File, video: Boolean, secure: Boolean, onClose: () ->
                     if (playing) player?.pause() else player?.start()
                     playing = !playing
                 }.padding(12.dp))
+            } else if (file.name.endsWith(".m4a")) {
+                DmOnceAudio(file)
             } else {
                 val image = remember(file) { BitmapFactory.decodeFile(file.path) }
                 image?.let { Image(it.asImageBitmap(), "Foto", modifier = Modifier.weight(1f).fillMaxWidth(), contentScale = ContentScale.Fit) }
@@ -139,7 +146,7 @@ private fun DmCard(image: Bitmap?, label: String, onClick: () -> Unit, onLongPre
 
 // Unduh ke file sementara, tampilkan, lalu hapus saat ditutup.
 @Composable
-private fun rememberDmOpener(authGate: AuthGate, id: String, video: Boolean, secure: Boolean, onOpened: () -> Unit): Pair<String?, () -> Unit> {
+private fun rememberDmOpener(authGate: AuthGate, id: String, video: Boolean, secure: Boolean, voice: Boolean = false, onOpened: () -> Unit): Pair<String?, () -> Unit> {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var file by remember { mutableStateOf<File?>(null) }
@@ -151,7 +158,7 @@ private fun rememberDmOpener(authGate: AuthGate, id: String, video: Boolean, sec
             scope.launch {
                 try {
                     val bytes = dmBytes(authGate, id)
-                    val target = File(context.cacheDir, "dm/view_" + id + (if (video) ".mp4" else ".jpg"))
+                    val target = File(context.cacheDir, "dm/view_" + id + (if (video) ".mp4" else if (voice) ".m4a" else ".jpg"))
                     withContext(Dispatchers.IO) { target.parentFile?.mkdirs(); target.writeBytes(bytes) }
                     file = target
                     note = null
@@ -188,10 +195,11 @@ fun DmVideo(authGate: AuthGate, id: String, media: MsgMedia, onLongPress: () -> 
 fun DmOnce(authGate: AuthGate, id: String, media: MsgMedia, mine: Boolean, onLongPress: () -> Unit) {
     var opened by remember(id) { mutableStateOf(false) }
     val video = media.kind == "video"
-    val (note, open) = rememberDmOpener(authGate, id, video, true) { opened = true }
-    val name = if (video) "Video" else "Foto"
+    val (note, open) = rememberDmOpener(authGate, id, video, true, voice) { opened = true }
+    val voice = media.kind == "voice"
+    val name = if (video) "Video" else if (voice) "Pesan suara" else "Foto"
     val done = opened || media.opened
-    val label = note ?: if (done) name + " sudah dilihat" else name
+    val label = note ?: if (done) name + (if (voice) " sudah didengar" else " sudah dilihat") else name
     DmOncePill(label, done, { if (!done && !mine) open() }, onLongPress)
 }
 
@@ -293,9 +301,9 @@ fun DmVideoSend(authGate: AuthGate, publicId: Int, uri: Uri, replyTo: String?, o
         }
     }
 
-    Dialog(onDismissRequest = { if (!busy) onClose() }) {
-        Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(BlueTheme.BgAlt).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            frame?.let { Image(it.asImageBitmap(), "Pratinjau", modifier = Modifier.size(200.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop) }
+    Dialog(onDismissRequest = { if (!busy) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(modifier = Modifier.fillMaxSize().background(BlueTheme.Bg).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+            frame?.let { Image(it.asImageBitmap(), "Pratinjau", modifier = Modifier.size(width = 300.dp, height = 440.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit) }
             Text(problem ?: status ?: ("Durasi " + ms / 1000 + " detik"), color = BlueTheme.Ice, fontSize = 13.sp)
             if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = BlueTheme.Cyan)
             if (!busy) DmOnceToggle(once) { once = it }
@@ -323,5 +331,29 @@ private fun DmOncePill(label: String, done: Boolean, onClick: () -> Unit, onLong
             Text("1", color = color, fontSize = 12.sp)
         }
         Text(label, color = Color.White, fontSize = 14.sp)
+    }
+}
+
+@Composable
+private fun DmOnceAudio(file: File) {
+    val player = remember(file) {
+        runCatching { android.media.MediaPlayer().apply { setDataSource(file.path); prepare(); start() } }.getOrNull()
+    }
+    var playing by remember { mutableStateOf(true) }
+    var progress by remember { mutableFloatStateOf(0f) }
+    DisposableEffect(player) { onDispose { player?.release() } }
+    LaunchedEffect(player) {
+        while (player != null) {
+            runCatching {
+                playing = player.isPlaying
+                if (playing && player.duration > 0) progress = player.currentPosition.toFloat() / player.duration
+            }
+            delay(200)
+        }
+    }
+    Column(modifier = Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = BlueTheme.Cyan)
+        Text(if (player == null) "Suara tidak bisa diputar." else if (playing) "Jeda" else "Putar", color = Color.White,
+            modifier = Modifier.clickable { runCatching { if (player?.isPlaying == true) player.pause() else player?.start() } }.padding(16.dp))
     }
 }

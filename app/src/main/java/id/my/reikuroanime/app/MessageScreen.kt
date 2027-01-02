@@ -1,5 +1,11 @@
 package id.my.reikuroanime.app
 
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawBehind
 import android.content.ClipData
@@ -831,6 +837,11 @@ fun ChatDialog(authGate: AuthGate, publicId: Int, name: String, onClose: () -> U
             val note = error ?: if (page == null) "Memuat..." else if (items.isEmpty()) "Belum ada pesan." else null
             note?.let { Text(it, color = BlueTheme.Soft, fontSize = 13.sp, modifier = Modifier.padding(12.dp)) }
             if (page?.canSend == true) {
+                var emojiOpen by remember { mutableStateOf(false) }
+                val focus = remember { FocusRequester() }
+                val focusManager = LocalFocusManager.current
+                val keyboard = LocalSoftwareKeyboardController.current
+                BackHandler(enabled = emojiOpen) { emojiOpen = false }
                 replying?.let { r ->
                     val media = items.find { it.id == r.id }?.media
                     Row(modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 66.dp, top = 6.dp).clip(RoundedCornerShape(14.dp))
@@ -851,7 +862,17 @@ fun ChatDialog(authGate: AuthGate, publicId: Int, name: String, onClose: () -> U
                             .border(1.dp, BlueTheme.Deep, RoundedCornerShape(24.dp)).padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.Bottom
                     ) {
-                        DmEmojiButton { e -> if (text.length + e.length <= 500) text += e }
+                        DmEmojiToggle(emojiOpen) {
+                            if (emojiOpen) {
+                                emojiOpen = false
+                                focus.requestFocus()
+                                keyboard?.show()
+                            } else {
+                                keyboard?.hide()
+                                focusManager.clearFocus()
+                                emojiOpen = true
+                            }
+                        }
                         BasicTextField(
                             value = text,
                             onValueChange = {
@@ -876,7 +897,7 @@ fun ChatDialog(authGate: AuthGate, publicId: Int, name: String, onClose: () -> U
                             textStyle = TextStyle(color = BlueTheme.Ice, fontSize = 15.sp),
                             cursorBrush = SolidColor(BlueTheme.Cyan),
                             maxLines = 5,
-                            modifier = Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 13.dp),
+                            modifier = Modifier.weight(1f).focusRequester(focus).onFocusChanged { if (it.isFocused) emojiOpen = false }.padding(horizontal = 4.dp, vertical = 13.dp),
                             decorationBox = { field ->
                                 Box {
                                     if (text.isEmpty()) Text("Ketik pesan...", color = BlueTheme.Soft, fontSize = 15.sp, maxLines = 1)
@@ -900,6 +921,10 @@ fun ChatDialog(authGate: AuthGate, publicId: Int, name: String, onClose: () -> U
                 }
                     ChatRecordOverlay(rec, Modifier.align(Alignment.CenterStart).fillMaxWidth().padding(start = 10.dp, end = 66.dp).height(48.dp))
                 }
+                if (emojiOpen) DmEmojiPanel(
+                    onPick = { e -> if (text.length + e.length <= 500) text += e },
+                    onDelete = { text = dmDropLast(text) }
+                )
             } else if (page != null) {
                 Text("Pesan hanya bisa dikirim jika saling mengikuti.", color = BlueTheme.Ice, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().background(BlueTheme.Panel).padding(14.dp))
             }

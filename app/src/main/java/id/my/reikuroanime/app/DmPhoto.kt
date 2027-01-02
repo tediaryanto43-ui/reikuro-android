@@ -178,9 +178,18 @@ fun DmAttach(authGate: AuthGate, publicId: Int, replyTo: String?, show: Boolean,
         file.parentFile?.mkdirs()
         FileProvider.getUriForFile(context, context.packageName + ".dm", file)
     }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) load(listOf(target)) }
     val videoTarget = remember { FileProvider.getUriForFile(context, context.packageName + ".dm", File(context.cacheDir, "dm/camera.mp4")) }
-    val videoRecord = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo()) { ok -> if (ok) video = videoTarget }
+
+    var cameraOpen by remember { mutableStateOf(false) }
+    val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (context.checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) cameraOpen = true
+        else android.widget.Toast.makeText(context, "Izin kamera diperlukan.", android.widget.Toast.LENGTH_LONG).show()
+    }
+    fun openCamera() {
+        val need = listOf(android.Manifest.permission.CAMERA, android.Manifest.permission.RECORD_AUDIO)
+            .filter { context.checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
+        if (need.isEmpty()) cameraOpen = true else askCamera.launch(need.toTypedArray())
+    }
 
     fun send() {
         sending = true
@@ -219,31 +228,26 @@ fun DmAttach(authGate: AuthGate, publicId: Int, replyTo: String?, show: Boolean,
 
     if (show) {
         DmIconButton(1) { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) }
-        Box {
-            DmIconButton(2) { menu = true }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = BlueTheme.Panel) {
-                DropdownMenuItem(text = { Text("Foto", color = BlueTheme.Ice) }, onClick = {
-                    menu = false
-                    try { camera.launch(target) } catch (e: Exception) {
-                        android.widget.Toast.makeText(context, "Kamera tidak bisa dibuka.", android.widget.Toast.LENGTH_SHORT).show()
-                    }
-                })
-                DropdownMenuItem(text = { Text("Rekam video", color = BlueTheme.Ice) }, onClick = {
-                    menu = false
-                    try { videoRecord.launch(videoTarget) } catch (e: Exception) {
-                        android.widget.Toast.makeText(context, "Kamera tidak bisa dibuka.", android.widget.Toast.LENGTH_SHORT).show()
-                    }
-                })
-            }
-        }
+        DmIconButton(2) { openCamera() }
     }
+    if (cameraOpen) DmCamera(
+        photoFile = File(context.cacheDir, "dm/camera.jpg"),
+        videoFile = File(context.cacheDir, "dm/camera.mp4"),
+        onClose = { cameraOpen = false },
+        onPhoto = { cameraOpen = false; load(listOf(target)) },
+        onVideo = { cameraOpen = false; video = videoTarget },
+        onGallery = {
+            cameraOpen = false
+            gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+        }
+    )
     video?.let { uri -> DmVideoSend(authGate, publicId, uri, replyTo, onClose = { video = null }, onSent = onSent) }
     if (shots.isNotEmpty()) {
-        Dialog(onDismissRequest = { if (!sending) shots.clear() }) {
-            Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(BlueTheme.BgAlt).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Dialog(onDismissRequest = { if (!sending) shots.clear() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(modifier = Modifier.fillMaxSize().background(BlueTheme.Bg).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(shots.toList(), key = { it.clientId }) { shot ->
-                        Image(shot.image.asImageBitmap(), "Pratinjau", modifier = Modifier.size(200.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+                        Image(shot.image.asImageBitmap(), "Pratinjau", modifier = Modifier.size(width = 300.dp, height = 440.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
                     }
                 }
                 if (!sending) DmOnceToggle(once) { once = it }
@@ -289,24 +293,6 @@ fun DmIconButton(type: Int, onClick: () -> Unit) {
                 drawRoundRect(c, Offset(w * 0.05f, w * 0.24f), Size(w * 0.9f, w * 0.64f), androidx.compose.ui.geometry.CornerRadius(w * 0.14f), style = line)
                 drawCircle(c, w * 0.17f, Offset(w * 0.5f, w * 0.56f), style = line)
                 drawLine(c, Offset(w * 0.33f, w * 0.13f), Offset(w * 0.67f, w * 0.13f), 1.8.dp.toPx(), StrokeCap.Round)
-            }
-        }
-    }
-}
-
-@Composable
-fun DmEmojiButton(onPick: (String) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val all = listOf("😀", "😁", "😂", "🤣", "😊", "😍", "😘", "😎", "🤔", "😅", "😆", "😉", "😢", "😭", "😡", "😱", "😴", "🥺", "🥰", "😜", "👍", "👎", "🙏", "👏", "❤️", "💔", "🔥", "✨", "🎉", "💯")
-    Box {
-        DmIconButton(0) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = BlueTheme.Panel) {
-            all.chunked(6).forEach { row ->
-                Row(modifier = Modifier.padding(horizontal = 8.dp)) {
-                    row.forEach { e ->
-                        Box(modifier = Modifier.size(42.dp).clip(CircleShape).clickable { onPick(e) }, contentAlignment = Alignment.Center) { Text(e, fontSize = 22.sp) }
-                    }
-                }
             }
         }
     }
