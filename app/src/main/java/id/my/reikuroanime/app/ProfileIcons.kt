@@ -134,6 +134,17 @@ private fun DrawScope.rkDraw(kind: String, main: Color, accent: Color, t: Float)
             poly(accent, true, true, 0.41f, 0.31f, 0.65f, 0.45f, 0.41f, 0.59f)
             seg(0.3f, 0.9f, 0.7f, 0.9f)
         }
+        "afinitas" -> {
+            seg(0.5f, 0.5f, 0.5f, 0.16f, accent)
+            seg(0.5f, 0.5f, 0.84f, 0.5f, accent)
+            seg(0.5f, 0.5f, 0.5f, 0.84f, accent)
+            seg(0.5f, 0.5f, 0.16f, 0.5f, accent)
+            dot(0.5f, 0.5f, 0.15f, main)
+            dot(0.5f, 0.14f, 0.1f, main)
+            dot(0.86f, 0.5f, 0.1f, main)
+            dot(0.5f, 0.86f, 0.1f, main)
+            dot(0.14f, 0.5f, 0.1f, main)
+        }
         "compass" -> {
             ring(0.5f, 0.5f, 0.41f)
             poly(accent, true, true, 0.68f, 0.32f, 0.57f, 0.57f, 0.32f, 0.68f, 0.43f, 0.43f)

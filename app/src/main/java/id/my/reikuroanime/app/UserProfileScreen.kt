@@ -192,7 +192,7 @@ private val UpRed = Color(0xFFFF6B78)
 private val UpPink = Color(0xFFFF5C9D)
 
 // Urutan tab di layar: nama, ikon, nomor tab.
-private val UpTabs = listOf(Triple("Gelar", "crown", 3), Triple("Anime", "screen", 0), Triple("Overview", "compass", 1), Triple("Komentar", "chat", 2))
+private val UpTabs = listOf(Triple("Gelar", "crown", 3), Triple("Anime", "screen", 0), Triple("Afinitas", "afinitas", 1), Triple("Komentar", "chat", 2))
 
 private fun Modifier.upGlass(radius: Dp, line: Color = BlueTheme.Cyan.copy(alpha = 0.22f)): Modifier {
     val shape = RoundedCornerShape(radius)
@@ -246,6 +246,7 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
     var people by remember { mutableIntStateOf(-1) }
     var detail by remember { mutableStateOf<String?>(null) }
     var following by remember { mutableStateOf(false) }
+    val affinity = remember { AfHolder() }
     val base = "/users/" + publicId
 
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
@@ -496,11 +497,7 @@ private fun UpScreen(authGate: AuthGate, publicId: Int, onChanged: () -> Unit, o
                         }
                     } else {
                         item {
-                            Column(modifier = Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                UpRow("Total Like Episode", d.overview.likes)
-                                UpRow("Total Dislike Episode", d.overview.dislikes)
-                                UpRow("Total Komentar", d.overview.comments)
-                            }
+                            AffinityTab(authGate, affinity, publicId, p.avatarUrl, p.displayName, p.borderCode)
                         }
                     }
                     item {
